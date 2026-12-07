@@ -22,7 +22,7 @@ class ClientConfig:
     base_url: str
     timeout: float
     max_retries: int
-    verify_ssl: bool
+    verify_ssl: bool | str
     list_envelope: bool = False
 
     @classmethod
@@ -32,7 +32,7 @@ class ClientConfig:
         base_url: str | None = None,
         timeout: float | None = None,
         max_retries: int | None = None,
-        verify_ssl: bool = False,
+        verify_ssl: bool | str = True,
         list_envelope: bool = False,
     ) -> ClientConfig:
         """Create a ClientConfig instance with defaults and environment variable fallback.
@@ -42,8 +42,9 @@ class ClientConfig:
             base_url: Base URL for the API. Defaults to https://app.threat.zone/public-api.
             timeout: Request timeout in seconds. Defaults to 60.
             max_retries: Maximum number of retries for failed requests. Defaults to 2.
-            verify_ssl: Whether to verify SSL certificates. Set to False for self-signed certs
-                        in on-premise deployments. Defaults to False.
+            verify_ssl: ``True`` verifies TLS certificates with the system trust store. A
+                        string is the path of a CA bundle file. ``False`` turns verification
+                        off. Defaults to True.
             list_envelope: Send ``envelope=1`` to the list routes. Defaults to False.
         """
         resolved_api_key = api_key or os.environ.get(API_KEY_ENV_VAR)

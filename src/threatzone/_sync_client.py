@@ -15,14 +15,15 @@ from . import _client as _transport
 from ._client import (
     FileInput,
     SyncHTTPClient,
+    _call_timeout,
+    _connect_error,
     _may_retry_timeout,
     _timeout_error,
 )
 from ._config import ClientConfig
-from ._constants import DEFAULT_POLL_INTERVAL, DEFAULT_WAIT_TIMEOUT
+from ._constants import DEFAULT_POLL_INTERVAL, DEFAULT_WAIT_TIMEOUT, URL_DOWNLOAD_TIMEOUT
 from ._exceptions import (
     AnalysisTimeoutError,
-    ConnectionError,
     InternalServerError,
     PdfReportPendingError,
     YaraRulePendingError,
@@ -203,7 +204,7 @@ class ThreatZone:
         base_url: str | None = None,
         timeout: float | None = None,
         max_retries: int | None = None,
-        verify_ssl: bool = False,
+        verify_ssl: bool | str = True,
         list_envelope: bool = False,
         http_client: httpx.Client | None = None,
     ) -> None:
@@ -224,9 +225,10 @@ class ThreatZone:
                 ``Retry-After`` wait (at most 60 seconds). It never sends a ``POST`` again
                 after a read or write timeout, so an upload is not submitted twice. Set
                 ``0`` to turn off retries. Applies also with ``http_client``.
-            verify_ssl: Whether to verify SSL certificates. Set to False for self-signed
-                certificates in on-premise deployments. Defaults to False. Ignored when
-                ``http_client`` is supplied.
+            verify_ssl: ``True`` verifies TLS certificates with the system trust store. A
+                string is the path of a CA bundle file, for an on-premise server with a
+                private CA. ``False`` turns verification off. Defaults to ``True``. Ignored
+                when ``http_client`` is supplied.
             list_envelope: Send ``envelope=1`` to every list route. The route then returns
                 ``{items, total, page, pageSize, next}``, and the SDK reads ``items``. The
                 methods return the same types. ``total_count``, ``page_size`` and ``next``
@@ -763,7 +765,7 @@ class ThreatZone:
         if archive_password is not None:
             payload["archivePassword"] = archive_password
 
-        response = self._http.post(_URL_DOWNLOAD_PATH, json=payload)
+        response = self._http.post(_URL_DOWNLOAD_PATH, json=payload, timeout=URL_DOWNLOAD_TIMEOUT)
         return UrlDownloadSubmission.model_validate(response.json())
 
     # =========================================================================
@@ -2861,11 +2863,13 @@ class ThreatZone:
             RateLimitError: When the API request limit is reached.
         """
         response, stream_context = self._open_post_stream(
-            _URL_DOWNLOAD_PATH, {"url": url, "mode": "return"}
+            _URL_DOWNLOAD_PATH, {"url": url, "mode": "return"}, timeout=URL_DOWNLOAD_TIMEOUT
         )
         return UrlDownloadFile(response, stream_context=stream_context)
 
-    def _open_post_stream(self, path: str, payload: dict[str, Any]) -> tuple[httpx.Response, Any]:
+    def _open_post_stream(
+        self, path: str, payload: dict[str, Any], *, timeout: float | None = None
+    ) -> tuple[httpx.Response, Any]:
         """Send a JSON ``POST`` and return the open streamed response.
 
         An error response is read and raised. The request is sent again only after a
@@ -2877,7 +2881,13 @@ class ThreatZone:
 
         for attempt in range(max_retries + 1):
             last_attempt = attempt == max_retries
-            stream_context = self._http._client.stream("POST", url, json=payload, headers=headers)
+            stream_context = self._http._client.stream(
+                "POST",
+                url,
+                json=payload,
+                headers=headers,
+                timeout=_call_timeout(timeout, self._http._client.timeout),
+            )
             try:
                 response = stream_context.__enter__()
             except httpx.TimeoutException as e:
@@ -2887,7 +2897,7 @@ class ThreatZone:
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 _transport._sleep(2**attempt)
                 continue
 

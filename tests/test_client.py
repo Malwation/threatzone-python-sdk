@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
+from threatzone import AsyncThreatZone, ThreatZone
 from threatzone._client import AsyncHTTPClient, BaseClient, SyncHTTPClient
 from threatzone._config import ClientConfig
 from threatzone._exceptions import ConnectionError, TimeoutError
@@ -547,3 +548,189 @@ class TestConfigBuildUrl:
         url = config.build_url("/submissions")
 
         assert url == "https://app.threat.zone/public-api/submissions"
+
+
+TEST_BASE = "https://test.threat.zone"
+URL_DOWNLOAD_ZIP_HEADERS = {
+    "content-type": "application/zip",
+    "content-disposition": 'attachment; filename="setup.exe.zip"',
+    "x-file-name": "setup.exe",
+    "x-file-detected-type": "exe",
+    "x-file-mimetype": "application/vnd.microsoft.portable-executable",
+    "x-file-size": "4",
+    "x-file-sha256": "ab" * 32,
+    "x-final-url": "https://example.org/setup.exe",
+}
+URL_DOWNLOAD_SUBMISSION_BODY = {
+    "uuid": "c1c2c3c4-e5f6-4789-abcd-ef1234567890",
+    "message": "Submission created",
+    "filename": "setup.exe",
+    "detectedType": "exe",
+    "mimetype": "application/vnd.microsoft.portable-executable",
+    "size": 4,
+    "sha256": "ab" * 32,
+    "finalUrl": "https://example.org/setup.exe",
+    "tlsError": None,
+}
+
+
+def _certificate_failure(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError(
+        "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed", request=request
+    )
+
+
+def _url_download_handler(timeouts: list[dict[str, float | None]]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions["timeout"])
+        if b'"mode":"submit"' in request.content.replace(b" ", b""):
+            return httpx.Response(201, json=URL_DOWNLOAD_SUBMISSION_BODY)
+        return httpx.Response(200, content=b"PK\x03\x04", headers=URL_DOWNLOAD_ZIP_HEADERS)
+
+    return handler
+
+
+def test_verify_ssl_is_on_by_default() -> None:
+    assert ClientConfig.from_env(api_key="arrakis_2042").verify_ssl is True
+
+
+def test_verify_ssl_accepts_a_ca_bundle_path() -> None:
+    config = ClientConfig.from_env(api_key="arrakis_2042", verify_ssl="/etc/tz/ca.pem")
+    assert config.verify_ssl == "/etc/tz/ca.pem"
+
+
+def test_client_passes_verify_to_httpx(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+    real = httpx.Client
+
+    def spy(*args: object, **kwargs: object) -> httpx.Client:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("threatzone._client.httpx.Client", spy)
+    ThreatZone(api_key="arrakis_2042", base_url=TEST_BASE).close()
+    assert seen["verify"] is True
+
+
+def test_async_client_passes_verify_to_httpx(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+    real = httpx.AsyncClient
+
+    def spy(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("threatzone._client.httpx.AsyncClient", spy)
+    AsyncThreatZone(api_key="arrakis_2042", base_url=TEST_BASE)
+    assert seen["verify"] is True
+
+
+def test_certificate_error_names_the_opt_out() -> None:
+    client = ThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        max_retries=0,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_certificate_failure), base_url=TEST_BASE
+        ),
+    )
+    with pytest.raises(ConnectionError) as info:
+        client.get_user_info()
+    assert "verify_ssl" in str(info.value)
+    assert "CA bundle" in str(info.value)
+    assert TEST_BASE in str(info.value)
+
+
+async def test_async_certificate_error_names_the_opt_out() -> None:
+    client = AsyncThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        max_retries=0,
+        http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_certificate_failure), base_url=TEST_BASE
+        ),
+    )
+    with pytest.raises(ConnectionError) as info:
+        await client.get_user_info()
+    assert "verify_ssl" in str(info.value)
+    assert "CA bundle" in str(info.value)
+
+
+def test_other_connect_errors_keep_the_plain_message() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
+
+    client = ThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(refuse), base_url=TEST_BASE),
+    )
+    with pytest.raises(ConnectionError) as info:
+        client.get_user_info()
+    assert "CA bundle" not in str(info.value)
+
+
+def test_download_url_certificate_error_names_the_opt_out() -> None:
+    client = ThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        max_retries=0,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_certificate_failure), base_url=TEST_BASE
+        ),
+    )
+    with pytest.raises(ConnectionError) as info:
+        client.download_url("https://example.org/setup.exe")
+    assert "CA bundle" in str(info.value)
+
+
+@pytest.mark.parametrize("call", ["create_url_download_submission", "download_url"])
+def test_url_download_calls_use_a_120_second_timeout(call: str) -> None:
+    timeouts: list[dict[str, float | None]] = []
+    client = ThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_url_download_handler(timeouts)), base_url=TEST_BASE
+        ),
+    )
+    result = getattr(client, call)("https://example.org/setup.exe")
+    if call == "download_url":
+        result.close()
+    assert timeouts[0]["read"] == 120.0
+
+
+def test_other_calls_keep_the_client_timeout() -> None:
+    timeouts: list[dict[str, float | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions["timeout"])
+        return httpx.Response(200, json={})
+
+    http = SyncHTTPClient(
+        ClientConfig.from_env(api_key="arrakis_2042", base_url=TEST_BASE, timeout=7.0),
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(handler),
+            timeout=httpx.Timeout(7.0),
+            base_url=TEST_BASE,
+        ),
+    )
+    http.get("/user/info")
+    assert timeouts[0]["read"] == 7.0
+
+
+@pytest.mark.parametrize("call", ["create_url_download_submission", "download_url"])
+async def test_async_url_download_calls_use_a_120_second_timeout(call: str) -> None:
+    timeouts: list[dict[str, float | None]] = []
+    client = AsyncThreatZone(
+        api_key="arrakis_2042",
+        base_url=TEST_BASE,
+        http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_url_download_handler(timeouts)), base_url=TEST_BASE
+        ),
+    )
+    result = await getattr(client, call)("https://example.org/setup.exe")
+    if call == "download_url":
+        await result.close()
+    assert timeouts[0]["read"] == 120.0

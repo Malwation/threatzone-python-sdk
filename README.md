@@ -43,8 +43,17 @@ client = ThreatZone(
 )
 ```
 
-The `base_url` **must** include the `/public-api` suffix. For self-signed certs, leave
-`verify_ssl=False` (the default).
+The `base_url` **must** include the `/public-api` suffix.
+
+The client verifies TLS certificates (`verify_ssl=True`, the default). For an on-premise
+server with a private CA, pass the CA bundle path:
+
+```python
+client = ThreatZone(api_key="<your-api-key>", verify_ssl="/path/to/ca-bundle.pem")
+```
+
+`verify_ssl=False` turns verification off. Use it only on a network you trust, because
+anyone on the path can then read and change your traffic and your API key.
 
 ### Retries
 

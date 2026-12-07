@@ -112,6 +112,23 @@ def _transport_error(error: httpx.TransportError) -> ConnectionError:
     return ConnectionError(f"The connection failed during the request: {error}.")
 
 
+def _connect_error(error: httpx.ConnectError, base_url: str) -> ConnectionError:
+    """A connection error, with the TLS options when the certificate check failed."""
+    if "CERTIFICATE_VERIFY_FAILED" in str(error):
+        return ConnectionError(
+            f"TLS certificate verification failed for {base_url}. "
+            "For an on-premise server with a private CA, pass a CA bundle path: "
+            'verify_ssl="/path/to/ca-bundle.pem". '
+            "To turn verification off, pass verify_ssl=False."
+        )
+    return ConnectionError(f"Failed to connect: {error}")
+
+
+def _call_timeout(timeout: float | None, client_timeout: httpx.Timeout) -> httpx.Timeout:
+    """The timeout of one call, or the client timeout when ``timeout`` is ``None``."""
+    return httpx.Timeout(timeout) if timeout is not None else client_timeout
+
+
 def is_list_route(path: str) -> bool:
     """``True`` for a list route that accepts the ``envelope`` parameter."""
     return _LIST_ROUTE.match(path) is not None
@@ -263,6 +280,7 @@ class SyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         """Make an HTTP request with error handling and retries.
 
@@ -287,6 +305,7 @@ class SyncHTTPClient(BaseClient):
                     data=data,
                     files=files,
                     headers=request_headers,
+                    timeout=_call_timeout(timeout, self._client.timeout),
                 )
             except httpx.TimeoutException as e:
                 if last_attempt or not _may_retry_timeout(method, e):
@@ -295,7 +314,7 @@ class SyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 _sleep(2**attempt)
                 continue
 
@@ -325,10 +344,13 @@ class SyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Make a POST request."""
+        """Make a POST request. ``timeout`` replaces the client timeout for this call."""
         try:
-            return self._request("POST", path, json=json, data=data, files=files, headers=headers)
+            return self._request(
+                "POST", path, json=json, data=data, files=files, headers=headers, timeout=timeout
+            )
         finally:
             self._cleanup_files(files)
 
@@ -383,7 +405,7 @@ class SyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 _sleep(2**attempt)
                 continue
 
@@ -450,6 +472,7 @@ class AsyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         """Make an HTTP request with error handling and retries.
 
@@ -474,6 +497,7 @@ class AsyncHTTPClient(BaseClient):
                     data=data,
                     files=files,
                     headers=request_headers,
+                    timeout=_call_timeout(timeout, self._client.timeout),
                 )
             except httpx.TimeoutException as e:
                 if last_attempt or not _may_retry_timeout(method, e):
@@ -482,7 +506,7 @@ class AsyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 await _async_sleep(2**attempt)
                 continue
 
@@ -512,11 +536,12 @@ class AsyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Make a POST request."""
+        """Make a POST request. ``timeout`` replaces the client timeout for this call."""
         try:
             return await self._request(
-                "POST", path, json=json, data=data, files=files, headers=headers
+                "POST", path, json=json, data=data, files=files, headers=headers, timeout=timeout
             )
         finally:
             self._cleanup_files(files)
@@ -572,7 +597,7 @@ class AsyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 await _async_sleep(2**attempt)
                 continue
 
