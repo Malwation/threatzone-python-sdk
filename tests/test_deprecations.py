@@ -24,7 +24,7 @@ from threatzone.types import (
 )
 
 UUID = "00000000-0000-4000-8000-000000000001"
-_PAGE = {"items": [], "total": 0, "page": 1, "limit": 20, "totalPages": 0}
+_PAGE = {"items": [], "total": 0, "page": 1, "pageSize": 20, "next": None}
 
 
 def _handler(seen: list[httpx.Request]) -> Any:

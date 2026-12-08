@@ -50,9 +50,9 @@ def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
     ``BadRequestError``. Every row they return is an indicator, so read the list without it.
     """
     try:
-        return client.get_iocs(uuid, tier="ioc", limit=100).items
+        return list(client.iter_iocs(uuid, tier="ioc"))
     except BadRequestError:
-        return client.get_iocs(uuid, limit=100).items
+        return list(client.iter_iocs(uuid))
 
 
 def print_findings(client: ThreatZone, uuid: str) -> None:
@@ -69,7 +69,7 @@ def print_findings(client: ThreatZone, uuid: str) -> None:
         for note in run.run_notes:
             print(f"Run note: {note.text}")
 
-    rows = client.get_indicators(uuid, limit=100).items
+    rows = list(client.iter_indicators(uuid))
     key_rows = [row for row in rows if row.in_verdict_chain] or sorted(
         rows, key=lambda row: row.score, reverse=True
     )[:5]

@@ -96,12 +96,12 @@ def test_strings_page_window_and_search(
     assert isinstance(everything, StringsPage)
     assert everything.start == 0
     assert everything.end == 1000
-    assert everything.items_count == len(everything.items) == 5
+    assert everything.total == len(everything.items) == 5
     window = sync_client.get_static_scan_strings_page(created.uuid, start=1, end=3)
     assert [item.value for item in window.items] == ["kernel32.dll", "VirtualAlloc"]
-    assert window.items_count == 5
+    assert window.total == 5
     matched = sync_client.get_static_scan_strings_page(created.uuid, search="  TELEGRAM ")
-    assert matched.items_count == 1
+    assert matched.total == 1
     assert "api.telegram.org" in matched.items[0].value
     assert matched.download_link == (f"/public-api/submissions/{created.uuid}/static-scan/strings")
     reversed_window = sync_client.get_static_scan_strings_page(created.uuid, start=3, end=1)

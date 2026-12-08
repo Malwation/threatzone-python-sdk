@@ -71,6 +71,7 @@ from threatzone.types import (
     KillchainMemoryDump,
     KillchainProcess,
     LimitsCount,
+    ListEnvelope,
     MediaFile,
     Message,
     MetafieldOption,
@@ -122,7 +123,6 @@ from threatzone.types import (
     SyscallSearchResult,
     SyscallsResponse,
     Tag,
-    TotalCountList,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSnapshot,
     UrlAnalysisDownloadedFile,
@@ -380,7 +380,7 @@ class TestSubmissionTypes:
     def test_paginated_submissions(self, sample_paginated_submissions: dict[str, Any]) -> None:
         page = PaginatedSubmissions.model_validate(sample_paginated_submissions)
         assert page.total == 1
-        assert page.total_pages == 1
+        assert (page.page, page.page_size, page.next) == (1, 20, None)
         assert len(page.items) == 1
 
     def test_submission_full_detail(self, sample_submission: dict[str, Any]) -> None:
@@ -694,17 +694,12 @@ class TestIndicatorsSurfaceTypes:
         sample_indicators_response: dict[str, Any],
         sample_yara_rules_response: dict[str, Any],
     ) -> None:
-        # The API returns page/limit/totalPages on all three, but only `items` and `total`
-        # were modelled, so a caller could not page without recomputing what was already
-        # on the wire -- BehavioursResponse has exposed them all along.
         for resp in (
             IoCsResponse.model_validate(sample_iocs_response),
             IndicatorsResponse.model_validate(sample_indicators_response),
             YaraRulesResponse.model_validate(sample_yara_rules_response),
         ):
-            assert resp.page == 1
-            assert resp.limit == 20
-            assert resp.total_pages == 1
+            assert (resp.page, resp.page_size, resp.next) == (1, 20, None)
 
     def test_extracted_config(self, sample_extracted_config: dict[str, Any]) -> None:
         cfg = ExtractedConfig.model_validate(sample_extracted_config)
@@ -1318,8 +1313,8 @@ class TestBehaviourTypes:
         resp = BehavioursResponse.model_validate(sample_behaviours_response)
         assert resp.total == 1
         assert resp.page == 1
-        assert resp.limit == 100
-        assert resp.total_pages == 1
+        assert resp.page_size == 100
+        assert resp.next is None
         assert isinstance(resp.items[0], BehaviourEvent)
 
     def test_behaviour_event_round_trip(self, sample_behaviour_event: dict[str, Any]) -> None:
@@ -1573,7 +1568,7 @@ class TestStringFactsTypes:
         assert first.blacklist is True
         assert first.hint == "anti-debug"
         assert second.hint is None
-        assert page.items_count == 1423
+        assert page.total == 1423
         assert page.start == 0
         assert page.end == 2
         assert page.download_link == "/public-api/submissions/uuid-1/static-scan/strings"
@@ -1628,7 +1623,7 @@ class TestMitreTypes:
         m = MitreResponse.model_validate(sample_mitre_response)
         assert m.total == 2
         assert m.techniques[0] == "T1547.001"
-        assert m.items is None
+        assert [item.technique_id for item in m.items] == m.techniques
 
     def test_mitre_response_items(self, sample_mitre_response_with_items: dict[str, Any]) -> None:
         m = MitreResponse.model_validate(sample_mitre_response_with_items)
@@ -1648,7 +1643,9 @@ class TestMitreTypes:
         assert m.items[1].in_verdict_chain is False
 
     def test_mitre_response_empty_items(self) -> None:
-        m = MitreResponse.model_validate({"techniques": [], "total": 0, "items": []})
+        m = MitreResponse.model_validate(
+            {"techniques": [], "items": [], "total": 0, "page": 1, "pageSize": 100, "next": None}
+        )
         assert m.items == []
 
     def test_mitre_item_keeps_an_unknown_score_maximum(
@@ -2196,7 +2193,9 @@ class TestNetworkConfigs:
         assert item.updated_at == "2026-06-01T00:00:00.000Z"
 
     def test_network_config_list_response(self, sample_network_config: dict[str, Any]) -> None:
-        response = NetworkConfigListResponse.model_validate({"items": [sample_network_config]})
+        response = NetworkConfigListResponse.model_validate(
+            {"items": [sample_network_config], "total": 1, "page": 1, "pageSize": 1, "next": None}
+        )
         assert len(response.items) == 1
         assert response.items[0].name == "Corp Proxy"
 
@@ -2362,23 +2361,21 @@ class TestArtifactProcessAttribution:
 
 
 class TestSyscallPagination:
-    def test_old_syscalls_response_has_no_page_fields(
+    def test_syscalls_response_requires_the_envelope(
         self, sample_syscalls_response: dict[str, Any]
     ) -> None:
-        resp = SyscallsResponse.model_validate(sample_syscalls_response)
-        assert resp.page is None
-        assert resp.limit is None
-        assert resp.total_pages is None
+        with pytest.raises(ValidationError):
+            SyscallsResponse.model_validate({"items": sample_syscalls_response["items"]})
 
     def test_syscalls_response_reads_the_page_fields(
         self, sample_syscalls_response: dict[str, Any]
     ) -> None:
+        next_link = "/public-api/submissions/sub-789/syscalls?pageSize=500&page=3"
         resp = SyscallsResponse.model_validate(
-            {**sample_syscalls_response, "page": 2, "limit": 500, "totalPages": 31}
+            {**sample_syscalls_response, "total": 15500, "page": 2, "next": next_link}
         )
-        assert resp.page == 2
-        assert resp.limit == 500
-        assert resp.total_pages == 31
+        assert (resp.total, resp.page, resp.page_size) == (15500, 2, 500)
+        assert resp.next == next_link
 
 
 class TestNetworkExfilFields:
@@ -2732,7 +2729,7 @@ class TestBehaviourIndexTypes:
 
     def test_behaviour_summary(self, sample_behaviour_summary_response: dict[str, Any]) -> None:
         summary = BehaviourSummary.model_validate(sample_behaviour_summary_response)
-        assert summary.total_count == 1337
+        assert summary.total == 1337
         assert summary.first_timestamp == 1712345678.901
         assert summary.by_type[0].value == "registry"
         assert summary.by_operation[0].count == 42
@@ -2746,7 +2743,7 @@ class TestBehaviourIndexTypes:
     def test_empty_behaviour_summary(self) -> None:
         summary = BehaviourSummary.model_validate(
             {
-                "totalCount": 0,
+                "total": 0,
                 "firstTimestamp": None,
                 "lastTimestamp": None,
                 "byType": [],
@@ -2755,12 +2752,12 @@ class TestBehaviourIndexTypes:
                 "exits": [],
             }
         )
-        assert summary.total_count == 0
+        assert summary.total == 0
         assert summary.first_timestamp is None
 
     def test_behaviour_summary_requires_the_counts(self) -> None:
         with pytest.raises(ValidationError):
-            BehaviourSummary.model_validate({"totalCount": 1})
+            BehaviourSummary.model_validate({"total": 1})
 
     def test_behaviour_facets(self, sample_behaviour_facets_response: dict[str, Any]) -> None:
         facets = BehaviourFacets.model_validate(sample_behaviour_facets_response)
@@ -2959,6 +2956,10 @@ class TestNetworkPacketTypes:
                         "response": None,
                     }
                 ],
+                "total": 1,
+                "page": 1,
+                "pageSize": 1,
+                "next": None,
                 "truncated": False,
                 "sourceScope": None,
             }
@@ -3049,8 +3050,10 @@ class TestNetworkEndpointTypes:
         assert alert.severity == 1
         assert alert.count == 3
         assert alert.first_timeshift == 2.5
-        assert page.page_info.end_cursor == "aGYxOjI"
-        assert page.page_info.has_next_page is True
+        assert page.next == (
+            "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows"
+            "?first=1&after=aGYxOjI"
+        )
         assert page.truncated is False
 
     def test_older_server_host_flows_have_no_alerts(
@@ -3068,23 +3071,25 @@ class TestNetworkEndpointTypes:
             **sample_network_host_flows,
             "flows": [{**flow, "protocol": "QUIC"}],
             "alerts": [{**alert, "severity": None, "firstTimeshift": None}],
-            "pageInfo": {"endCursor": None, "hasNextPage": False},
+            "next": None,
         }
         page = NetworkHostFlows.model_validate(payload)
         assert page.flows[0].protocol == "QUIC"
         assert page.alerts[0].severity is None
-        assert page.page_info.end_cursor is None
+        assert page.next is None
 
 
-class TestTotalCountList:
-    def test_is_a_plain_list_with_the_total(self) -> None:
-        page = TotalCountList([1, 2], total_count=128)
-        assert isinstance(page, list)
-        assert page == [1, 2]
-        assert page.total_count == 128
+class TestListEnvelope:
+    def test_reads_rows_and_page_fields(self, sample_dns_queries: list[dict[str, Any]]) -> None:
+        page = ListEnvelope[DnsQuery].model_validate(
+            {"items": sample_dns_queries, "total": 128, "page": 1, "pageSize": 1, "next": None}
+        )
+        assert all(isinstance(row, DnsQuery) for row in page.items)
+        assert (page.total, page.page, page.page_size, page.next) == (128, 1, 1, None)
 
-    def test_total_defaults_to_none(self) -> None:
-        assert TotalCountList[int]().total_count is None
+    def test_requires_every_page_field(self, sample_dns_queries: list[dict[str, Any]]) -> None:
+        with pytest.raises(ValidationError):
+            ListEnvelope[DnsQuery].model_validate({"items": sample_dns_queries, "total": 1})
 
 
 class TestVerdictTypes:
@@ -3709,7 +3714,7 @@ class TestPublicApi395Fields:
         self, sample_artifact: dict[str, Any], sample_artifacts_response: dict[str, Any]
     ) -> None:
         older = ArtifactsResponse.model_validate(sample_artifacts_response)
-        assert older.page is None
+        assert older.next is None
         assert older.items[0].writer is None
         artifact = Artifact.model_validate(
             {

@@ -350,6 +350,6 @@
   "benign": 6
  },
  "page": 1,
- "limit": 100,
- "totalPages": 1
+ "pageSize": 100,
+ "next": null
 }

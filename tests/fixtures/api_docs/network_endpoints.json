@@ -58,5 +58,8 @@
     "backgroundCount": 9,
     "backgroundWithAlerts": 1,
     "truncated": false
-  }
+  },
+  "page": 1,
+  "pageSize": 1,
+  "next": null
 }

@@ -186,10 +186,6 @@ class PaginatedSubmissions(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[SubmissionListItem]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
 
 
 class ScoreContributor(BaseModel):

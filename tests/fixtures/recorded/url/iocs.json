@@ -66,6 +66,6 @@
  ],
  "total": 175,
  "page": 1,
- "limit": 20,
- "totalPages": 9
+ "pageSize": 20,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000001/iocs?pageSize=20&page=2"
 }

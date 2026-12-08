@@ -7,9 +7,8 @@ from __future__ import annotations
 
 import base64
 import binascii
-from collections.abc import Iterable
 from datetime import datetime
-from typing import Annotated, Literal, TypeVar
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
 
@@ -122,24 +121,6 @@ NetworkPacketDirection = Literal["send", "receive"] | str
 remote endpoint."""
 
 NetworkHostFlowProtocol = Literal["DNS", "HTTP", "TCP", "UDP"] | str
-
-_ItemT = TypeVar("_ItemT")
-
-
-class TotalCountList(list[_ItemT]):
-    """A page of a network list route, with the total of matching rows.
-
-    The object is a plain ``list`` of the rows. ``total_count`` is the ``X-Total-Count``
-    response header: the number of rows that match the request without ``skip`` and
-    ``limit``, with the same filters. More pages exist when ``skip + len(page)`` is less than
-    ``total_count``. It is ``None`` when the server does not send the header.
-    """
-
-    total_count: int | None
-
-    def __init__(self, items: Iterable[_ItemT] = (), *, total_count: int | None = None) -> None:
-        super().__init__(items)
-        self.total_count = total_count
 
 
 def _decode_base64(value: object) -> object:
@@ -525,8 +506,9 @@ class NetworkHttpPacket(BaseModel):
     response: NetworkHttpPacketResponse | None = None
 
 
-class NetworkHttpPackets(BaseModel):
-    """The stored request and response pairs of one HTTP request entry."""
+class NetworkHttpPackets(ListEnvelopeFields):
+    """The stored request and response pairs of one HTTP request entry, in the list
+    envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -547,8 +529,8 @@ class NetworkFlowPacket(BaseModel):
     """``None`` when the sandbox stored no payload for the packet."""
 
 
-class NetworkFlowPackets(BaseModel):
-    """The stored packets of one TCP or UDP connection."""
+class NetworkFlowPackets(ListEnvelopeFields):
+    """The stored packets of one TCP or UDP connection, in the list envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -647,16 +629,16 @@ class NetworkHostSummary(BaseModel):
 
 class NetworkEndpoints(ListEnvelopeFields):
     """The endpoints of a submission, in the order of the ``sort`` parameter. The server
-    default is the Hosts order of the report (``sort="priority"``, by ``rank``)."""
+    default is the Hosts order of the report (``sort="priority"``, by ``rank``). ``total``
+    counts the endpoints before ``page_size``; it is a lower limit when ``truncated`` is
+    ``True``."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[NetworkEndpoint]
-    total: int
-    """Endpoints before ``limit``. A lower limit when ``truncated`` is ``True``."""
     truncated: bool
     summary: NetworkHostSummary | None = None
-    """The counts of the Hosts section, whatever ``attribution``, ``group`` and ``limit`` say.
+    """The counts of the Hosts section, whatever ``attribution``, ``group`` and ``page_size`` say.
     ``None`` when the server cannot read the IoC rows of the run and on older servers."""
 
 
@@ -716,16 +698,6 @@ class NetworkHostAlert(BaseModel):
     first_timeshift: float | None = Field(default=None, alias="firstTimeshift")
 
 
-class NetworkHostFlowsPageInfo(BaseModel):
-    """Cursor of the host flow pages."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    end_cursor: str | None = Field(default=None, alias="endCursor")
-    """Send it as ``after`` for the next page. ``None`` on an empty page."""
-    has_next_page: bool = Field(alias="hasNextPage")
-
-
 class NetworkHostFlows(BaseModel):
     """One page of the flows of one endpoint."""
 
@@ -737,7 +709,9 @@ class NetworkHostFlows(BaseModel):
     alerts: list[NetworkHostAlert] = Field(default_factory=list)
     """Up to 20 alert groups of the host, the most severe first. The same on every page.
     Empty when an older server omits the field."""
-    page_info: NetworkHostFlowsPageInfo = Field(alias="pageInfo")
+    next: str | None
+    """Path and query of the next page, or ``None`` on the last page. ``iter_network_host_flows()``
+    follows it."""
     truncated: bool
     """``True`` when the server read only the first 5000 rows of a source. Then the flows,
     totals and alert counts are a lower limit."""

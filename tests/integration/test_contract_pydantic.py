@@ -74,7 +74,7 @@ def test_submission_detail_fields_contract(
         "Enable Memory Dumps": "Enabled",
     }
     assert done.tags[0].author == "system"
-    [row] = sync_client.search_by_sha256(target_sha)
+    [row] = sync_client.search_by_sha256(target_sha).items
     assert row.score_breakdown is None
     assert row.overview.duration is None
     assert row.file is not None
@@ -218,10 +218,10 @@ def test_network_exfil_requests_contract(
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
     entries = sync_client.get_network_exfil_requests(created.uuid)
-    assert all(isinstance(entry, NetworkExfilRequest) for entry in entries)
+    assert all(isinstance(entry, NetworkExfilRequest) for entry in entries.items)
     summary = sync_client.get_network_summary(created.uuid)
-    assert summary.exfil_request_count == len(entries)
-    assert sync_client.get_network_exfil_requests(created.uuid, skip=1) == []
+    assert summary.exfil_request_count == entries.total == len(entries.items)
+    assert sync_client.get_network_exfil_requests(created.uuid, skip=1).items == []
 
 
 def test_search_by_sha256_pages_the_results(
@@ -229,8 +229,9 @@ def test_search_by_sha256_pages_the_results(
 ) -> None:
     target_sha = scenarios.seed_malicious_pe(fake_api)
     sync_client.create_sandbox_submission(b"PE")
-    assert len(sync_client.search_by_sha256(target_sha, page=1, limit=1)) == 1
-    assert sync_client.search_by_sha256(target_sha, page=2, limit=1) == []
+    first = sync_client.search_by_sha256(target_sha, page=1, page_size=1)
+    assert (len(first.items), first.total, first.next) == (1, 1, None)
+    assert sync_client.search_by_sha256(target_sha, page=2, page_size=1).items == []
 
 
 def test_ai_report_contract(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:

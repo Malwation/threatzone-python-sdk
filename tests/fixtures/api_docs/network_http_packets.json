@@ -34,5 +34,9 @@
     }
   ],
   "truncated": false,
-  "sourceScope": null
+  "sourceScope": null,
+  "total": 1,
+  "page": 1,
+  "pageSize": 1,
+  "next": null
 }

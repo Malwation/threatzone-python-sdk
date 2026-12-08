@@ -19,5 +19,8 @@
    "downloadLink": "redacted"
   }
  ],
- "total": 1
+ "total": 1,
+ "page": 1,
+ "pageSize": 1,
+ "next": null
 }

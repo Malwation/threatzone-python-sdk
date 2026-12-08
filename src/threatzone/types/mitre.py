@@ -9,6 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import ListEnvelopeFields
+
 AttackDomain = Literal["enterprise", "mobile"] | str
 """ATT&CK domain of a report: ``mobile`` for an Android report, ``enterprise`` for the other
 platforms."""
@@ -44,20 +46,18 @@ class MitreTechniqueUsage(BaseModel):
     """IDs of the dynamic indicators that carry the technique (``Indicator.id``)."""
 
 
-class MitreResponse(BaseModel):
-    """Matched MITRE ATT&CK technique IDs for a submission."""
+class MitreResponse(ListEnvelopeFields):
+    """Matched MITRE ATT&CK technique IDs for a submission, in the list envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     techniques: list[str]
-    total: int
     attack_version: str | None = Field(default=None, alias="attackVersion")
     """Version of the ATT&CK catalog, for example ``"20.0"``. ``None`` on older servers."""
     domain: AttackDomain | None = None
     """ATT&CK domain of the report. ``items`` holds only the techniques of this domain.
     ``None`` on older servers."""
-    items: list[MitreTechniqueUsage] | None = None
+    items: list[MitreTechniqueUsage]
     """One entry for each matched technique that is in the ATT&CK catalog, sorted by
     ``technique_id``. A code that is not in the catalog is in ``techniques`` but not in
-    ``items``, so ``items`` can be shorter than ``techniques``. ``None`` when an older
-    server omits the field."""
+    ``items``, so ``items`` can be shorter than ``techniques``."""

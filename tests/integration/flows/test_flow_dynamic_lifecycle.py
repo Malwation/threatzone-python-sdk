@@ -65,8 +65,8 @@ def test_behaviours_without_os_parameter(
     assert isinstance(behaviours, BehavioursResponse)
     assert behaviours.total == 1
     assert behaviours.page == 1
-    assert behaviours.limit == 100
-    assert behaviours.total_pages == 1
+    assert behaviours.page_size == 100
+    assert behaviours.next is None
 
 
 def test_processes_carry_the_process_identity(
@@ -108,7 +108,7 @@ def test_behaviour_index_filters(fake_api: FakeThreatZoneAPI, sync_client: Threa
 def test_behaviour_summary_and_facets(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
     summary = sync_client.get_behaviour_summary(uuid)
-    assert summary.total_count == 2
+    assert summary.total == 2
     assert {row.process_id for row in summary.by_process} == {1508, 2044}
     facets = sync_client.get_behaviour_facets(uuid, "processName", contains="CMD")
     assert [(item.value, item.count) for item in facets.items] == [("cmd.exe", 1)]
@@ -128,7 +128,7 @@ def test_behaviour_index_not_ready(fake_api: FakeThreatZoneAPI, sync_client: Thr
 
 def test_syscall_search_pages(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
-    first = sync_client.search_syscalls(uuid, query="ntcreatefile", failed_only=True, limit=2)
+    first = sync_client.search_syscalls(uuid, query="ntcreatefile", failed_only=True, page_size=2)
     assert [hit.line for hit in first.lines] == [2, 4]
     assert first.done is False
     assert first.next_from_line == 4
@@ -140,7 +140,7 @@ def test_syscall_search_pages(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
     assert rest.next_from_line is None
     by_pid = sync_client.search_syscalls(uuid, query="ntdll", pids=[1508], apis=["NtReadFile"])
     assert len(by_pid.lines) == 6
-    page = sync_client.get_syscalls(uuid, page=2, limit=5)
+    page = sync_client.get_syscalls(uuid, page=2, page_size=5)
     assert page.first_line == 6
     assert page.items[0] == sync_client.search_syscalls(uuid, query="NtCreateFile").lines[2].raw
 
@@ -165,7 +165,7 @@ async def test_async_behaviour_index_and_syscall_search(
 ) -> None:
     uuid = _submit(fake_api, sync_client)
     summary = await async_client.get_behaviour_summary(uuid)
-    assert summary.total_count == 2
+    assert summary.total == 2
     facets = await async_client.get_behaviour_facets(uuid, "type")
     assert len(facets.items) == 2
     behaviours = await async_client.get_behaviours(uuid, types=["file"])

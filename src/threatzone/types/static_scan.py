@@ -187,7 +187,8 @@ class StringsPage(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[StringItem] = Field(default_factory=list)
-    items_count: int = Field(alias="itemsCount")
+    total: int
+    """Number of strings that match ``search``. Without ``search``, all strings."""
     start: int
     end: int
     download_link: str = Field(alias="downloadLink")

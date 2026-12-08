@@ -6,7 +6,7 @@
  ],
  "total": 102134,
  "page": 1,
- "limit": 3,
- "totalPages": 34045,
- "firstLine": 1
+ "pageSize": 3,
+ "firstLine": 1,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/syscalls?pageSize=3&page=2"
 }

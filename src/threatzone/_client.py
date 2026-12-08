@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import re
 import time
 import uuid
 import weakref
@@ -34,17 +33,6 @@ IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 _RETRY_STATUSES = frozenset({429, 503})
 _SAFE_TIMEOUTS = (httpx.ConnectTimeout, httpx.PoolTimeout)
-
-_LIST_ROUTE = re.compile(
-    r"^/(?:"
-    r"config/(?:metafields/[^/]+|environments|device-presets)"
-    r"|(?:v1/)?network-configs"
-    r"|submissions(?:/search/sha256/[^/]+)?"
-    r"|submissions/[^/]+/(?:behaviours|media|indicators|iocs|yara-rules|extracted-configs"
-    r"|artifacts|artifacts/[^/]+/jobs|eml-analysis|processes|syscalls"
-    r"|network/(?:dns|http|tcp|udp|threats|exfil-requests|endpoints))"
-    r")$"
-)
 
 
 def _sleep(seconds: float) -> None:
@@ -129,11 +117,6 @@ def _call_timeout(timeout: float | None, client_timeout: httpx.Timeout) -> httpx
     return httpx.Timeout(timeout) if timeout is not None else client_timeout
 
 
-def is_list_route(path: str) -> bool:
-    """``True`` for a list route that accepts the ``envelope`` parameter."""
-    return _LIST_ROUTE.match(path) is not None
-
-
 class BaseClient:
     """Base class with shared HTTP logic for sync and async clients."""
 
@@ -169,12 +152,8 @@ class BaseClient:
 
         return field_name, (filename, content, "application/octet-stream")
 
-    def _query_params(
-        self, method: str, path: str, params: Mapping[str, Any] | None
-    ) -> dict[str, Any] | None:
+    def _query_params(self, params: Mapping[str, Any] | None) -> dict[str, Any] | None:
         filtered = {k: v for k, v in (params or {}).items() if v is not None}
-        if self._config.list_envelope and method.upper() == "GET" and is_list_route(path):
-            filtered["envelope"] = 1
         return filtered or None
 
     def _cleanup_files(self, files: Mapping[str, Any] | None) -> None:
@@ -291,7 +270,7 @@ class SyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         request_headers = {**self._config.get_headers(), **(headers or {})}
-        query = self._query_params(method, path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -390,7 +369,7 @@ class SyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         headers = self._config.get_headers()
-        query = self._query_params("GET", path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -483,7 +462,7 @@ class AsyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         request_headers = {**self._config.get_headers(), **(headers or {})}
-        query = self._query_params(method, path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -582,7 +561,7 @@ class AsyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         headers = self._config.get_headers()
-        query = self._query_params("GET", path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):

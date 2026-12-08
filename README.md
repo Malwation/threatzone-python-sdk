@@ -90,14 +90,31 @@ except (TimeoutError, ConnectionError, InternalServerError) as error:
     )
 ```
 
-### List envelope
+### Lists and pages
 
-`ThreatZone(list_envelope=True)` sends `envelope=1` to every list route. The routes then
-return `{items, total, page, pageSize, next}`. The methods return the same types:
-`total_count` of the flat lists comes from `total`, and the list models (for example
-`PaginatedSubmissions`) add `page_size` and `next`. The flat array form of the API is
-deprecated. Servers before the 2026-10-19 Public API reject `envelope` with `400`, so the
-default is `False`.
+Every list route returns the envelope `{items, total, page, pageSize, next}`. The list models
+(for example `PaginatedSubmissions` and `IndicatorsResponse`) and `ListEnvelope[Row]` hold the
+rows in `items`, and `total`, `page`, `page_size` and `next`. `next` is the path and query of
+the next page, or `None` on the last page. Set the page size with `page_size=`. A response
+that is not an envelope raises `ThreatZoneError`.
+
+Each paged list has an `iter_*` method that follows `next` and yields every row. On
+`AsyncThreatZone` the `iter_*` methods are async generators:
+
+```python
+for indicator in client.iter_indicators(uuid, level="malicious", page_size=100):
+    print(indicator.name)
+
+async for row in async_client.iter_dns_queries(uuid):
+    print(row.host)
+```
+
+The iterators are `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`,
+`iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`,
+`iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`,
+`iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`,
+`iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. An iterator
+raises `ThreatZoneError` when the server sends the same `next` twice.
 
 ## Quick usage
 
@@ -435,7 +452,7 @@ for ioc in client.get_iocs(uuid, group="file", grade=["high", "medium"], sort="g
     print(ioc.id, ioc.type, ioc.value, ioc.grade, ioc.exported, [r.code for r in ioc.reasons])
 
 # Filter by the stored source value; an unknown value raises BadRequestError.
-for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, limit=50).items:
+for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, page_size=50).items:
     print(artifact.filename, artifact.analysis_status, artifact.analysis_reason)
     if artifact.writer is not None:  # the process that wrote the file in the run
         print(artifact.writer.process_name, artifact.writer.pid, artifact.writer.guest_path)
@@ -491,7 +508,7 @@ for fact in facts.facts:
 
 # One window of the extracted strings: search first, then start/end (at most 1000 rows).
 page = client.get_static_scan_strings_page(uuid, start=0, end=500, search="telegram")
-print(page.items_count, [item.value for item in page.items])
+print(page.total, [item.value for item in page.items])
 
 # CDR details nest for inner files, for example archive members.
 cdr = client.get_cdr_results(uuid)
@@ -608,21 +625,23 @@ no dump was possible.
 ```python
 uuid = completed.uuid
 
-# Every network list is a plain list with total_count (the X-Total-Count header).
-page = client.get_tcp_connections(uuid, limit=100, skip=0)
-print(f"{len(page)} of {page.total_count} TCP rows")
-for row in page:
+# Every network list returns a ListEnvelope: the rows are in items, the count in total.
+page = client.get_tcp_connections(uuid, page_size=100, skip=0)
+print(f"{len(page.items)} of {page.total} TCP rows")
+for row in page.items:
     print(row.destination_ip, row.domain, row.ptr_domain, row.app_proto, row.bytes_to_server)
+for row in client.iter_udp_connections(uuid):  # every row, page by page
+    print(row.destination_ip, row.destination_port)
 
 # Packet payloads of one row, as bytes. The payloads are not masked.
-http_row = client.get_http_requests(uuid)[0]
+http_row = client.get_http_requests(uuid).items[0]
 for pair in client.get_http_request_packets(uuid, http_row.id).items:
     print(pair.method, pair.url, pair.body.data if pair.body else None)
-tcp_packets = client.get_tcp_connection_packets(uuid, page[0].id)  # also: UDP
+tcp_packets = client.get_tcp_connection_packets(uuid, page.items[0].id)  # also: UDP
 
 # The network map: endpoints in the Hosts order of the report (rank), with their priority
 # (grade), reasons and patterns; summary holds the Hosts counts. sort="default" gives the
-# order of servers before v3.9.0. Then the flows and alerts of one host, page by page.
+# order of servers before v3.9.0. Then the alerts and every flow of one host.
 endpoints = client.get_network_endpoints(
     uuid, attribution=["sample", "sample_child"], group=["sample"]
 )
@@ -630,16 +649,10 @@ for endpoint in endpoints.items:
     print(endpoint.rank, endpoint.key, endpoint.grade, endpoint.patterns)
 host = endpoints.items[0].key
 flows = client.get_network_host_flows(uuid, host, attribution=["sample", "sample_child"])
-while True:
-    for flow in flows.flows:
-        print(flow.protocol, flow.remote_ip, flow.remote_port, flow.count)
-    if not flows.page_info.has_next_page:
-        break
-    flows = client.get_network_host_flows(
-        uuid, host, attribution=["sample", "sample_child"], after=flows.page_info.end_cursor
-    )
 for alert in flows.alerts:
     print(alert.signature, alert.severity, alert.count)
+for flow in client.iter_network_host_flows(uuid, host, attribution=["sample", "sample_child"]):
+    print(flow.protocol, flow.remote_ip, flow.remote_port, flow.count)
 
 # Decrypted HTTPS capture (the plan needs the downloadReport permission).
 if client.get_network_summary(uuid).https_pcap_available:
@@ -700,11 +713,11 @@ print(f"AI reports used: {account.user_info.limits_count.ai_report_count}")
 print(f"AI quota resets at: {account.ai_report_resets_at}")
 
 # Chat bot and webhook requests from the decrypted HTTPS capture.
-for entry in client.get_network_exfil_requests(uuid):
+for entry in client.iter_network_exfil_requests(uuid):
     print(entry.api, entry.api_method, entry.masked_target)
 
 # The SHA-256 search returns one page (server default: 20 rows).
-matches = client.search_by_sha256("<sha256>", page=2, limit=100)
+matches = client.search_by_sha256("<sha256>", page=2, page_size=100).items
 # scope="public": only public submissions of all workspaces, also URL submissions whose
 # downloaded payload has this SHA-256. The default scope is "workspace".
 public_matches = client.search_by_sha256("<sha256>", scope="public")
@@ -784,7 +797,7 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 |---|---|---|
 | — | `ThreatZoneError` | Base class. Catch for a single safety net. |
 | — | `APIError` | HTTP error base class. `.status_code`, `.body`, `.response`. |
-| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `.field` names the first field that failed, for example `limit`. |
+| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `.field` names the first field that failed, for example `pageSize`. |
 | 400 | `ArtifactNotAnalyzableError` | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run. Subclass of `BadRequestError`. `.artifact_id`, `.artifact_type`. |
 | 400, 422, 502, 504 | `UrlFetchError` | `URL_TARGET_NOT_ALLOWED`, `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE`, `URL_FETCH_FAILED`, `URL_FETCH_TIMEOUT`: the server cannot fetch the URL of a URL download. `.details`. |
 | 413 | `FileTooLargeError` | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. `.max_bytes`. |
@@ -854,6 +867,16 @@ Available scenarios: `seed_malicious_pe`, `seed_benign_document`, `seed_cdr_docu
 Switches for error paths: `fake.rate_limit_heavy_routes(retry_after=60)` makes the heavy routes
 return 429 `RATE_LIMIT_EXCEEDED`, and `fake.mark_quota_unavailable(retry_after=30)` makes the
 create routes return 503 `QUOTA_UNAVAILABLE`. `fake.reset()` ends both.
+
+Every list route of the fake returns the list envelope. Helpers for list tests:
+
+- `fake.default_uuid`, `fake.url_uuid`, `fake.paged_uuid` and `fake.empty_uuid` create a
+  completed submission on first read: a malicious PE, a phishing URL, a submission with 23
+  indicators, and a submission with no rows.
+- `fake.requests_for("get_indicators")` counts the logged requests of one route.
+  `fake.last_request` is the last logged request.
+- `fake.force_next("/submissions/<uuid>/indicators?page=2")` sends that `next` in every later
+  response of the route, until `fake.reset()`.
 
 The fake supports `analyze_artifact()`, `create_url_download_submission()`,
 `download_url()` and `get_dynamic_session()`: the live view of a file submission is `running`

@@ -55,10 +55,10 @@ def test_private_cross_workspace_is_404(
 
 
 def test_bad_query_param_is_400(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    """Invalid ``limit`` surfaces as ``BadRequestError`` with an ``INVALID_QUERY_PARAM`` code."""
+    """Invalid ``page_size`` surfaces as ``BadRequestError`` with an ``INVALID_QUERY_PARAM`` code."""
     del fake_api
     with pytest.raises(BadRequestError) as exc_info:
-        sync_client.list_submissions(page=1, limit=500)
+        sync_client.list_submissions(page=1, page_size=500)
     assert (exc_info.value.body or {}).get("code") == "INVALID_QUERY_PARAM"
 
 

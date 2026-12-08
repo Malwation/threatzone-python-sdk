@@ -18,6 +18,7 @@ import hashlib
 import json
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
@@ -89,6 +90,33 @@ from threatzone.types.indicators import OverviewSummary
 from threatzone.types.network import ThreatAppProto, ThreatSeverity
 
 from .state import IndicatorSeed, NetworkThreatSeed, SubmissionState
+
+
+def all_rows(items: list[Any], *, total: int | None = None) -> dict[str, Any]:
+    """The envelope fields of a route that returns every row on one page."""
+    return {
+        "items": items,
+        "total": len(items) if total is None else total,
+        "page": 1,
+        "pageSize": len(items),
+        "next": None,
+    }
+
+
+def page_rows(
+    items: list[Any], *, page: int | None, page_size: int | None, default_size: int
+) -> dict[str, Any]:
+    """Cut one page of ``items``. The fake API sets ``next`` from the request URL."""
+    number = page if page is not None else 1
+    size = page_size if page_size is not None else default_size
+    start = (number - 1) * size
+    return {
+        "items": items[start : start + size],
+        "total": len(items),
+        "page": number,
+        "pageSize": size,
+        "next": None,
+    }
 
 
 def _hashes_for(state: SubmissionState) -> dict[str, str]:
@@ -289,21 +317,15 @@ def build_paginated_submissions(
     items: list[SubmissionState],
     *,
     page: int,
-    limit: int,
+    page_size: int,
 ) -> PaginatedSubmissions:
     """Build a ``PaginatedSubmissions`` envelope from a list of states."""
-    total = len(items)
-    start = (page - 1) * limit
-    end = start + limit
-    sliced = items[start:end]
-    total_pages = (total + limit - 1) // limit if limit > 0 else 0
-    payload: dict[str, Any] = {
-        "items": [_submission_list_item_payload(s) for s in sliced],
-        "total": total,
-        "page": page,
-        "limit": limit,
-        "totalPages": total_pages,
-    }
+    payload = page_rows(
+        [_submission_list_item_payload(s) for s in items],
+        page=page,
+        page_size=page_size,
+        default_size=20,
+    )
     return PaginatedSubmissions.model_validate(payload)
 
 
@@ -377,7 +399,7 @@ def build_indicators_response(
     pid: int | None,
     attack_code: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
     in_verdict_chain: bool | None = None,
     compact: bool = False,
 ) -> IndicatorsResponse | CompactIndicatorsResponse:
@@ -435,26 +457,15 @@ def build_indicators_response(
                 else None,
             }
         )
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
-    counts = _indicator_level_counts(state.indicators)
+    payload = page_rows(items, page=page, page_size=page_size, default_size=20)
     model: type[IndicatorsResponse] | type[CompactIndicatorsResponse] = IndicatorsResponse
     if compact:
         model = CompactIndicatorsResponse
-        items = [{key: item.get(key) for key in COMPACT_INDICATOR_FIELDS} for item in items]
-    return model.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-            "levels": counts,
-        }
-    )
+        payload["items"] = [
+            {key: item.get(key) for key in COMPACT_INDICATOR_FIELDS} for item in payload["items"]
+        ]
+    payload["levels"] = _indicator_level_counts(state.indicators)
+    return model.model_validate(payload)
 
 
 COMPACT_INDICATOR_FIELDS: tuple[str, ...] = (
@@ -638,7 +649,7 @@ def build_iocs_response(
     *,
     type_filter: str | None = None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
     tier_filter: str | None = None,
     query: IocQuery | None = None,
 ) -> IoCsResponse:
@@ -649,19 +660,8 @@ def build_iocs_response(
     items = [item for item in _ioc_items(state, query.group) if _ioc_matches(item, query)]
     if query.sort == "grade":
         items.sort(key=lambda item: _GRADE_ORDER.get(item["grade"], 3))
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
     return IoCsResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-        }
+        page_rows(items, page=page, page_size=page_size, default_size=20)
     )
 
 
@@ -670,7 +670,7 @@ def build_yara_rules_response(
     *,
     category: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> YaraRulesResponse:
     """Build the paginated YARA rules response."""
     items: list[dict[str, Any]] = []
@@ -684,19 +684,8 @@ def build_yara_rules_response(
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
     return YaraRulesResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-        }
+        page_rows(items, page=page, page_size=page_size, default_size=20)
     )
 
 
@@ -712,7 +701,7 @@ def build_extracted_configs_response(state: SubmissionState) -> ExtractedConfigs
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
-    return ExtractedConfigsResponse.model_validate({"items": items, "total": len(items)})
+    return ExtractedConfigsResponse.model_validate(all_rows(items))
 
 
 ARTIFACT_SOURCES: frozenset[str] = frozenset(
@@ -734,10 +723,10 @@ def build_artifacts_response(
     *,
     source: str | None = None,
     page: int | None = None,
-    limit: int | None = None,
+    page_size: int | None = None,
 ) -> ArtifactsResponse:
     """Build the artifacts response, applying the ``source`` filter. Without ``page`` and
-    ``limit`` it holds every artifact, as the API does."""
+    ``page_size`` it holds every artifact, as the API does."""
     items: list[dict[str, Any]] = []
     for idx, artifact_id in enumerate(state.artifact_ids):
         if source is not None and source != "dynamic_report":
@@ -769,24 +758,10 @@ def build_artifacts_response(
                 },
             }
         )
-    total = len(items)
-    if page is None and limit is None:
-        page_number, page_limit = 1, total
-        total_pages = 1 if total else 0
-    else:
-        page_number = page if page is not None else 1
-        page_limit = limit if limit is not None else 20
-        total_pages = (total + page_limit - 1) // page_limit
-        start = (page_number - 1) * page_limit
-        items = items[start : start + page_limit]
+    if page is None and page_size is None:
+        return ArtifactsResponse.model_validate(all_rows(items))
     return ArtifactsResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": total_pages,
-        }
+        page_rows(items, page=page, page_size=page_size, default_size=20)
     )
 
 
@@ -870,11 +845,10 @@ def build_mitre_response(state: SubmissionState) -> MitreResponse:
     the small catalog of the fake, as a server leaves out codes that are not in its catalog."""
     return MitreResponse.model_validate(
         {
+            **all_rows(_mitre_items(state), total=len(state.mitre_techniques)),
             "techniques": list(state.mitre_techniques),
-            "total": len(state.mitre_techniques),
             "attackVersion": "20.0",
             "domain": "enterprise",
-            "items": _mitre_items(state),
         }
     )
 
@@ -1012,7 +986,7 @@ def build_static_scan_strings_page(
     return StringsPage.model_validate(
         {
             "items": matched[window_start:window_end],
-            "itemsCount": len(matched),
+            "total": len(matched),
             "start": window_start,
             "end": window_end,
             "downloadLink": f"/public-api/submissions/{state.uuid}/static-scan/strings",
@@ -1083,7 +1057,7 @@ def build_signature_check_response(state: SubmissionState) -> SignatureCheckResp
             "data": {"signed": False, "verdict": "unsigned"},
         }
     ]
-    return SignatureCheckResponse.model_validate({"items": items, "total": len(items)})
+    return SignatureCheckResponse.model_validate(all_rows(items))
 
 
 def build_processes_response(state: SubmissionState) -> ProcessesResponse:
@@ -1120,7 +1094,7 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 },
             }
         )
-    return ProcessesResponse.model_validate({"items": items, "total": len(items)})
+    return ProcessesResponse.model_validate(all_rows(items))
 
 
 def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
@@ -1360,24 +1334,13 @@ def build_behaviours_response(
     uses_index: bool,
     sort: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> BehavioursResponse:
     """Build the paginated behaviour events response."""
     events = [event for event in _behaviour_events(state) if behaviour_filter.matches(event)]
     if sort == "time":
         events.sort(key=lambda event: float(event["timestamp"]))
-    total = len(events)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 100
-    start = (page_number - 1) * page_limit
-    events = events[start : start + page_limit]
-    payload: dict[str, Any] = {
-        "items": events,
-        "total": total,
-        "page": page_number,
-        "limit": page_limit,
-        "totalPages": (total + page_limit - 1) // page_limit,
-    }
+    payload = page_rows(events, page=page, page_size=page_size, default_size=100)
     if uses_index:
         payload["sortedBy"] = "time" if sort == "time" else "eventId"
         payload["manyProcessesMatch"] = False
@@ -1412,7 +1375,7 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
         row["lastTimestamp"] = float(event["timestamp"])
     return BehaviourSummary.model_validate(
         {
-            "totalCount": len(events),
+            "total": len(events),
             "firstTimestamp": min(timestamps) if timestamps else None,
             "lastTimestamp": max(timestamps) if timestamps else None,
             "byType": _value_counts([event["type"] for event in events]),
@@ -1444,7 +1407,7 @@ def build_behaviour_facets(
             values.append(value)
     counts = _value_counts(values)[: first if first is not None else 200]
     return BehaviourFacets.model_validate(
-        {"items": counts, "complete": True, "scannedRows": len(events)}
+        {**all_rows(counts), "complete": True, "scannedRows": len(events)}
     )
 
 
@@ -1464,7 +1427,7 @@ def build_behaviour_matches(state: SubmissionState, texts: list[str]) -> Behavio
     one entry; texts that differ only in case get the same counts."""
     events = _behaviour_events(state)
     if not events:
-        return BehaviourMatches.model_validate({"items": []})
+        return BehaviourMatches.model_validate(all_rows([]))
     items: list[dict[str, Any]] = []
     for text in dict.fromkeys(texts):
         needle = text.lower()
@@ -1483,7 +1446,7 @@ def build_behaviour_matches(state: SubmissionState, texts: list[str]) -> Behavio
                 "scannedRows": len(events),
             }
         )
-    return BehaviourMatches.model_validate({"items": items})
+    return BehaviourMatches.model_validate(all_rows(items))
 
 
 def build_artifact_yara_rule(state: SubmissionState, artifact_id: str) -> bytes:
@@ -1501,25 +1464,13 @@ def build_syscalls_response(
     state: SubmissionState,
     *,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> SyscallsResponse:
     """Build the raw syscall log lines response."""
-    lines = _syscall_lines(state)
-    total = len(lines)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 500
-    start = (page_number - 1) * page_limit
-    lines = lines[start : start + page_limit]
-    return SyscallsResponse.model_validate(
-        {
-            "items": lines,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit,
-            "firstLine": start + 1 if lines else None,
-        }
-    )
+    payload = page_rows(_syscall_lines(state), page=page, page_size=page_size, default_size=500)
+    first_line = (payload["page"] - 1) * payload["pageSize"] + 1
+    payload["firstLine"] = first_line if payload["items"] else None
+    return SyscallsResponse.model_validate(payload)
 
 
 def build_raw_behaviour_file(state: SubmissionState) -> bytes:
@@ -1570,9 +1521,9 @@ def build_syscall_search_result(
     failed_only: bool,
     apis: list[str] | None,
     after_line: int,
-    limit: int,
+    page_size: int,
 ) -> SyscallSearchResult:
-    """Build one page of syscall search hits. The fake never reaches a scan limit."""
+    """Build one page of syscall search hits. The fake never reaches a scan page_size."""
     lines = _syscall_lines(state)
     total = len(lines)
     hits: list[dict[str, Any]] = []
@@ -1581,7 +1532,7 @@ def build_syscall_search_result(
         raw = lines[number - 1]
         if _syscall_line_matches(raw, query=query, pids=pids, failed_only=failed_only, apis=apis):
             hits.append({"line": number, "raw": raw})
-            if len(hits) >= limit:
+            if len(hits) >= page_size:
                 last_line = number
                 break
     done = last_line >= total
@@ -1786,13 +1737,13 @@ def _exfil_request_payloads(state: SubmissionState) -> list[dict[str, Any]]:
 def build_network_exfil_requests(
     state: SubmissionState,
     *,
-    limit: int | None,
+    page_size: int | None,
     skip: int | None,
 ) -> list[NetworkExfilRequest]:
     """Build the chat bot and webhook requests response."""
     payloads = _exfil_request_payloads(state)[skip or 0 :]
-    if limit is not None:
-        payloads = payloads[:limit]
+    if page_size is not None:
+        payloads = payloads[:page_size]
     return [NetworkExfilRequest.model_validate(item) for item in payloads]
 
 
@@ -1813,33 +1764,30 @@ def build_http_request_packets(
     """Build the request and response pairs of one HTTP row, or ``None`` for an unknown ID."""
     if request_id not in {row.id for row in build_http_requests(state)}:
         return None
-    return NetworkHttpPackets.model_validate(
+    pairs: list[dict[str, Any]] = [
         {
-            "items": [
-                {
-                    "timeshift": 750,
-                    "timeshiftSeconds": 0.75,
-                    "url": f"http://{_C2_HOST}/gate.php",
-                    "method": "POST",
-                    "destinationIp": _C2_IP,
-                    "destinationPort": 443,
-                    "portKnown": True,
-                    "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
-                    "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
-                    "response": {
-                        "timeshift": 900,
-                        "timeshiftSeconds": 0.9,
-                        "destinationIp": _LOCAL_IP,
-                        "destinationPort": 49712,
-                        "headers": {"Content-Type": "text/html"},
-                        "statusCode": 200,
-                        "body": None,
-                    },
-                }
-            ],
-            "truncated": False,
-            "sourceScope": None,
+            "timeshift": 750,
+            "timeshiftSeconds": 0.75,
+            "url": f"http://{_C2_HOST}/gate.php",
+            "method": "POST",
+            "destinationIp": _C2_IP,
+            "destinationPort": 443,
+            "portKnown": True,
+            "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
+            "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
+            "response": {
+                "timeshift": 900,
+                "timeshiftSeconds": 0.9,
+                "destinationIp": _LOCAL_IP,
+                "destinationPort": 49712,
+                "headers": {"Content-Type": "text/html"},
+                "statusCode": 200,
+                "body": None,
+            },
         }
+    ]
+    return NetworkHttpPackets.model_validate(
+        {**all_rows(pairs), "truncated": False, "sourceScope": None}
     )
 
 
@@ -1858,10 +1806,12 @@ def build_connection_packets(
             "sourcePort": row.source_port,
             "destinationIp": row.destination_ip,
             "destinationPort": row.destination_port,
-            "items": [
-                {"type": "send", "data": _packet_data(b"\x16\x03\x01\x00\x01")},
-                {"type": "receive", "data": None},
-            ],
+            **all_rows(
+                [
+                    {"type": "send", "data": _packet_data(b"\x16\x03\x01\x00\x01")},
+                    {"type": "receive", "data": None},
+                ]
+            ),
             "truncated": False,
             "sourceScope": None,
         }
@@ -1982,14 +1932,15 @@ def _host_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def build_network_endpoints(
     state: SubmissionState,
     *,
-    limit: int,
+    page_size: int,
+    page: int | None = None,
     sort: str | None = None,
     groups: list[str] | None = None,
 ) -> NetworkEndpoints:
-    """Build the endpoints of the network map. Without ``sort`` they are in the Hosts order
-    (``priority``), as on Threat.Zone v3.9.0."""
-    all_rows = _endpoint_rows(state)
-    rows = [row for row in all_rows if groups is None or row["group"] in groups]
+    """Build one page of the endpoints of the network map. Without ``sort`` they are in the
+    Hosts order (``priority``), as on Threat.Zone v3.9.0. The fake API sets ``next``."""
+    every_row = _endpoint_rows(state)
+    rows = [row for row in every_row if groups is None or row["group"] in groups]
     if sort in (None, "priority"):
         rows.sort(key=lambda row: row["rank"])
     elif sort == "first_contact":
@@ -1998,10 +1949,9 @@ def build_network_endpoints(
         rows.sort(key=lambda row: row["lastTimeshift"], reverse=True)
     return NetworkEndpoints.model_validate(
         {
-            "items": rows[:limit],
-            "total": len(rows),
-            "truncated": len(rows) > limit,
-            "summary": _host_summary(all_rows),
+            **page_rows(rows, page=page, page_size=page_size, default_size=page_size),
+            "truncated": len(rows) > page_size,
+            "summary": _host_summary(every_row),
         }
     )
 
@@ -2089,9 +2039,15 @@ def _host_alert_payloads(state: SubmissionState, host: str) -> list[dict[str, An
 
 
 def build_network_host_flows(
-    state: SubmissionState, host: str, *, first: int, offset: int
+    state: SubmissionState,
+    host: str,
+    *,
+    first: int,
+    offset: int,
+    next_link: Callable[[str], str],
 ) -> NetworkHostFlows:
-    """Build one page of the flows of one endpoint. ``offset`` is the decoded cursor."""
+    """Build one page of the flows of one endpoint. ``offset`` is the decoded cursor.
+    ``next_link`` makes the ``next`` link from the cursor of the next page."""
     flows = _host_flow_payloads(state, host)
     page = flows[offset : offset + first]
     end = offset + len(page)
@@ -2104,10 +2060,7 @@ def build_network_host_flows(
             "flows": page,
             "totals": totals,
             "alerts": _host_alert_payloads(state, host),
-            "pageInfo": {
-                "endCursor": encode_host_flow_cursor(end) if page else None,
-                "hasNextPage": end < len(flows),
-            },
+            "next": next_link(encode_host_flow_cursor(end)) if end < len(flows) else None,
             "truncated": False,
         }
     )
@@ -3009,8 +2962,8 @@ def build_environments() -> list[EnvironmentOption]:
 def build_network_configs() -> NetworkConfigListResponse:
     """Build the workspace's available network configurations."""
     return NetworkConfigListResponse.model_validate(
-        {
-            "items": [
+        all_rows(
+            [
                 {
                     "id": "cfg1",
                     "name": "Corp Proxy",
@@ -3024,7 +2977,7 @@ def build_network_configs() -> NetworkConfigListResponse:
                     "updatedAt": "2026-06-01T00:00:00.000Z",
                 }
             ]
-        }
+        )
     )
 
 

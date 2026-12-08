@@ -85,13 +85,9 @@ class BehavioursResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[BehaviourEvent]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     total_exact: bool | None = Field(default=None, alias="totalExact")
     """``True`` when ``total`` counts every matching event. ``False`` when a read limit
-    stopped the count: ``total`` and ``total_pages`` are then lower bounds. ``None`` on older
+    stopped the count: ``total`` is then a lower bound. ``None`` on older
     servers."""
     sorted_by: BehaviourPageOrder | None = Field(default=None, alias="sortedBy")
     """Row order of the page. Set only when the request used an index parameter."""
@@ -141,7 +137,8 @@ class BehaviourSummary(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    total_count: int = Field(alias="totalCount")
+    total: int
+    """Number of behaviour events."""
     first_timestamp: float | None = Field(default=None, alias="firstTimestamp")
     """Time of the first event, in unix seconds."""
     last_timestamp: float | None = Field(default=None, alias="lastTimestamp")
@@ -156,8 +153,8 @@ class BehaviourSummary(BaseModel):
     """The first exit event of each process that exited."""
 
 
-class BehaviourFacets(BaseModel):
-    """The most frequent values of one behaviour event field."""
+class BehaviourFacets(ListEnvelopeFields):
+    """The most frequent values of one behaviour event field, in the list envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -189,8 +186,9 @@ class BehaviourMatch(BaseModel):
     """Rows that the request examined."""
 
 
-class BehaviourMatches(BaseModel):
-    """The "find in events" counts that the web UI shows for a list of texts."""
+class BehaviourMatches(ListEnvelopeFields):
+    """The "find in events" counts that the web UI shows for a list of texts, in the list
+    envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 

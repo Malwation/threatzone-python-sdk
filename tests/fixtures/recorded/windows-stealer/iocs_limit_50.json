@@ -56,6 +56,6 @@
  ],
  "total": 13,
  "page": 1,
- "limit": 50,
- "totalPages": 1
+ "pageSize": 50,
+ "next": null
 }

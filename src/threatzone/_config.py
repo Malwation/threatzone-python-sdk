@@ -23,7 +23,6 @@ class ClientConfig:
     timeout: float
     max_retries: int
     verify_ssl: bool | str
-    list_envelope: bool = False
 
     @classmethod
     def from_env(
@@ -33,7 +32,6 @@ class ClientConfig:
         timeout: float | None = None,
         max_retries: int | None = None,
         verify_ssl: bool | str = True,
-        list_envelope: bool = False,
     ) -> ClientConfig:
         """Create a ClientConfig instance with defaults and environment variable fallback.
 
@@ -45,7 +43,6 @@ class ClientConfig:
             verify_ssl: ``True`` verifies TLS certificates with the system trust store. A
                         string is the path of a CA bundle file. ``False`` turns verification
                         off. Defaults to True.
-            list_envelope: Send ``envelope=1`` to the list routes. Defaults to False.
         """
         resolved_api_key = api_key or os.environ.get(API_KEY_ENV_VAR)
 
@@ -64,7 +61,6 @@ class ClientConfig:
             timeout=timeout if timeout is not None else DEFAULT_TIMEOUT,
             max_retries=max_retries if max_retries is not None else DEFAULT_MAX_RETRIES,
             verify_ssl=verify_ssl,
-            list_envelope=list_envelope,
         )
 
     def get_headers(self) -> dict[str, str]:

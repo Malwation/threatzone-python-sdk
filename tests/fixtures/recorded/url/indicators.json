@@ -229,6 +229,6 @@
   "benign": 9
  },
  "page": 1,
- "limit": 20,
- "totalPages": 1
+ "pageSize": 20,
+ "next": null
 }

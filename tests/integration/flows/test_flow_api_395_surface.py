@@ -81,13 +81,15 @@ def test_artifacts_writer_and_paging(fake_api: FakeThreatZoneAPI, sync_client: T
     uuid = _completed_pe(fake_api, sync_client)
     everything = sync_client.get_artifacts(uuid)
     assert everything.page == 1
-    assert everything.limit == everything.total
+    assert everything.page_size == everything.total
+    assert everything.next is None
     assert all(item.writer is not None for item in everything.items)
 
-    first = sync_client.get_artifacts(uuid, page=1, limit=1)
-    assert first.limit == 1
+    first = sync_client.get_artifacts(uuid, page=1, page_size=1)
+    assert first.page_size == 1
     assert len(first.items) == min(1, everything.total)
-    assert first.total_pages == everything.total
+    assert (first.next is not None) == (everything.total > 1)
+    assert len(list(sync_client.iter_artifacts(uuid, page_size=1))) == everything.total
 
 
 def test_endpoints_hosts_order_groups_and_summary(

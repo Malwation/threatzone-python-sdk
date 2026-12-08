@@ -9,6 +9,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from .common import ListEnvelopeFields
+
 
 class SignatureCheckResult(BaseModel):
     """A single signature check result for an artifact."""
@@ -20,10 +22,9 @@ class SignatureCheckResult(BaseModel):
     data: dict[str, Any]
 
 
-class SignatureCheckResponse(BaseModel):
-    """Signature check results envelope."""
+class SignatureCheckResponse(ListEnvelopeFields):
+    """Signature check results in the list envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[SignatureCheckResult]
-    total: int

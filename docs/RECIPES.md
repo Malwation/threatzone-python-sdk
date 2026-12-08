@@ -59,10 +59,10 @@ def wait_for_final(client: ThreatZone, uuid: str, timeout: float = 900) -> Submi
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
     try:
-        return client.get_iocs(uuid, tier="ioc", limit=100).items
+        return list(client.iter_iocs(uuid, tier="ioc"))
     except BadRequestError:
         # Servers before IoC tiers reject tier; every row they return is an indicator.
-        return client.get_iocs(uuid, limit=100).items
+        return list(client.iter_iocs(uuid))
 
 def submit_and_wait(sample: Path) -> None:
     with ThreatZone() as client:
@@ -92,7 +92,7 @@ def submit_and_wait(sample: Path) -> None:
             for note in run.run_notes:
                 print(f"Run note: {note.text}")
 
-        rows = client.get_indicators(created.uuid, limit=100).items
+        rows = list(client.iter_indicators(created.uuid))
         for row in [row for row in rows if row.in_verdict_chain]:
             print(f"[{row.level} {row.score:g}] {row.name} {', '.join(row.attack_codes)}")
             print(f"  {row.description}")
@@ -236,32 +236,18 @@ from threatzone import ThreatZone
 
 def dump_malicious_indicators(submission_uuid: str) -> None:
     with ThreatZone() as client:
-        page = 1
-        while True:
-            response = client.get_indicators(
-                submission_uuid,
-                level="malicious",
-                page=page,
-                limit=100,
-            )
-            if not response.items:
-                break
+        for indicator in client.iter_indicators(submission_uuid, level="malicious"):
+            attack = ", ".join(indicator.attack_codes) or "-"
+            pids = ", ".join(str(pid) for pid in indicator.pids) or "-"
+            print(f"[{indicator.score:>3}] {indicator.name}")
+            print(f"    category: {indicator.category}")
+            print(f"    attack:   {attack}")
+            print(f"    pids:     {pids}")
 
-            for indicator in response.items:
-                attack = ", ".join(indicator.attack_codes) or "-"
-                pids = ", ".join(str(pid) for pid in indicator.pids) or "-"
-                print(f"[{indicator.score:>3}] {indicator.name}")
-                print(f"    category: {indicator.category}")
-                print(f"    attack:   {attack}")
-                print(f"    pids:     {pids}")
-
-            if len(response.items) < 100:
-                break
-            page += 1
-
-        print(f"Rollup: {response.levels.malicious} malicious, "
-              f"{response.levels.suspicious} suspicious, "
-              f"{response.levels.benign} benign")
+        levels = client.get_indicators(submission_uuid, level="malicious", page_size=1).levels
+        print(f"Rollup: {levels.malicious} malicious, "
+              f"{levels.suspicious} suspicious, "
+              f"{levels.benign} benign")
 
 dump_malicious_indicators("00000000-0000-0000-0000-000000000000")
 ```
@@ -327,11 +313,12 @@ from threatzone import ThreatZone
 def find_by_sha256(sha256: str) -> None:
     with ThreatZone() as client:
         matches = client.search_by_sha256(sha256)
-        if not matches:
+        if not matches.items:
             print(f"No submissions found for {sha256}.")
             return
 
-        for submission in matches:
+        print(f"{matches.total} submissions, first page:")
+        for submission in matches.items:
             print(f"{submission.uuid}  level={submission.level}  "
                   f"type={submission.type}  created={submission.created_at.isoformat()}")
 
@@ -344,6 +331,8 @@ find_by_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
   workspaces are not returned.
 - If you want to search across a broader hash list, use `list_submissions(sha256=...)`
   instead &mdash; it shares the same workspace scoping but supports pagination.
+- `search_by_sha256()` returns one page as `ListEnvelope[Submission]`. Read the rows from
+  `matches.items`. Pass `page=` and `page_size=` for the other pages.
 - The legacy `search_by_hash()` method has been **removed**. Use `search_by_sha256()`.
 
 ---
@@ -374,17 +363,17 @@ def export_network_iocs(submission_uuid: str) -> List[NetIoc]:
               f"TCP: {summary.tcp_count}, UDP: {summary.udp_count}, "
               f"Threats: {summary.threat_count}")
 
-        for dns in client.get_dns_queries(submission_uuid):
+        for dns in client.iter_dns_queries(submission_uuid):
             rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.status}"))
 
-        for http in client.get_http_requests(submission_uuid):
+        for http in client.iter_http_requests(submission_uuid):
             rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip))
 
-        for conn in client.get_tcp_connections(submission_uuid):
+        for conn in client.iter_tcp_connections(submission_uuid):
             target = f"{conn.destination_ip}:{conn.destination_port}"
             rows.append(NetIoc("tcp", target, conn.country or "-"))
 
-        for threat in client.get_network_threats(submission_uuid):
+        for threat in client.iter_network_threats(submission_uuid):
             target = f"{threat.destination_ip}:{threat.destination_port}"
             rows.append(NetIoc("threat", target, threat.signature))
 
@@ -399,7 +388,9 @@ for row in export_network_iocs("00000000-0000-0000-0000-000000000000"):
 - The HTTP endpoint no longer returns method, URL, or headers &mdash; only
   `host`, `ip`, `port`, `country`. If you need raw payloads, download the PCAP via
   `client.download_pcap(uuid)` and inspect it in Wireshark or Zeek.
-- All network endpoints accept `limit` and `skip` kwargs for manual windowing.
+- The `iter_*` methods yield every row. The `get_*` network lists return one page as
+  `ListEnvelope[Row]`: read the rows from `.items`, and set the window with `page_size`
+  and `skip`.
 - For Suricata TLS alerts, `threat.tls` carries the JA3 fingerprint block.
 
 ---
@@ -472,29 +463,15 @@ with ThreatZone() as client:
 in memory.
 
 ```python
-from typing import Iterator
-
 from threatzone import ThreatZone
-from threatzone.types import SubmissionListItem
-
-PAGE_LIMIT = 100
-
-def iter_submissions(client: ThreatZone) -> Iterator[SubmissionListItem]:
-    page = 1
-    while True:
-        response = client.list_submissions(page=page, limit=PAGE_LIMIT)
-        if not response.items:
-            return
-
-        yield from response.items
-
-        if page >= response.total_pages:
-            return
-        page += 1
 
 with ThreatZone() as client:
-    for i, submission in enumerate(iter_submissions(client), start=1):
+    for i, submission in enumerate(client.iter_submissions(page_size=100), start=1):
         print(f"{i:>5}  {submission.uuid}  {submission.level:<10}  {submission.filename}")
+
+    # One page at a time: next is None on the last page.
+    page = client.list_submissions(page=1, page_size=100)
+    print(page.total, page.page, page.page_size, page.next)
 ```
 
 **Notes.**
@@ -504,9 +481,11 @@ with ThreatZone() as client:
 - Each `SubmissionListItem` carries the full indicator rollup
   (`item.indicators.levels.malicious`) and the aggregated `item.overview.status`, so
   you rarely need to call `get_submission()` afterwards just to filter.
-- The same pagination pattern applies to `get_indicators()`, `get_iocs()`,
-  `get_yara_rules()`, `get_behaviours()`, and `get_syscalls()` &mdash; check each
-  method's envelope for `items` and `total`.
+- `iter_submissions()` follows the `next` link of each page. It does not send the filters
+  again, because `next` carries them. The other paged lists have the same iterators, for
+  example `iter_indicators()`, `iter_iocs()`, `iter_yara_rules()`, `iter_behaviours()`,
+  `iter_syscalls()` and the network `iter_*` methods.
+- An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 
 ---
 
@@ -664,7 +643,7 @@ def daily_digest() -> None:
         account = client.get_user_info()
         response = client.list_submissions(
             page=1,
-            limit=100,
+            page_size=100,
             start_date=since,
         )
 
@@ -720,19 +699,9 @@ def mitre_attack_layer(submission_uuid: str) -> Dict[str, List[str]]:
         print(f"Submission matched {mitre.total} MITRE techniques.")
 
         by_technique: Dict[str, List[str]] = defaultdict(list)
-        page = 1
-        while True:
-            response = client.get_indicators(submission_uuid, page=page, limit=100)
-            if not response.items:
-                break
-
-            for indicator in response.items:
-                for technique in indicator.attack_codes:
-                    by_technique[technique].append(indicator.name)
-
-            if len(response.items) < 100:
-                break
-            page += 1
+        for indicator in client.iter_indicators(submission_uuid):
+            for technique in indicator.attack_codes:
+                by_technique[technique].append(indicator.name)
 
         return dict(by_technique)
 

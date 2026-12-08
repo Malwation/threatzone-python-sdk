@@ -7,10 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
+- `TotalCountList`. The SDK no longer reads the `X-Total-Count` header.
+- `limit` and `total_pages` on every list model. Use `page_size` and `next`.
+- `NetworkHostFlowsPageInfo`, `NetworkHostFlows.page_info` and the `after` parameter of `get_network_host_flows()`. Use `NetworkHostFlows.next` or `iter_network_host_flows()`.
+
+### Added
+
+- 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
+- `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
+- `FakeThreatZoneAPI` returns the envelope on every list route and adds `last_request`, `requests_for(route)`, `force_next(path_and_query)` and the lazy scenarios `default_uuid`, `url_uuid`, `paged_uuid` (23 indicators) and `empty_uuid`.
+
 ### Changed
 
 - `verify_ssl` defaults to `True` and accepts a CA bundle path (breaking for on-premise servers with a private CA).
 - The two url_download methods use a 120 second timeout.
+- Every `limit=` keyword is now `page_size=` and is sent as `pageSize`.
+- `search_by_sha256()`, `get_dns_queries()`, `get_http_requests()`, `get_tcp_connections()`, `get_udp_connections()`, `get_network_threats()` and `get_network_exfil_requests()` return `ListEnvelope[Row]`. Read the rows from `.items`.
+- A list response that is not an envelope raises `ThreatZoneError`.
+- `MitreResponse`, `SignatureCheckResponse`, `BehaviourFacets`, `BehaviourMatches`, `NetworkHttpPackets` and `NetworkFlowPackets` carry the envelope fields. `MitreResponse.items` is required.
+- `BehaviourSummary.total_count` is now `total`, and `StringsPage.items_count` is now `total`.
 
 ## [1.4.0] - 2026-11-28
 

@@ -224,7 +224,6 @@ from .network import (
     NetworkHostFlowMethod,
     NetworkHostFlowProtocol,
     NetworkHostFlows,
-    NetworkHostFlowsPageInfo,
     NetworkHostFlowTotals,
     NetworkHostGroup,
     NetworkHostPattern,
@@ -248,7 +247,6 @@ from .network import (
     ThreatAppProto,
     ThreatProtocol,
     ThreatSeverity,
-    TotalCountList,
 )
 from .network_configs import NetworkConfigListItem, NetworkConfigListResponse
 from .processes import (
@@ -612,7 +610,6 @@ __all__ = [
     "NetworkHostFlowMethod",
     "NetworkHostFlowProtocol",
     "NetworkHostFlows",
-    "NetworkHostFlowsPageInfo",
     "NetworkHostFlowTotals",
     "NetworkHttpPacket",
     "NetworkHttpPacketResponse",
@@ -633,7 +630,6 @@ __all__ = [
     "ThreatAppProto",
     "ThreatProtocol",
     "ThreatSeverity",
-    "TotalCountList",
     # Network configs
     "NetworkConfigListItem",
     "NetworkConfigListResponse",

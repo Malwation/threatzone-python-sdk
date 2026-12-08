@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 _SINGULAR_BEHAVIOUR_FILTERS = (
@@ -84,7 +85,7 @@ def syscall_search_params(
     failed_only: bool | None,
     apis: Sequence[str] | None,
     after_line: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> dict[str, Any]:
     """Build the syscall search parameters. Unset parameters are left out."""
     params: dict[str, Any] = {
@@ -93,7 +94,7 @@ def syscall_search_params(
         "failedOnly": None if failed_only is None else str(failed_only).lower(),
         "apis": _join("apis", apis),
         "afterLine": after_line,
-        "limit": limit,
+        "pageSize": page_size,
     }
     return {name: value for name, value in params.items() if value is not None}
 
@@ -122,7 +123,7 @@ def indicator_params(
     attack_code: str | None,
     in_verdict_chain: bool | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> dict[str, Any]:
     """Build the ``/indicators`` parameters. Unset parameters are left out."""
     return _drop_unset(
@@ -133,7 +134,7 @@ def indicator_params(
             "attackCode": attack_code,
             "inVerdictChain": _bool(in_verdict_chain),
             "page": page,
-            "limit": limit,
+            "pageSize": page_size,
         }
     )
 
@@ -149,7 +150,7 @@ def ioc_params(
     group: str | None,
     sort: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> dict[str, Any]:
     """Build the ``/iocs`` parameters. Unset parameters are left out."""
     return _drop_unset(
@@ -163,7 +164,7 @@ def ioc_params(
             "group": group,
             "sort": sort,
             "page": page,
-            "limit": limit,
+            "pageSize": page_size,
         }
     )
 
@@ -191,17 +192,120 @@ def network_endpoint_params(
     attribution: Sequence[str] | None,
     sort: str | None,
     group: Sequence[str] | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> dict[str, Any]:
     """Build the ``/network/endpoints`` parameters. Unset parameters are left out."""
     return _drop_unset(
         {
-            "attribution": ",".join(attribution) if attribution is not None else None,
+            "attribution": _attribution(attribution),
             "sort": sort,
             "group": _join("group", group),
-            "limit": limit,
+            "pageSize": page_size,
         }
     )
+
+
+def page_params(*, page: int | None, page_size: int | None, **filters: object) -> dict[str, Any]:
+    """Build the parameters of a paged route: ``page``, ``pageSize`` and the set filters."""
+    return _drop_unset({**filters, "page": page, "pageSize": page_size})
+
+
+def _date(value: datetime | str | None) -> str | None:
+    if not value:
+        return None
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+def submission_list_params(
+    *,
+    page: int | None,
+    page_size: int | None,
+    level: list[str] | None,
+    type: str | None,
+    sha256: str | None,
+    filename: str | None,
+    start_date: datetime | str | None,
+    end_date: datetime | str | None,
+    private: bool | None,
+    tags: list[str] | None,
+    sort: str | None,
+    order: str | None,
+) -> dict[str, Any]:
+    """Build the ``/submissions`` parameters. Unset and empty filters are left out."""
+    return _drop_unset(
+        {
+            "page": page,
+            "pageSize": page_size,
+            "level": level or None,
+            "type": type or None,
+            "sha256": sha256 or None,
+            "filename": filename or None,
+            "startDate": _date(start_date),
+            "endDate": _date(end_date),
+            "private": private,
+            "tags": tags or None,
+            "sort": sort,
+            "order": order,
+        }
+    )
+
+
+def behaviour_page_params(
+    *,
+    page: int | None,
+    page_size: int | None,
+    text: str | None,
+    sort: str | None,
+    event_ids: Sequence[int] | None,
+    pids: Sequence[int] | None,
+    parent_pids: Sequence[int] | None,
+    types: Sequence[str] | None,
+    operations: Sequence[str] | None,
+    statuses: Sequence[str] | None,
+    process_name_contains: str | None,
+    from_timestamp: float | None,
+    to_timestamp: float | None,
+    syscall_line_from: int | None,
+    syscall_line_to: int | None,
+    fields: Mapping[str, str | Sequence[str]] | None,
+) -> dict[str, Any]:
+    """Build the ``/behaviours`` page, index filter, ``text`` and ``sort`` parameters."""
+    params = page_params(page=page, page_size=page_size)
+    params.update(
+        behaviour_filter_params(
+            event_ids=event_ids,
+            pids=pids,
+            parent_pids=parent_pids,
+            types=types,
+            operations=operations,
+            statuses=statuses,
+            process_name_contains=process_name_contains,
+            from_timestamp=from_timestamp,
+            to_timestamp=to_timestamp,
+            syscall_line_from=syscall_line_from,
+            syscall_line_to=syscall_line_to,
+            fields=fields,
+        )
+    )
+    return {**params, **_drop_unset({"text": text, "sort": sort})}
+
+
+def _attribution(attribution: Sequence[str] | None) -> str | None:
+    return ",".join(attribution) if attribution is not None else None
+
+
+def network_list_params(
+    *, page_size: int | None, skip: int | None, attribution: Sequence[str] | None
+) -> dict[str, Any]:
+    """Build the parameters of the network row lists. Unset parameters are left out."""
+    return _drop_unset(
+        {"pageSize": page_size, "skip": skip, "attribution": _attribution(attribution)}
+    )
+
+
+def host_flow_params(*, attribution: Sequence[str] | None, first: int | None) -> dict[str, Any]:
+    """Build the ``/network/endpoints/{host}/flows`` parameters of the first page."""
+    return _drop_unset({"attribution": _attribution(attribution), "first": first})
 
 
 def warn_removed_annotation_route(method: str) -> None:

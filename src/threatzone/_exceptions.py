@@ -84,7 +84,7 @@ class BadRequestError(APIError):
     @property
     def field(self) -> str | None:
         """Path of the first field that failed validation (``details.field``), for example
-        ``limit``. A nested field uses dots. ``None`` when the server does not send it."""
+        ``pageSize``. A nested field uses dots. ``None`` when the server does not send it."""
         value = _details(self.body).get("field")
         return value if isinstance(value, str) else None
 

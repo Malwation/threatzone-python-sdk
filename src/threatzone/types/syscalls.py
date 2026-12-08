@@ -17,10 +17,6 @@ class SyscallsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[str]
-    total: int
-    page: int | None = None
-    limit: int | None = None
-    total_pages: int | None = Field(default=None, alias="totalPages")
     first_line: int | None = Field(default=None, alias="firstLine")
     """1-based line number of ``items[0]``. ``items[i]`` is line ``first_line + i``, the same
     number as ``BehaviourEvent.syscall_line_number``. ``None`` when ``items`` is empty and on
@@ -58,7 +54,7 @@ class SyscallSearchResult(BaseModel):
     """``True`` when the scan read the last line of the log."""
     truncated: bool
     """``True`` when the line limit or the time limit stopped the scan before it found
-    ``limit`` hits."""
+    ``page_size`` hits."""
     busy: bool
     """``True`` when the server runs too many searches and did not scan. Send the same request
     again later."""

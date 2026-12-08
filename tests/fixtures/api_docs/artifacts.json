@@ -28,6 +28,6 @@
   ],
   "total": 18,
   "page": 1,
-  "limit": 18,
-  "totalPages": 1
+  "pageSize": 18,
+  "next": null
 }

@@ -179,7 +179,7 @@ def test_session_endpoints_reject_a_file_submission(
     sha256 = scenarios.seed_malicious_pe(fake_api)
     submissions = sync_client.search_by_sha256(sha256)
     with pytest.raises(ReportUnavailableError):
-        sync_client.get_url_analysis_session(submissions[0].uuid)
+        sync_client.get_url_analysis_session(submissions.items[0].uuid)
 
 
 def test_restart_url_analysis_report(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:

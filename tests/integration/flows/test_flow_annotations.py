@@ -181,13 +181,13 @@ def test_sha256_search_scope(fake_api: FakeThreatZoneAPI, sync_client: ThreatZon
     other_private = fake_api.register_previous_run(
         uuid, private=True, owning_workspace="other-workspace"
     )
-    assert other_private not in {s.uuid for s in sync_client.search_by_sha256(sha)}
+    assert other_private not in {s.uuid for s in sync_client.search_by_sha256(sha).items}
     workspace_rows = sync_client.search_by_sha256(sha, scope="workspace")
-    assert [s.uuid for s in workspace_rows] == [uuid]
+    assert [s.uuid for s in workspace_rows.items] == [uuid]
 
     fake_api.mark_private(uuid, owning_workspace="test-workspace")
-    assert [s.uuid for s in sync_client.search_by_sha256(sha)] == [uuid]
-    assert sync_client.search_by_sha256(sha, scope="public") == []
+    assert [s.uuid for s in sync_client.search_by_sha256(sha).items] == [uuid]
+    assert sync_client.search_by_sha256(sha, scope="public").items == []
 
 
 @pytest.mark.filterwarnings(

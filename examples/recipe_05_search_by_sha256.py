@@ -22,7 +22,7 @@ from threatzone.types import Submission
 
 def main(client: ThreatZone, sha256: str) -> list[Submission]:
     """Search workspace submissions by SHA-256, print each, return the list."""
-    matches = client.search_by_sha256(sha256)
+    matches = client.search_by_sha256(sha256).items
     if not matches:
         print(f"No submissions found for {sha256}.")
         return matches

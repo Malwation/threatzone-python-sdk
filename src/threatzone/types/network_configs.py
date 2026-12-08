@@ -28,4 +28,4 @@ class NetworkConfigListItem(BaseModel):
 
 class NetworkConfigListResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
-    items: list[NetworkConfigListItem] = Field(default_factory=list)
+    items: list[NetworkConfigListItem]

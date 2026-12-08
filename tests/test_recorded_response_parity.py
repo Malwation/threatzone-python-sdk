@@ -29,17 +29,14 @@ from threatzone import types as T
 
 FIXTURES = Path(__file__).parent / "fixtures" / "recorded"
 
-_LIST_ROUTES: dict[str, type[BaseModel]] = {
-    "network_dns_limit_5": T.DnsQuery,
-    "network_http_limit_5": T.HttpRequest,
-    "network_tcp_limit_5": T.Connection,
-    "network_udp_limit_3": T.Connection,
-    "network_threats_limit_10": T.NetworkThreat,
-    "network_exfil-requests": T.NetworkExfilRequest,
-    "eml-analysis": T.EmlAnalysis,
-}
-
 _ROUTES: dict[str, type[BaseModel]] = {
+    "network_dns_limit_5": T.ListEnvelope[T.DnsQuery],
+    "network_http_limit_5": T.ListEnvelope[T.HttpRequest],
+    "network_tcp_limit_5": T.ListEnvelope[T.Connection],
+    "network_udp_limit_3": T.ListEnvelope[T.Connection],
+    "network_threats_limit_10": T.ListEnvelope[T.NetworkThreat],
+    "network_exfil-requests": T.ListEnvelope[T.NetworkExfilRequest],
+    "eml-analysis": T.ListEnvelope[T.EmlAnalysis],
     "root": T.Submission,
     "summary": T.OverviewSummary,
     "indicators": T.IndicatorsResponse,
@@ -92,10 +89,6 @@ def _dropped_keys(sent: Any, kept: Any, path: str = "$") -> list[str]:
 
 
 def _dump(route: str, payload: Any) -> Any:
-    if route in _LIST_ROUTES:
-        adapter: TypeAdapter[list[BaseModel]] = TypeAdapter(list[_LIST_ROUTES[route]])
-        rows = payload["items"] if isinstance(payload, dict) else payload
-        return adapter.dump_python(adapter.validate_python(rows), by_alias=True), rows
     model = _ROUTES[route]
     return model.model_validate(payload).model_dump(by_alias=True), payload
 
@@ -104,7 +97,7 @@ def _responses(root: Path) -> list[Any]:
     cases = []
     for path in sorted(root.glob("*/*.json")):
         route = path.stem
-        if route in _ROUTES or route in _LIST_ROUTES:
+        if route in _ROUTES:
             cases.append(pytest.param(route, path, id=f"{path.parent.name}/{route}"))
     return cases
 
@@ -122,14 +115,14 @@ def test_model_keeps_every_recorded_key(route: str, path: Path) -> None:
 
 def test_fixtures_cover_every_route() -> None:
     routes = {path.stem for path in FIXTURES.glob("*/*.json")}
-    assert routes == set(_ROUTES) | set(_LIST_ROUTES)
+    assert routes == set(_ROUTES)
 
 
 def test_fixtures_keep_the_unrecorded_dns_type() -> None:
     rows = [
         row
         for path in FIXTURES.glob("*/network_dns_limit_5.json")
-        for row in json.loads(path.read_text(encoding="utf-8"))
+        for row in json.loads(path.read_text(encoding="utf-8"))["items"]
     ]
     assert any(row["type"] == "-" for row in rows)
     TypeAdapter(list[T.DnsQuery]).validate_python(rows)

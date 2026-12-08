@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import quote
 
 import httpx
@@ -29,14 +29,20 @@ from ._exceptions import (
     YaraRulePendingError,
     raise_for_status,
 )
-from ._lists import list_page
+from ._lists import envelope_page
+from ._pagination import Rows, iterate
 from ._params import (
     behaviour_filter_params,
     behaviour_match_params,
+    behaviour_page_params,
+    host_flow_params,
     indicator_params,
     ioc_export_params,
     ioc_params,
     network_endpoint_params,
+    network_list_params,
+    page_params,
+    submission_list_params,
     syscall_search_params,
     warn_removed_annotation_route,
     warn_singular_behaviour_filters,
@@ -49,9 +55,11 @@ from .types import (
     AnnotationPinKind,
     Annotations,
     ApiVersion,
+    Artifact,
     ArtifactJob,
     ArtifactSource,
     ArtifactsResponse,
+    BehaviourEvent,
     BehaviourEventSort,
     BehaviourFacetField,
     BehaviourFacets,
@@ -66,10 +74,13 @@ from .types import (
     DynamicSession,
     EmlAnalysis,
     EnvironmentOption,
+    ExtractedConfig,
     ExtractedConfigsResponse,
     HttpRequest,
+    Indicator,
     IndicatorLevel,
     IndicatorsResponse,
+    IoC,
     IocExportFormat,
     IoCExportType,
     IoCGradeFilter,
@@ -81,16 +92,21 @@ from .types import (
     IoCTierFilter,
     IoCType,
     Killchain,
+    ListEnvelope,
+    ListEnvelopeFields,
     MediaFile,
     Message,
     MetafieldOption,
     Metafields,
     MitreResponse,
     NetworkConfigListItem,
+    NetworkConfigListResponse,
+    NetworkEndpoint,
     NetworkEndpoints,
     NetworkEndpointSort,
     NetworkExfilRequest,
     NetworkFlowPackets,
+    NetworkHostFlow,
     NetworkHostFlows,
     NetworkHostGroup,
     NetworkHttpPackets,
@@ -99,6 +115,7 @@ from .types import (
     OverviewSummary,
     PaginatedSubmissions,
     PdfReportStatus,
+    Process,
     ProcessesResponse,
     ProcessTreeResponse,
     RunNotes,
@@ -108,10 +125,10 @@ from .types import (
     StringsPage,
     Submission,
     SubmissionCreated,
+    SubmissionListItem,
     SubmissionSearchScope,
     SyscallSearchResult,
     SyscallsResponse,
-    TotalCountList,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSectionName,
     UrlAnalysisIndicatorEvidence,
@@ -123,6 +140,7 @@ from .types import (
     UrlDownloadSubmission,
     UserInfo,
     Verdict,
+    YaraRule,
     YaraRuleCategory,
     YaraRulesResponse,
 )
@@ -194,6 +212,9 @@ def _pending_body(raw: bytes) -> dict[str, Any]:
     return payload if isinstance(payload, dict) else {}
 
 
+_EnvelopeT = TypeVar("_EnvelopeT", bound=ListEnvelopeFields)
+
+
 class ThreatZone:
     """Synchronous client for the Threat.Zone Public API."""
 
@@ -205,7 +226,6 @@ class ThreatZone:
         timeout: float | None = None,
         max_retries: int | None = None,
         verify_ssl: bool | str = True,
-        list_envelope: bool = False,
         http_client: httpx.Client | None = None,
     ) -> None:
         """
@@ -229,11 +249,6 @@ class ThreatZone:
                 string is the path of a CA bundle file, for an on-premise server with a
                 private CA. ``False`` turns verification off. Defaults to ``True``. Ignored
                 when ``http_client`` is supplied.
-            list_envelope: Send ``envelope=1`` to every list route. The route then returns
-                ``{items, total, page, pageSize, next}``, and the SDK reads ``items``. The
-                methods return the same types. ``total_count``, ``page_size`` and ``next``
-                come from the envelope. Servers before the 2026-10-19 Public API reject the
-                parameter with ``400``, so keep the default (False) for an older server.
             http_client: Optional pre-configured ``httpx.Client`` to use for every
                 request. When provided, the SDK uses it as-is and the ``timeout`` and
                 ``verify_ssl`` arguments are ignored — the caller
@@ -247,7 +262,6 @@ class ThreatZone:
             timeout=timeout,
             max_retries=max_retries,
             verify_ssl=verify_ssl,
-            list_envelope=list_envelope,
         )
         self._http = SyncHTTPClient(self._config, http_client=http_client)
 
@@ -255,6 +269,12 @@ class ThreatZone:
     def _base_url(self) -> str:
         """The effective base URL the SDK is sending requests to."""
         return self._config.base_url
+
+    def _page(
+        self, path: str, params: Mapping[str, Any] | None, model: type[_EnvelopeT]
+    ) -> _EnvelopeT:
+        response = self._http.get(path, params=params)
+        return model.model_validate(envelope_page(response))
 
     def close(self) -> None:
         """Close the HTTP client and release resources."""
@@ -303,7 +323,9 @@ class ThreatZone:
         """
         if scan_type:
             response = self._http.get(f"/config/metafields/{scan_type}")
-            return [MetafieldOption.model_validate(item) for item in list_page(response)[0]]
+            return [
+                MetafieldOption.model_validate(item) for item in envelope_page(response)["items"]
+            ]
         else:
             response = self._http.get("/config/metafields")
             return Metafields.model_validate(response.json())
@@ -311,16 +333,28 @@ class ThreatZone:
     def get_environments(self) -> list[EnvironmentOption]:
         """Get available sandbox environments."""
         response = self._http.get("/config/environments")
-        return [EnvironmentOption.model_validate(item) for item in list_page(response)[0]]
+        return [EnvironmentOption.model_validate(item) for item in envelope_page(response)["items"]]
 
     def list_network_configs(self) -> list[NetworkConfigListItem]:
         """List the workspace's available network configurations (proxy/openvpn/wireguard).
 
         Secrets (passwords, VPN file contents) are never returned — only `has_config_file`.
         """
-        response = self._http.get("/v1/network-configs")
-        data = response.json()
-        return [NetworkConfigListItem.model_validate(item) for item in data.get("items", [])]
+        return self._page("/v1/network-configs", None, NetworkConfigListResponse).items
+
+    def iter_network_configs(
+        self,
+        *,
+        page_size: int = 100,
+    ) -> Iterator[NetworkConfigListItem]:
+        """Yield every network configuration of the workspace.
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size)
+        path = "/v1/network-configs"
+        return iterate(lambda query: self._page(path, query, NetworkConfigListResponse), params)
 
     def get_device_presets(self) -> list[DevicePresetOption]:
         """List the browser device presets your plan can select.
@@ -329,7 +363,9 @@ class ThreatZone:
         create_url_submission().
         """
         response = self._http.get("/config/device-presets")
-        return [DevicePresetOption.model_validate(item) for item in list_page(response)[0]]
+        return [
+            DevicePresetOption.model_validate(item) for item in envelope_page(response)["items"]
+        ]
 
     # =========================================================================
     # Submissions - Create
@@ -776,7 +812,7 @@ class ThreatZone:
         self,
         *,
         page: int = 1,
-        limit: int = 20,
+        page_size: int = 20,
         level: list[str] | None = None,
         type: str | None = None,
         sha256: str | None = None,
@@ -793,7 +829,7 @@ class ThreatZone:
 
         Args:
             page: Page number (1-indexed).
-            limit: Number of items per page (max 100).
+            page_size: Number of items per page (max 100).
             level: Filter by threat levels (unknown, benign, suspicious, malicious).
             type: Filter by submission type (file, url).
             sha256: Filter by SHA256 hash.
@@ -808,32 +844,58 @@ class ThreatZone:
         Returns:
             PaginatedSubmissions with items and pagination info.
         """
-        params: dict[str, Any] = {"page": page, "limit": limit}
-        if level:
-            params["level"] = level
-        if type:
-            params["type"] = type
-        if sha256:
-            params["sha256"] = sha256
-        if filename:
-            params["filename"] = filename
-        if start_date:
-            params["startDate"] = (
-                start_date.isoformat() if isinstance(start_date, datetime) else start_date
-            )
-        if end_date:
-            params["endDate"] = end_date.isoformat() if isinstance(end_date, datetime) else end_date
-        if private is not None:
-            params["private"] = private
-        if tags:
-            params["tags"] = tags
-        if sort is not None:
-            params["sort"] = sort
-        if order is not None:
-            params["order"] = order
+        params = submission_list_params(
+            page=page,
+            page_size=page_size,
+            level=level,
+            type=type,
+            sha256=sha256,
+            filename=filename,
+            start_date=start_date,
+            end_date=end_date,
+            private=private,
+            tags=tags,
+            sort=sort,
+            order=order,
+        )
+        return self._page("/submissions", params, PaginatedSubmissions)
 
-        response = self._http.get("/submissions", params=params)
-        return PaginatedSubmissions.model_validate(response.json())
+    def iter_submissions(
+        self,
+        *,
+        page_size: int = 100,
+        level: list[str] | None = None,
+        type: str | None = None,
+        sha256: str | None = None,
+        filename: str | None = None,
+        start_date: datetime | str | None = None,
+        end_date: datetime | str | None = None,
+        private: bool | None = None,
+        tags: list[str] | None = None,
+        sort: str | None = None,
+        order: str | None = None,
+    ) -> Iterator[SubmissionListItem]:
+        """Yield every submission that matches the filters of list_submissions().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = submission_list_params(
+            page=None,
+            page_size=page_size,
+            level=level,
+            type=type,
+            sha256=sha256,
+            filename=filename,
+            start_date=start_date,
+            end_date=end_date,
+            private=private,
+            tags=tags,
+            sort=sort,
+            order=order,
+        )
+        path = "/submissions"
+        return iterate(lambda query: self._page(path, query, PaginatedSubmissions), params)
 
     def get_submission(self, uuid: str) -> Submission:
         """
@@ -853,20 +915,20 @@ class ThreatZone:
         sha256: str,
         *,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
         scope: SubmissionSearchScope | None = None,
-    ) -> TotalCountList[Submission]:
+    ) -> ListEnvelope[Submission]:
         """
         Search submissions by SHA256 hash.
 
         The match is exact. The server returns one page, newest submission
-        first. Without ``page`` and ``limit`` the server returns the first 20
+        first. Without ``page`` and ``page_size`` the server returns the first 20
         rows. Private submissions of other workspaces never appear.
 
         Args:
             sha256: SHA256 hash to search for (64 hexadecimal characters).
             page: 1-indexed page number.
-            limit: Maximum items per page (1-100). The server default is 20.
+            page_size: Maximum items per page (1-100). The server default is 20.
             scope: ``"workspace"`` (the server default) reads the file
                 submissions of your workspace and the public file submissions
                 of other workspaces. ``"public"`` reads only public
@@ -876,32 +938,16 @@ class ThreatZone:
                 omits the parameter when it is ``None``.
 
         Returns:
-            List of matching submissions on the requested page. The rows do
-            not have the detail-only fields. ``total_count`` is the number of
-            matching submissions on all pages (the ``X-Total-Count`` header),
-            or ``None`` when the server does not send it.
+            The matching submissions of the requested page in ``items``. The rows
+            do not have the detail-only fields. ``total`` is the number of matching
+            submissions on all pages.
 
         Raises:
-            BadRequestError: When the hash, ``page``, ``limit`` or ``scope`` is
+            BadRequestError: When the hash, ``page``, ``page_size`` or ``scope`` is
                 not valid (``INVALID_QUERY_PARAM``).
         """
-        params: dict[str, Any] = {}
-        if page is not None:
-            params["page"] = page
-        if limit is not None:
-            params["limit"] = limit
-        if scope is not None:
-            params["scope"] = scope
-
-        response = self._http.get(
-            f"/submissions/search/sha256/{sha256}",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (Submission.model_validate(item) for item in items),
-            total_count=total,
-        )
+        params = page_params(page=page, page_size=page_size, scope=scope)
+        return self._page(f"/submissions/search/sha256/{sha256}", params, ListEnvelope[Submission])
 
     def wait_for_completion(
         self,
@@ -978,7 +1024,7 @@ class ThreatZone:
         attack_code: str | None = None,
         in_verdict_chain: bool | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> IndicatorsResponse:
         """
         Get behavioural indicators for a submission.
@@ -994,7 +1040,7 @@ class ThreatZone:
                 level. ``False`` returns the other rows. Servers before Threat.Zone v3.9.0
                 reject it with ``BadRequestError``.
             page: 1-indexed page number.
-            limit: Maximum items per page (1-100).
+            page_size: Maximum items per page (1-100).
 
         Returns:
             Paginated indicators with severity rollup.
@@ -1006,13 +1052,37 @@ class ThreatZone:
             attack_code=attack_code,
             in_verdict_chain=in_verdict_chain,
             page=page,
-            limit=limit,
+            page_size=page_size,
         )
-        response = self._http.get(
-            f"/submissions/{uuid}/indicators",
-            params=params if params else None,
+        return self._page(f"/submissions/{uuid}/indicators", params, IndicatorsResponse)
+
+    def iter_indicators(
+        self,
+        uuid: str,
+        *,
+        level: IndicatorLevel | None = None,
+        category: str | None = None,
+        pid: int | None = None,
+        attack_code: str | None = None,
+        in_verdict_chain: bool | None = None,
+        page_size: int = 100,
+    ) -> Iterator[Indicator]:
+        """Yield every indicator of a submission. The filters are those of get_indicators().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = indicator_params(
+            level=level,
+            category=category,
+            pid=pid,
+            attack_code=attack_code,
+            in_verdict_chain=in_verdict_chain,
+            page=None,
+            page_size=page_size,
         )
-        return IndicatorsResponse.model_validate(response.json())
+        path = f"/submissions/{uuid}/indicators"
+        return iterate(lambda query: self._page(path, query, IndicatorsResponse), params)
 
     def get_compact_indicators(
         self,
@@ -1024,7 +1094,7 @@ class ThreatZone:
         attack_code: str | None = None,
         in_verdict_chain: bool | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> CompactIndicatorsResponse:
         """
         Get the indicators of a submission with only the fields of a detection list.
@@ -1042,7 +1112,7 @@ class ThreatZone:
             attack_code: Filter by MITRE ATT&CK technique code.
             in_verdict_chain: The filter of ``get_indicators()``.
             page: 1-indexed page number.
-            limit: Maximum items per page (1-100).
+            page_size: Maximum items per page (1-100).
 
         Returns:
             Paginated compact indicators with severity rollup.
@@ -1054,11 +1124,10 @@ class ThreatZone:
             attack_code=attack_code,
             in_verdict_chain=in_verdict_chain,
             page=page,
-            limit=limit,
+            page_size=page_size,
         )
         params["view"] = "compact"
-        response = self._http.get(f"/submissions/{uuid}/indicators", params=params)
-        return CompactIndicatorsResponse.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/indicators", params, CompactIndicatorsResponse)
 
     def get_iocs(
         self,
@@ -1073,7 +1142,7 @@ class ThreatZone:
         group: IoCGroup | None = None,
         sort: IoCSort | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> IoCsResponse:
         """
         Get Indicators of Compromise (IoCs) for a submission.
@@ -1103,7 +1172,7 @@ class ThreatZone:
             sort: ``"default"`` (the server default) or ``"grade"``: graded values first,
                 then labelled values, then strings.
             page: 1-indexed page number.
-            limit: Maximum items per page (1-100).
+            page_size: Maximum items per page (1-100).
 
         ``source``, ``grade``, ``exported``, ``labelled``, ``group`` and ``sort`` need
         Threat.Zone v3.9.0 or later; older servers reject them with ``BadRequestError``.
@@ -1126,13 +1195,43 @@ class ThreatZone:
             group=group,
             sort=sort,
             page=page,
-            limit=limit,
+            page_size=page_size,
         )
-        response = self._http.get(
-            f"/submissions/{uuid}/iocs",
-            params=params if params else None,
+        return self._page(f"/submissions/{uuid}/iocs", params, IoCsResponse)
+
+    def iter_iocs(
+        self,
+        uuid: str,
+        *,
+        type: IoCType | None = None,
+        tier: IoCTierFilter | None = None,
+        source: Sequence[IoCSource] | None = None,
+        grade: Sequence[IoCGradeFilter] | None = None,
+        exported: bool | None = None,
+        labelled: IoCLabelledFilter | None = None,
+        group: IoCGroup | None = None,
+        sort: IoCSort | None = None,
+        page_size: int = 100,
+    ) -> Iterator[IoC]:
+        """Yield every IoC of a submission. The filters are those of get_iocs().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = ioc_params(
+            type=type,
+            tier=tier,
+            source=source,
+            grade=grade,
+            exported=exported,
+            labelled=labelled,
+            group=group,
+            sort=sort,
+            page=None,
+            page_size=page_size,
         )
-        return IoCsResponse.model_validate(response.json())
+        path = f"/submissions/{uuid}/iocs"
+        return iterate(lambda query: self._page(path, query, IoCsResponse), params)
 
     def get_yara_rules(
         self,
@@ -1140,7 +1239,7 @@ class ThreatZone:
         *,
         category: YaraRuleCategory | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> YaraRulesResponse:
         """
         Get matched YARA rules for a submission.
@@ -1149,24 +1248,29 @@ class ThreatZone:
             uuid: Submission UUID.
             category: Filter by YARA rule category.
             page: 1-indexed page number.
-            limit: Maximum items per page (1-100).
+            page_size: Maximum items per page (1-100).
 
         Returns:
             Paginated YARA rule matches.
         """
-        params: dict[str, Any] = {}
-        if category is not None:
-            params["category"] = category
-        if page is not None:
-            params["page"] = page
-        if limit is not None:
-            params["limit"] = limit
+        params = page_params(page=page, page_size=page_size, category=category)
+        return self._page(f"/submissions/{uuid}/yara-rules", params, YaraRulesResponse)
 
-        response = self._http.get(
-            f"/submissions/{uuid}/yara-rules",
-            params=params if params else None,
-        )
-        return YaraRulesResponse.model_validate(response.json())
+    def iter_yara_rules(
+        self,
+        uuid: str,
+        *,
+        category: YaraRuleCategory | None = None,
+        page_size: int = 100,
+    ) -> Iterator[YaraRule]:
+        """Yield every matched YARA rule of a submission.
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size, category=category)
+        path = f"/submissions/{uuid}/yara-rules"
+        return iterate(lambda query: self._page(path, query, YaraRulesResponse), params)
 
     def get_extracted_configs(self, uuid: str) -> ExtractedConfigsResponse:
         """
@@ -1178,8 +1282,22 @@ class ThreatZone:
         Returns:
             Paginated extracted configurations including C2 endpoints and source artifacts.
         """
-        response = self._http.get(f"/submissions/{uuid}/extracted-configs")
-        return ExtractedConfigsResponse.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/extracted-configs", None, ExtractedConfigsResponse)
+
+    def iter_extracted_configs(
+        self,
+        uuid: str,
+        *,
+        page_size: int = 100,
+    ) -> Iterator[ExtractedConfig]:
+        """Yield every extracted malware configuration of a submission.
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size)
+        path = f"/submissions/{uuid}/extracted-configs"
+        return iterate(lambda query: self._page(path, query, ExtractedConfigsResponse), params)
 
     def get_artifacts(
         self,
@@ -1187,7 +1305,7 @@ class ThreatZone:
         *,
         source: ArtifactSource | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> ArtifactsResponse:
         """
         Get extracted artifacts for a submission.
@@ -1196,19 +1314,33 @@ class ThreatZone:
             uuid: Submission UUID.
             source: Return only the artifacts with this stored source value, for example
                 ``"dynamic_report"``. An unknown value raises ``BadRequestError``.
-            page: 1-indexed page number. Without ``page`` and ``limit`` every artifact is
-                returned.
-            limit: Maximum items per page (1-100). The server default is 20 when ``page``
-                is set. ``page`` and ``limit`` need Threat.Zone v3.9.0 or later; older
-                servers reject them with ``BadRequestError``.
+            page: 1-indexed page number. Without ``page`` and ``page_size`` every
+                artifact is returned.
+            page_size: Maximum items per page (1-100). The server default is 20 when
+                ``page`` is set.
 
         Returns:
             Artifact list. Each artifact carries nested MD5/SHA1/SHA256 hashes, the engine
             analysis state, the download route path and the process that wrote it.
         """
-        params: dict[str, Any] = {"source": source, "page": page, "limit": limit}
-        response = self._http.get(f"/submissions/{uuid}/artifacts", params=params)
-        return ArtifactsResponse.model_validate(response.json())
+        params = page_params(page=page, page_size=page_size, source=source)
+        return self._page(f"/submissions/{uuid}/artifacts", params, ArtifactsResponse)
+
+    def iter_artifacts(
+        self,
+        uuid: str,
+        *,
+        source: ArtifactSource | None = None,
+        page_size: int = 100,
+    ) -> Iterator[Artifact]:
+        """Yield every artifact of a submission. ``source`` is the filter of get_artifacts().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size, source=source)
+        path = f"/submissions/{uuid}/artifacts"
+        return iterate(lambda query: self._page(path, query, ArtifactsResponse), params)
 
     def get_artifact_jobs(self, uuid: str, artifact_id: str) -> list[ArtifactJob]:
         """
@@ -1226,7 +1358,7 @@ class ThreatZone:
             NotFoundError: When the artifact does not belong to the submission.
         """
         response = self._http.get(f"/submissions/{uuid}/artifacts/{artifact_id}/jobs")
-        return [ArtifactJob.model_validate(item) for item in response.json()["items"]]
+        return [ArtifactJob.model_validate(item) for item in envelope_page(response)["items"]]
 
     def get_eml_analysis(self, uuid: str) -> list[EmlAnalysis]:
         """
@@ -1239,7 +1371,7 @@ class ThreatZone:
             One ``EmlAnalysis`` per .eml artifact extracted from the submission.
         """
         response = self._http.get(f"/submissions/{uuid}/eml-analysis")
-        return [EmlAnalysis.model_validate(item) for item in list_page(response)[0]]
+        return [EmlAnalysis.model_validate(item) for item in envelope_page(response)["items"]]
 
     def get_mitre_techniques(self, uuid: str) -> MitreResponse:
         """
@@ -1252,10 +1384,8 @@ class ThreatZone:
             MITRE response with the matched technique IDs, the total count and ``items``:
             one ``MitreTechniqueUsage`` (name, tactic IDs, score, verdict chain flag and
             indicator IDs) for each matched technique that is in the ATT&CK catalog.
-            ``items`` is ``None`` when an older server omits it.
         """
-        response = self._http.get(f"/submissions/{uuid}/mitre")
-        return MitreResponse.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/mitre", None, MitreResponse)
 
     def get_static_scan_results(self, uuid: str) -> StaticScanResponse:
         """
@@ -1390,13 +1520,12 @@ class ThreatZone:
             uuid: Submission UUID.
 
         Returns:
-            Signature check results envelope.
+            Signature check results in the list envelope.
 
         Raises:
             ReportUnavailableError: When the static report is not yet available.
         """
-        response = self._http.get(f"/submissions/{uuid}/signature-check")
-        return SignatureCheckResponse.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/signature-check", None, SignatureCheckResponse)
 
     # =========================================================================
     # Dynamic Report
@@ -1443,8 +1572,22 @@ class ThreatZone:
         Raises:
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        response = self._http.get(f"/submissions/{uuid}/processes")
-        return ProcessesResponse.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/processes", None, ProcessesResponse)
+
+    def iter_processes(
+        self,
+        uuid: str,
+        *,
+        page_size: int = 100,
+    ) -> Iterator[Process]:
+        """Yield every process of the dynamic analysis.
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size)
+        path = f"/submissions/{uuid}/processes"
+        return iterate(lambda query: self._page(path, query, ProcessesResponse), params)
 
     def get_process_tree(self, uuid: str) -> ProcessTreeResponse:
         """
@@ -1493,7 +1636,7 @@ class ThreatZone:
         operation: str | None = None,
         process_name: str | None = None,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
         event_ids: Sequence[int] | None = None,
         pids: Sequence[int] | None = None,
         parent_pids: Sequence[int] | None = None,
@@ -1529,7 +1672,7 @@ class ThreatZone:
                 name (exact match). The four singular filters warn with
                 ``DeprecationWarning`` and keep working.
             page: 1-indexed page number.
-            limit: Maximum items per page (1-500).
+            page_size: Maximum items per page (1-500).
             event_ids: Return only the events with these IDs (at most 500), for example
                 the events of one indicator finding.
             pids: Return the events of any of these process IDs (at most 100).
@@ -1573,21 +1716,14 @@ class ThreatZone:
         warn_singular_behaviour_filters(
             type=type, pid=pid, operation=operation, process_name=process_name
         )
-        params: dict[str, Any] = {}
-        if type is not None:
-            params["type"] = type
-        if pid is not None:
-            params["pid"] = pid
-        if operation is not None:
-            params["operation"] = operation
-        if process_name is not None:
-            params["processName"] = process_name
-        if page is not None:
-            params["page"] = page
-        if limit is not None:
-            params["limit"] = limit
+        singular = {"type": type, "pid": pid, "operation": operation, "processName": process_name}
+        params = {name: value for name, value in singular.items() if value is not None}
         params.update(
-            behaviour_filter_params(
+            behaviour_page_params(
+                page=page,
+                page_size=page_size,
+                text=text,
+                sort=sort,
                 event_ids=event_ids,
                 pids=pids,
                 parent_pids=parent_pids,
@@ -1602,16 +1738,53 @@ class ThreatZone:
                 fields=fields,
             )
         )
-        if text is not None:
-            params["text"] = text
-        if sort is not None:
-            params["sort"] = sort
+        return self._page(f"/submissions/{uuid}/behaviours", params, BehavioursResponse)
 
-        response = self._http.get(
-            f"/submissions/{uuid}/behaviours",
-            params=params,
+    def iter_behaviours(
+        self,
+        uuid: str,
+        *,
+        event_ids: Sequence[int] | None = None,
+        pids: Sequence[int] | None = None,
+        parent_pids: Sequence[int] | None = None,
+        types: Sequence[str] | None = None,
+        operations: Sequence[str] | None = None,
+        statuses: Sequence[str] | None = None,
+        process_name_contains: str | None = None,
+        from_timestamp: float | None = None,
+        to_timestamp: float | None = None,
+        syscall_line_from: int | None = None,
+        syscall_line_to: int | None = None,
+        fields: Mapping[str, str | Sequence[str]] | None = None,
+        text: str | None = None,
+        sort: BehaviourEventSort | None = None,
+        page_size: int = 100,
+    ) -> Iterator[BehaviourEvent]:
+        """Yield every behaviour event that matches the index filters of get_behaviours().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = behaviour_page_params(
+            page=None,
+            page_size=page_size,
+            text=text,
+            sort=sort,
+            event_ids=event_ids,
+            pids=pids,
+            parent_pids=parent_pids,
+            types=types,
+            operations=operations,
+            statuses=statuses,
+            process_name_contains=process_name_contains,
+            from_timestamp=from_timestamp,
+            to_timestamp=to_timestamp,
+            syscall_line_from=syscall_line_from,
+            syscall_line_to=syscall_line_to,
+            fields=fields,
         )
-        return BehavioursResponse.model_validate(response.json())
+        path = f"/submissions/{uuid}/behaviours"
+        return iterate(lambda query: self._page(path, query, BehavioursResponse), params)
 
     def get_behaviour_summary(self, uuid: str) -> BehaviourSummary:
         """
@@ -1730,8 +1903,7 @@ class ThreatZone:
             )
         )
 
-        response = self._http.get(f"/submissions/{uuid}/behaviours/facets", params=params)
-        return BehaviourFacets.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/behaviours/facets", params, BehaviourFacets)
 
     def get_behaviour_matches(self, uuid: str, texts: str | Sequence[str]) -> BehaviourMatches:
         """
@@ -1767,17 +1939,16 @@ class ThreatZone:
             RateLimitError: When the API token is above the heavy-route limit.
                 ``retry_after`` gives the seconds to wait.
         """
-        response = self._http.get(
-            f"/submissions/{uuid}/behaviours/match", params=behaviour_match_params(texts)
+        return self._page(
+            f"/submissions/{uuid}/behaviours/match", behaviour_match_params(texts), BehaviourMatches
         )
-        return BehaviourMatches.model_validate(response.json())
 
     def get_syscalls(
         self,
         uuid: str,
         *,
         page: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> SyscallsResponse:
         """
         Get raw syscall log lines captured during dynamic analysis.
@@ -1785,7 +1956,7 @@ class ThreatZone:
         Args:
             uuid: Submission UUID.
             page: 1-indexed page number.
-            limit: Maximum items per page (default 500, max 2000).
+            page_size: Maximum items per page (default 500, max 2000).
 
         Returns:
             Paginated raw syscall log lines.
@@ -1793,17 +1964,23 @@ class ThreatZone:
         Raises:
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        params: dict[str, Any] = {}
-        if page is not None:
-            params["page"] = page
-        if limit is not None:
-            params["limit"] = limit
+        params = page_params(page=page, page_size=page_size)
+        return self._page(f"/submissions/{uuid}/syscalls", params, SyscallsResponse)
 
-        response = self._http.get(
-            f"/submissions/{uuid}/syscalls",
-            params=params if params else None,
-        )
-        return SyscallsResponse.model_validate(response.json())
+    def iter_syscalls(
+        self,
+        uuid: str,
+        *,
+        page_size: int = 100,
+    ) -> Iterator[str]:
+        """Yield every raw syscall log line of the dynamic analysis.
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = page_params(page=None, page_size=page_size)
+        path = f"/submissions/{uuid}/syscalls"
+        return iterate(lambda query: self._page(path, query, SyscallsResponse), params)
 
     def search_syscalls(
         self,
@@ -1814,7 +1991,7 @@ class ThreatZone:
         failed_only: bool | None = None,
         apis: Sequence[str] | None = None,
         after_line: int | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> SyscallSearchResult:
         """
         Search the raw syscall log for lines that contain a text.
@@ -1834,7 +2011,7 @@ class ThreatZone:
                 (``ntdll!NtCreateFile``) or by the name (``NtCreateFile``).
             after_line: Start the scan after this 1-based line number. ``0`` or unset
                 starts at line 1.
-            limit: Maximum number of hits (default 200, maximum 500).
+            page_size: Maximum number of hits (default 200, maximum 500).
 
         Returns:
             The hits and the scan position. ``busy`` is ``True`` when the server did not
@@ -1855,7 +2032,7 @@ class ThreatZone:
                 failed_only=failed_only,
                 apis=apis,
                 after_line=after_line,
-                limit=limit,
+                page_size=page_size,
             ),
         )
         return SyscallSearchResult.model_validate(response.json())
@@ -2376,16 +2553,16 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[DnsQuery]:
+    ) -> ListEnvelope[DnsQuery]:
         """
         Get DNS queries captured during dynamic analysis.
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return.
+            page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2393,36 +2570,37 @@ class ThreatZone:
 
         Returns:
             DNS queries with host, type, status, records, and timeshift.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(f"/submissions/{uuid}/network/dns", params, ListEnvelope[DnsQuery])
 
-        response = self._http.get(
-            f"/submissions/{uuid}/network/dns",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (DnsQuery.model_validate(item) for item in items),
-            total_count=total,
-        )
+    def iter_dns_queries(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[DnsQuery]:
+        """Yield every DNS query row of the dynamic analysis. ``attribution`` is the filter of get_dns_queries().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/dns"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[DnsQuery]), params)
 
     def get_http_requests(
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[HttpRequest]:
+    ) -> ListEnvelope[HttpRequest]:
         """
         Get HTTP requests observed during dynamic analysis.
 
@@ -2432,7 +2610,7 @@ class ThreatZone:
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return.
+            page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2440,42 +2618,43 @@ class ThreatZone:
 
         Returns:
             HTTP requests in slimmed-down shape.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(f"/submissions/{uuid}/network/http", params, ListEnvelope[HttpRequest])
 
-        response = self._http.get(
-            f"/submissions/{uuid}/network/http",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (HttpRequest.model_validate(item) for item in items),
-            total_count=total,
-        )
+    def iter_http_requests(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[HttpRequest]:
+        """Yield every HTTP request row of the dynamic analysis. ``attribution`` is the filter of get_http_requests().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/http"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[HttpRequest]), params)
 
     def get_tcp_connections(
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[Connection]:
+    ) -> ListEnvelope[Connection]:
         """
         Get TCP connections captured during dynamic analysis.
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return.
+            page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2483,42 +2662,43 @@ class ThreatZone:
 
         Returns:
             TCP connections with destination, geolocation, and packet counts.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(f"/submissions/{uuid}/network/tcp", params, ListEnvelope[Connection])
 
-        response = self._http.get(
-            f"/submissions/{uuid}/network/tcp",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (Connection.model_validate(item) for item in items),
-            total_count=total,
-        )
+    def iter_tcp_connections(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[Connection]:
+        """Yield every TCP connection row of the dynamic analysis. ``attribution`` is the filter of get_tcp_connections().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/tcp"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[Connection]), params)
 
     def get_udp_connections(
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[Connection]:
+    ) -> ListEnvelope[Connection]:
         """
         Get UDP connections captured during dynamic analysis.
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return.
+            page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2526,42 +2706,43 @@ class ThreatZone:
 
         Returns:
             UDP connections with destination, geolocation, and packet counts.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(f"/submissions/{uuid}/network/udp", params, ListEnvelope[Connection])
 
-        response = self._http.get(
-            f"/submissions/{uuid}/network/udp",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (Connection.model_validate(item) for item in items),
-            total_count=total,
-        )
+    def iter_udp_connections(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[Connection]:
+        """Yield every UDP connection row of the dynamic analysis. ``attribution`` is the filter of get_udp_connections().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/udp"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[Connection]), params)
 
     def get_network_threats(
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[NetworkThreat]:
+    ) -> ListEnvelope[NetworkThreat]:
         """
         Get Suricata network threats detected during dynamic analysis.
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return.
+            page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2569,36 +2750,39 @@ class ThreatZone:
 
         Returns:
             Network threats with Suricata signature, protocol, and TLS fingerprint.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(
+            f"/submissions/{uuid}/network/threats", params, ListEnvelope[NetworkThreat]
+        )
 
-        response = self._http.get(
-            f"/submissions/{uuid}/network/threats",
-            params=params if params else None,
-        )
-        items, total = list_page(response)
-        return TotalCountList(
-            (NetworkThreat.model_validate(item) for item in items),
-            total_count=total,
-        )
+    def iter_network_threats(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[NetworkThreat]:
+        """Yield every network alert row of the dynamic analysis. ``attribution`` is the filter of get_network_threats().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/threats"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[NetworkThreat]), params)
 
     def get_network_exfil_requests(
         self,
         uuid: str,
         *,
-        limit: int | None = None,
+        page_size: int | None = None,
         skip: int | None = None,
         attribution: Sequence[str] | None = None,
-    ) -> TotalCountList[NetworkExfilRequest]:
+    ) -> ListEnvelope[NetworkExfilRequest]:
         """
         Get chat bot and webhook requests read from the decrypted HTTPS capture.
 
@@ -2609,7 +2793,7 @@ class ThreatZone:
 
         Args:
             uuid: Submission UUID.
-            limit: Maximum number of items to return (1-1000).
+            page_size: Maximum number of items to return (1-1000).
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
                 "sensor_only", "windows_background". When unset, the server
@@ -2617,26 +2801,31 @@ class ThreatZone:
 
         Returns:
             Chat bot and webhook requests, in the order of the first request.
-            ``total_count`` is the ``X-Total-Count`` header: the rows that match
-            the request without ``skip`` and ``limit``, or ``None`` when the server
-            does not send it.
+            ``total`` counts the rows that match the request without ``skip`` and
+            ``page_size``. ``next`` is the link of the next page, or ``None`` on the
+            last page.
         """
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if skip is not None:
-            params["skip"] = skip
-        if attribution is not None:
-            params["attribution"] = ",".join(attribution)
-
-        response = self._http.get(
-            f"/submissions/{uuid}/network/exfil-requests",
-            params=params if params else None,
+        params = network_list_params(page_size=page_size, skip=skip, attribution=attribution)
+        return self._page(
+            f"/submissions/{uuid}/network/exfil-requests", params, ListEnvelope[NetworkExfilRequest]
         )
-        items, total = list_page(response)
-        return TotalCountList(
-            (NetworkExfilRequest.model_validate(item) for item in items),
-            total_count=total,
+
+    def iter_network_exfil_requests(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[NetworkExfilRequest]:
+        """Yield every chat bot and webhook request row of the dynamic analysis. ``attribution`` is the filter of get_network_exfil_requests().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=attribution)
+        path = f"/submissions/{uuid}/network/exfil-requests"
+        return iterate(
+            lambda query: self._page(path, query, ListEnvelope[NetworkExfilRequest]), params
         )
 
     def get_http_request_packets(self, uuid: str, request_id: str) -> NetworkHttpPackets:
@@ -2661,10 +2850,11 @@ class ThreatZone:
             BadRequestError: When ``request_id`` is malformed.
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        response = self._http.get(
-            f"/submissions/{uuid}/network/http/{quote(request_id, safe='')}/packets"
+        return self._page(
+            f"/submissions/{uuid}/network/http/{quote(request_id, safe='')}/packets",
+            None,
+            NetworkHttpPackets,
         )
-        return NetworkHttpPackets.model_validate(response.json())
 
     def get_tcp_connection_packets(self, uuid: str, connection_id: str) -> NetworkFlowPackets:
         """
@@ -2687,10 +2877,11 @@ class ThreatZone:
             BadRequestError: When ``connection_id`` is malformed.
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        response = self._http.get(
-            f"/submissions/{uuid}/network/tcp/{quote(connection_id, safe='')}/packets"
+        return self._page(
+            f"/submissions/{uuid}/network/tcp/{quote(connection_id, safe='')}/packets",
+            None,
+            NetworkFlowPackets,
         )
-        return NetworkFlowPackets.model_validate(response.json())
 
     def get_udp_connection_packets(self, uuid: str, connection_id: str) -> NetworkFlowPackets:
         """
@@ -2713,10 +2904,11 @@ class ThreatZone:
             BadRequestError: When ``connection_id`` is malformed.
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        response = self._http.get(
-            f"/submissions/{uuid}/network/udp/{quote(connection_id, safe='')}/packets"
+        return self._page(
+            f"/submissions/{uuid}/network/udp/{quote(connection_id, safe='')}/packets",
+            None,
+            NetworkFlowPackets,
         )
-        return NetworkFlowPackets.model_validate(response.json())
 
     def get_network_endpoints(
         self,
@@ -2725,7 +2917,7 @@ class ThreatZone:
         attribution: Sequence[str] | None = None,
         sort: NetworkEndpointSort | None = None,
         group: Sequence[NetworkHostGroup] | None = None,
-        limit: int | None = None,
+        page_size: int | None = None,
     ) -> NetworkEndpoints:
         """
         Get the remote endpoints of the network map: the rows of each host joined.
@@ -2746,14 +2938,14 @@ class ThreatZone:
                 sample endpoints first, then by alerts, flows and first time.
                 ``"first_contact"`` and ``"last_contact"`` sort by contact time.
             group: Only endpoints of these Hosts groups: ``"sample"``, ``"shared"``,
-                ``"background"``. ``limit`` applies after this filter.
-            limit: Maximum number of endpoints (1-500). The server default is 300.
+                ``"background"``. ``page_size`` applies after this filter.
+            page_size: Maximum number of endpoints (1-500). The server default is 300.
 
         ``sort`` and ``group`` need Threat.Zone v3.9.0 or later; older servers reject them
         with ``BadRequestError``.
 
         Returns:
-            The endpoints in the order of ``sort``. ``total`` is the count before ``limit``.
+            The endpoints in the order of ``sort``. ``total`` is the count before ``page_size``.
 
         Raises:
             RateLimitError: When the token sent too many heavy-route requests.
@@ -2761,10 +2953,29 @@ class ThreatZone:
             ReportUnavailableError: When the dynamic report is not yet available.
         """
         params = network_endpoint_params(
-            attribution=attribution, sort=sort, group=group, limit=limit
+            attribution=attribution, sort=sort, group=group, page_size=page_size
         )
-        response = self._http.get(f"/submissions/{uuid}/network/endpoints", params=params)
-        return NetworkEndpoints.model_validate(response.json())
+        return self._page(f"/submissions/{uuid}/network/endpoints", params, NetworkEndpoints)
+
+    def iter_network_endpoints(
+        self,
+        uuid: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        sort: NetworkEndpointSort | None = None,
+        group: Sequence[NetworkHostGroup] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[NetworkEndpoint]:
+        """Yield every network endpoint. The filters are those of get_network_endpoints().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_endpoint_params(
+            attribution=attribution, sort=sort, group=group, page_size=page_size
+        )
+        path = f"/submissions/{uuid}/network/endpoints"
+        return iterate(lambda query: self._page(path, query, NetworkEndpoints), params)
 
     def get_network_host_flows(
         self,
@@ -2773,7 +2984,6 @@ class ThreatZone:
         *,
         attribution: Sequence[str] | None = None,
         first: int | None = None,
-        after: str | None = None,
     ) -> NetworkHostFlows:
         """
         Get one page of the flows and alerts of one network endpoint.
@@ -2786,28 +2996,47 @@ class ThreatZone:
             host: ``key`` of an endpoint of get_network_endpoints(). The match ignores case.
             attribution: Row sources. Send the value of the get_network_endpoints() call.
             first: Flows of the page (1-200). The server default is 50.
-            after: ``page_info.end_cursor`` of the previous page. Omit it for the first
-                page. Keep ``host`` and ``attribution`` the same.
 
         Returns:
             The flows, the totals and the alert groups of the host. An unknown host returns
-            an empty page.
+            an empty page. ``next`` is the link of the next page, or ``None`` on the last
+            page. iter_network_host_flows() follows it.
 
         Raises:
             RateLimitError: When the token sent too many heavy-route requests.
-            BadRequestError: When ``host``, ``first``, ``after`` or ``attribution`` is not
+            BadRequestError: When ``host``, ``first`` or ``attribution`` is not
                 valid.
             ReportUnavailableError: When the dynamic report is not yet available.
         """
-        params: dict[str, Any] = {
-            "attribution": ",".join(attribution) if attribution is not None else None,
-            "first": first,
-            "after": after,
-        }
-        response = self._http.get(
+        return self._host_flows_page(
             f"/submissions/{uuid}/network/endpoints/{quote(host, safe='')}/flows",
-            params=params,
+            host_flow_params(attribution=attribution, first=first),
         )
+
+    def iter_network_host_flows(
+        self,
+        uuid: str,
+        host: str,
+        *,
+        attribution: Sequence[str] | None = None,
+        page_size: int = 100,
+    ) -> Iterator[NetworkHostFlow]:
+        """Yield every flow of one network endpoint. ``page_size`` is sent as ``first``
+        (1-200); the other arguments are those of get_network_host_flows().
+
+        The SDK follows ``next`` to the last page.
+        """
+        params = host_flow_params(attribution=attribution, first=page_size)
+        path = f"/submissions/{uuid}/network/endpoints/{quote(host, safe='')}/flows"
+
+        def fetch(query: Mapping[str, Any]) -> Rows[NetworkHostFlow]:
+            page = self._host_flows_page(path, query)
+            return Rows(page.flows, page.next)
+
+        return iterate(fetch, params)
+
+    def _host_flows_page(self, path: str, params: Mapping[str, Any]) -> NetworkHostFlows:
+        response = self._http.get(path, params=params)
         return NetworkHostFlows.model_validate(response.json())
 
     # =========================================================================
@@ -3301,7 +3530,7 @@ class ThreatZone:
             "video", "screenshot", or None.
         """
         response = self._http.get(f"/submissions/{uuid}/media", params={"source": source})
-        return [MediaFile.model_validate(item) for item in list_page(response)[0]]
+        return [MediaFile.model_validate(item) for item in envelope_page(response)["items"]]
 
     def get_media_file(self, uuid: str, file_id: str, *, source: str | None = None) -> bytes:
         """

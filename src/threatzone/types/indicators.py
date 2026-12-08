@@ -213,10 +213,6 @@ class IndicatorsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[Indicator]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     levels: IndicatorLevels
 
 
@@ -247,10 +243,6 @@ class CompactIndicatorsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[CompactIndicator]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     levels: IndicatorLevels
 
 
@@ -467,10 +459,6 @@ class IoCsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[IoC]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
 
 
 YaraRuleCategory = Literal["malicious", "suspicious", "benign"]
@@ -492,10 +480,6 @@ class YaraRulesResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[YaraRule]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
 
 
 class ExtractedConfig(BaseModel):
@@ -516,7 +500,6 @@ class ExtractedConfigsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[ExtractedConfig]
-    total: int
 
 
 ArtifactType = (
@@ -616,20 +599,12 @@ class Artifact(BaseModel):
 
 
 class ArtifactsResponse(ListEnvelopeFields):
-    """Artifact list. Without ``page`` and ``limit`` it holds every artifact."""
+    """Artifact list. Without ``page`` and ``page_size`` it holds every artifact. ``total``
+    counts the artifacts that match the ``source`` filter, on every page."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[Artifact]
-    total: int
-    """Artifacts that match the ``source`` filter, on every page."""
-    page: int | None = None
-    """1-based page number. ``1`` without ``page`` and ``limit``. ``None`` on older servers."""
-    limit: int | None = None
-    """Page size. Equal to ``total`` without ``page`` and ``limit``. ``None`` on older
-    servers."""
-    total_pages: int | None = Field(default=None, alias="totalPages")
-    """``None`` on older servers."""
 
 
 ArtifactJobEngineType = (

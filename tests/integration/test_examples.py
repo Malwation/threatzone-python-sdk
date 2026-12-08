@@ -76,7 +76,7 @@ def test_recipe_01_reads_iocs_on_every_server(server_has_tiers: bool) -> None:
                 },
             )
         items = [{"type": "ip", "value": "203.0.113.7", "artifacts": []}]
-        page = {"items": items, "total": 1, "page": 1, "limit": 100, "totalPages": 1}
+        page = {"items": items, "total": 1, "page": 1, "pageSize": 100, "next": None}
         return httpx.Response(200, json=page)
 
     client = ThreatZone(
@@ -162,7 +162,7 @@ def test_recipe_08_paginate_submissions(
 ) -> None:
     scenarios.seed_malicious_pe(fake_api)
     sync_client.create_sandbox_submission(b"PE-bytes")
-    result = recipe_08_paginate_submissions.main(sync_client, page=1, limit=20)
+    result = recipe_08_paginate_submissions.main(sync_client, page=1, page_size=20)
     assert isinstance(result, PaginatedSubmissions)
     assert result.total >= 1
 

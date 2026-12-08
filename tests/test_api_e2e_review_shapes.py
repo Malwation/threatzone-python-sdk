@@ -180,6 +180,9 @@ class TestMitreV20Fields:
             {
                 "techniques": ["T1055", "T1685"],
                 "total": 2,
+                "page": 1,
+                "pageSize": 100,
+                "next": None,
                 "attackVersion": "20.0",
                 "domain": "enterprise",
                 "items": [
@@ -212,12 +215,23 @@ class TestMitreV20Fields:
         assert [item.attempted for item in mitre.items] == [False, True]
 
     def test_mitre_response_from_older_server(self) -> None:
-        mitre = MitreResponse.model_validate({"techniques": ["T1055"], "total": 1})
+        mitre = MitreResponse.model_validate(
+            {"techniques": [], "items": [], "total": 0, "page": 1, "pageSize": 100, "next": None}
+        )
         assert (mitre.attack_version, mitre.domain) == (None, None)
 
     def test_mobile_domain(self) -> None:
         mitre = MitreResponse.model_validate(
-            {"techniques": [], "total": 0, "attackVersion": "20.0", "domain": "mobile", "items": []}
+            {
+                "techniques": [],
+                "total": 0,
+                "page": 1,
+                "pageSize": 100,
+                "next": None,
+                "attackVersion": "20.0",
+                "domain": "mobile",
+                "items": [],
+            }
         )
         assert mitre.domain == "mobile"
 
@@ -390,8 +404,8 @@ class TestSubmissionFields:
                 "items": [_list_item(), _url_list_item()],
                 "total": 2,
                 "page": 1,
-                "limit": 50,
-                "totalPages": 1,
+                "pageSize": 50,
+                "next": None,
             }
         )
         file_item, url_item = page.items
@@ -618,12 +632,12 @@ class TestErrorCodes:
                 {
                     "statusCode": 400,
                     "error": "Bad Request",
-                    "message": "limit must not be greater than 100",
+                    "message": "pageSize must not be greater than 100",
                     "code": "INVALID_QUERY_PARAM",
-                    "details": {"field": "limit"},
+                    "details": {"field": "pageSize"},
                 },
             )
-        assert (exc_info.value.code, exc_info.value.field) == ("INVALID_QUERY_PARAM", "limit")
+        assert (exc_info.value.code, exc_info.value.field) == ("INVALID_QUERY_PARAM", "pageSize")
 
     def test_validation_without_field(self) -> None:
         with pytest.raises(BadRequestError) as exc_info:
@@ -687,9 +701,9 @@ class TestErrorCodes:
             {
                 "statusCode": 400,
                 "error": "Bad Request",
-                "message": "limit must not be greater than 100",
+                "message": "pageSize must not be greater than 100",
                 "code": "INVALID_QUERY_PARAM",
-                "details": {"field": "limit"},
+                "details": {"field": "pageSize"},
             }
         )
-        assert error.details == {"field": "limit"}
+        assert error.details == {"field": "pageSize"}

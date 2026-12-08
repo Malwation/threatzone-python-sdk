@@ -8,11 +8,14 @@ expected to receive on the wire.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
 import httpx
 import pytest
+
+from threatzone import AsyncThreatZone, ThreatZone
+from threatzone.testing import FakeThreatZoneAPI
 
 # ---------------------------------------------------------------------------
 # Core fixtures
@@ -28,6 +31,44 @@ def _no_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("threatzone._client._sleep", lambda _seconds: None)
     monkeypatch.setattr("threatzone._client._async_sleep", _no_async_sleep)
+
+
+@pytest.fixture
+def fake_api() -> Iterator[FakeThreatZoneAPI]:
+    """Fresh ``FakeThreatZoneAPI`` for each test, reset on teardown."""
+    fake = FakeThreatZoneAPI()
+    yield fake
+    fake.reset()
+
+
+@pytest.fixture
+def sync_client(fake_api: FakeThreatZoneAPI) -> Iterator[ThreatZone]:
+    """Sync ``ThreatZone`` client wired to the fake transport."""
+    client = ThreatZone(
+        api_key="test-key",
+        base_url="https://fake.threat.zone/public-api",
+        http_client=fake_api.as_httpx_client(),
+    )
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+@pytest.fixture
+async def async_client(
+    fake_api: FakeThreatZoneAPI,
+) -> AsyncIterator[AsyncThreatZone]:
+    """Async ``AsyncThreatZone`` client wired to the fake transport."""
+    client = AsyncThreatZone(
+        api_key="test-key",
+        base_url="https://fake.threat.zone/public-api",
+        http_client=fake_api.as_async_httpx_client(),
+    )
+    try:
+        yield client
+    finally:
+        await client.close()
 
 
 @pytest.fixture
@@ -298,8 +339,8 @@ def sample_paginated_submissions(
         "items": [sample_submission_list_item],
         "total": 1,
         "page": 1,
-        "limit": 20,
-        "totalPages": 1,
+        "pageSize": 20,
+        "next": None,
     }
 
 
@@ -498,8 +539,8 @@ def sample_indicators_response(
         "items": [sample_indicator],
         "total": 1,
         "page": 1,
-        "limit": 20,
-        "totalPages": 1,
+        "pageSize": 20,
+        "next": None,
         "levels": sample_indicator_levels,
     }
 
@@ -515,7 +556,7 @@ def sample_ioc() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_iocs_response(sample_ioc: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_ioc], "total": 1, "page": 1, "limit": 20, "totalPages": 1}
+    return {"items": [sample_ioc], "total": 1, "page": 1, "pageSize": 20, "next": None}
 
 
 @pytest.fixture
@@ -529,7 +570,7 @@ def sample_yara_rule() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_yara_rules_response(sample_yara_rule: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_yara_rule], "total": 1, "page": 1, "limit": 20, "totalPages": 1}
+    return {"items": [sample_yara_rule], "total": 1, "page": 1, "pageSize": 20, "next": None}
 
 
 @pytest.fixture
@@ -546,7 +587,7 @@ def sample_extracted_config() -> dict[str, Any]:
 def sample_extracted_configs_response(
     sample_extracted_config: dict[str, Any],
 ) -> dict[str, Any]:
-    return {"items": [sample_extracted_config], "total": 1}
+    return {"items": [sample_extracted_config], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -568,7 +609,7 @@ def sample_artifact() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_artifacts_response(sample_artifact: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_artifact], "total": 1}
+    return {"items": [sample_artifact], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -595,7 +636,11 @@ def sample_artifact_jobs_response() -> dict[str, Any]:
             {"engineType": "static_scan", "status": "success", "errorCode": None},
             {"engineType": "ioc_extractor", "status": "failed", "errorCode": "JOB_DEAD_LETTERED"},
             {"engineType": "config_extractor", "status": "skipped", "errorCode": "JOB_SKIPPED"},
-        ]
+        ],
+        "total": 3,
+        "page": 1,
+        "pageSize": 3,
+        "next": None,
     }
 
 
@@ -863,6 +908,10 @@ def sample_http_request_packets() -> dict[str, Any]:
         ],
         "truncated": False,
         "sourceScope": None,
+        "total": 1,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
     }
 
 
@@ -890,6 +939,10 @@ def sample_tcp_connection_packets() -> dict[str, Any]:
         ],
         "truncated": True,
         "sourceScope": "sample_attributed",
+        "total": 2,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
     }
 
 
@@ -914,6 +967,9 @@ def sample_network_endpoints() -> dict[str, Any]:
             }
         ],
         "total": 42,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
         "truncated": False,
     }
 
@@ -946,7 +1002,7 @@ def sample_network_host_flows() -> dict[str, Any]:
                 "firstTimeshift": 2.5,
             }
         ],
-        "pageInfo": {"endCursor": "aGYxOjI", "hasNextPage": True},
+        "next": "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows?first=1&after=aGYxOjI",
         "truncated": False,
     }
 
@@ -978,7 +1034,7 @@ def sample_process() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_processes_response(sample_process: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_process], "total": 1}
+    return {"items": [sample_process], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -1169,8 +1225,8 @@ def sample_behaviours_response(
         "items": [sample_behaviour_event],
         "total": 1,
         "page": 1,
-        "limit": 100,
-        "totalPages": 1,
+        "pageSize": 100,
+        "next": None,
     }
 
 
@@ -1179,6 +1235,9 @@ def sample_syscalls_response() -> dict[str, Any]:
     return {
         "items": ["00:00:01 NtCreateFile()", "00:00:02 NtWriteFile()"],
         "total": 2,
+        "page": 1,
+        "pageSize": 500,
+        "next": None,
     }
 
 
@@ -1210,8 +1269,8 @@ def sample_indexed_behaviours_response(
         ],
         "total": 1,
         "page": 1,
-        "limit": 100,
-        "totalPages": 1,
+        "pageSize": 100,
+        "next": None,
         "sortedBy": "time",
         "manyProcessesMatch": False,
     }
@@ -1220,7 +1279,7 @@ def sample_indexed_behaviours_response(
 @pytest.fixture
 def sample_behaviour_summary_response() -> dict[str, Any]:
     return {
-        "totalCount": 1337,
+        "total": 1337,
         "firstTimestamp": 1712345678.901,
         "lastTimestamp": 1712345790.5,
         "byType": [{"value": "registry", "count": 900}, {"value": "file", "count": 437}],
@@ -1244,6 +1303,10 @@ def sample_behaviour_facets_response() -> dict[str, Any]:
         "items": [{"value": "RegSetValue", "count": 42}, {"value": "WriteFile", "count": 7}],
         "complete": False,
         "scannedRows": 250000,
+        "total": 2,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
     }
 
 
@@ -1452,7 +1515,7 @@ def sample_strings_page() -> dict[str, Any]:
             },
             {"value": "kernel32.dll", "from_source": "utf16", "blacklist": False, "hint": None},
         ],
-        "itemsCount": 1423,
+        "total": 1423,
         "start": 0,
         "end": 2,
         "downloadLink": "/public-api/submissions/uuid-1/static-scan/strings",
@@ -1469,6 +1532,9 @@ def sample_signature_check_response() -> dict[str, Any]:
             }
         ],
         "total": 1,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
     }
 
 
@@ -1514,6 +1580,23 @@ def sample_mitre_response() -> dict[str, Any]:
     return {
         "techniques": ["T1547.001", "T1071.001"],
         "total": 2,
+        "page": 1,
+        "pageSize": 100,
+        "next": None,
+        "items": [
+            {
+                "techniqueId": technique_id,
+                "name": name,
+                "tacticIds": ["TA0003"],
+                "score": 40,
+                "inVerdictChain": False,
+                "indicatorIds": [],
+            }
+            for technique_id, name in (
+                ("T1547.001", "Registry Run Keys / Startup Folder"),
+                ("T1071.001", "Web Protocols"),
+            )
+        ],
     }
 
 
@@ -1522,6 +1605,9 @@ def sample_mitre_response_with_items() -> dict[str, Any]:
     return {
         "techniques": ["T1055", "T1547.001", "T9999"],
         "total": 3,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
         "items": [
             {
                 "techniqueId": "T1055",

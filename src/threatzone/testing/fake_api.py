@@ -23,12 +23,10 @@ from urllib.parse import parse_qs, quote, urlparse
 import httpx
 from pydantic import BaseModel
 
-from threatzone._client import is_list_route
-from threatzone._lists import total_count_header
 from threatzone.types import AiReportPending
 
 from . import _responses
-from .routes import RouteMatch, match_route
+from .routes import LIST_ROUTES, RouteMatch, match_route
 from .state import (
     IndicatorSeed,
     IocSeed,
@@ -212,75 +210,39 @@ def _serialize_list(models: list[BaseModel]) -> bytes:
     return json.dumps(payload).encode("utf-8")
 
 
-def _positive_int(value: str | None, fallback: int) -> int:
-    try:
-        parsed = int(value) if value is not None else fallback
-    except ValueError:
-        return fallback
-    return parsed if parsed > 0 else fallback
-
-
-def _next_link(request: httpx.Request, name: str, value: int) -> str:
+def _next_link(request: httpx.Request, name: str, value: int | str) -> str:
     url = request.url.copy_set_param(name, str(value))
     return f"{url.path}?{url.query.decode()}"
 
 
-def _list_envelope(request: httpx.Request, path: str, response: httpx.Response) -> httpx.Response:
-    """Wrap a list response in ``{items, total, page, pageSize, next}``, as the API does."""
-    body = json.loads(response.content)
-    params = request.url.params
-    envelope: dict[str, Any]
-    if isinstance(body, list):
-        total = total_count_header(response)
-        if "/network/" in path:
-            page_size = _positive_int(params.get("limit"), 1000)
-            skip = max(_positive_int(params.get("skip"), 0), 0)
-            more = body and skip + len(body) < (total if total is not None else len(body))
-            envelope = {
-                "items": body,
-                "total": total if total is not None else len(body),
-                "page": skip // page_size + 1,
-                "pageSize": page_size,
-                "next": _next_link(request, "skip", skip + page_size) if more else None,
-            }
-        elif path.startswith("/submissions/search/sha256/"):
-            page_size = _positive_int(params.get("limit"), 20)
-            page = _positive_int(params.get("page"), 1)
-            matched = total if total is not None else len(body)
-            envelope = {
-                "items": body,
-                "total": matched,
-                "page": page,
-                "pageSize": page_size,
-                "next": _next_link(request, "page", page + 1)
-                if page * page_size < matched
-                else None,
-            }
-        else:
-            envelope = {
-                "items": body,
-                "total": len(body),
-                "page": 1,
-                "pageSize": len(body),
-                "next": None,
-            }
-    elif isinstance(body, dict) and isinstance(body.get("items"), list):
-        envelope = dict(body)
-        if "totalPages" in body:
-            page = int(body.get("page", 1))
-            envelope["pageSize"] = body.get("limit", len(body["items"]))
-            envelope["next"] = (
-                _next_link(request, "page", page + 1) if page < int(body["totalPages"]) else None
-            )
-        else:
-            envelope.setdefault("total", len(body["items"]))
-            envelope.update({"page": 1, "pageSize": len(body["items"]), "next": None})
-    else:
-        return response
+def _response_body(response: httpx.Response) -> Any:
+    return json.loads(response.content)
+
+
+def _with_body(response: httpx.Response, body: Any) -> httpx.Response:
     headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
     return httpx.Response(
-        response.status_code, content=json.dumps(envelope).encode("utf-8"), headers=headers
+        response.status_code, content=json.dumps(body).encode("utf-8"), headers=headers
     )
+
+
+def _array_envelope(response: httpx.Response) -> httpx.Response:
+    """Wrap a plain array in ``{items, total, page, pageSize, next}``, as the API does."""
+    body = _response_body(response)
+    if not isinstance(body, list):
+        return response
+    return _with_body(
+        response,
+        {"items": body, "total": len(body), "page": 1, "pageSize": len(body), "next": None},
+    )
+
+
+def _paged(request: httpx.Request, page: BaseModel | dict[str, Any]) -> httpx.Response:
+    """Answer one page of a paged route. ``next`` links the next page when rows are left."""
+    body = page.model_dump(mode="json", by_alias=True) if isinstance(page, BaseModel) else page
+    more = body["page"] * body["pageSize"] < body["total"]
+    body["next"] = _next_link(request, "page", body["page"] + 1) if more else None
+    return _json_payload(body)
 
 
 def _error(
@@ -372,6 +334,8 @@ class FakeThreatZoneAPI:
         self._poll_counts: Counter[str] = Counter()
         self._heavy_route_retry_after: int | None = None
         self._quota_retry_after: int | None = None
+        self._forced_next: dict[str, str] = {}
+        self._scenario_uuids: dict[str, str] = {}
         self._transport = httpx.MockTransport(self._handle)
 
     @property
@@ -405,6 +369,97 @@ class FakeThreatZoneAPI:
         self._poll_counts.clear()
         self._heavy_route_retry_after = None
         self._quota_retry_after = None
+        self._forced_next.clear()
+        self._scenario_uuids.clear()
+
+    @property
+    def last_request(self) -> httpx.Request:
+        """The last request that went through the transport.
+
+        Raises:
+            LookupError: When no request went through the transport.
+        """
+        if not self._request_log:
+            raise LookupError("The fake received no request.")
+        return self._request_log[-1]
+
+    def requests_for(self, route: str) -> int:
+        """How many logged requests matched the route with this name, for example
+        ``"get_indicators"``. The names are those of ``threatzone.testing.routes``."""
+        matched = (
+            match_route(request.method, self._route_path(request)) for request in self._request_log
+        )
+        return sum(1 for match in matched if match is not None and match.name == route)
+
+    def force_next(self, path_and_query: str) -> None:
+        """Send ``path_and_query`` as ``next`` in every later list response of its route,
+        until ``reset()``. The route is found from the path, so any UUID selects it."""
+        match = match_route("GET", urlparse(path_and_query).path)
+        if match is None or match.name not in LIST_ROUTES:
+            raise ValueError(f"Not a list route of the fake: {path_and_query}")
+        self._forced_next[match.name] = path_and_query
+
+    @property
+    def default_uuid(self) -> str:
+        """UUID of a completed malicious PE submission (``scenarios.seed_malicious_pe``).
+        The first read seeds it."""
+        return self._scenario("default", self._seed_default)
+
+    @property
+    def url_uuid(self) -> str:
+        """UUID of a completed URL submission (``scenarios.seed_phishing_url``). The first
+        read seeds it."""
+        return self._scenario("url", self._seed_url)
+
+    @property
+    def paged_uuid(self) -> str:
+        """UUID of a completed file submission with 23 indicators. The first read seeds it."""
+        return self._scenario("paged", self._seed_paged)
+
+    @property
+    def empty_uuid(self) -> str:
+        """UUID of a completed file submission with no indicators, IoCs, YARA rules or MITRE
+        techniques. The first read seeds it."""
+        return self._scenario("empty", self._seed_empty)
+
+    def _scenario(self, key: str, seed: Callable[[], str]) -> str:
+        if key not in self._scenario_uuids:
+            submission_uuid = seed()
+            state = self._states[submission_uuid]
+            state.polls_seen = state.advance_after_polls
+            self._scenario_uuids[key] = submission_uuid
+        return self._scenario_uuids[key]
+
+    def _seed_default(self) -> str:
+        from . import scenarios
+
+        return self._activate_pending_seed(scenarios.seed_malicious_pe(self)).uuid
+
+    def _seed_url(self) -> str:
+        from . import scenarios
+
+        return self._url_to_uuid[scenarios.seed_phishing_url(self)]
+
+    def _seed_paged(self) -> str:
+        levels: tuple[Literal["malicious", "suspicious", "benign"], ...] = (
+            "malicious",
+            "suspicious",
+            "benign",
+        )
+        sha256 = _deterministic_sha256("scenario::paged")
+        self.register_sample(
+            sha256=sha256,
+            filename="paged.exe",
+            indicators=[
+                (f"T{1001 + index}", levels[index % 3], [2000 + index]) for index in range(23)
+            ],
+        )
+        return self._activate_pending_seed(sha256).uuid
+
+    def _seed_empty(self) -> str:
+        sha256 = _deterministic_sha256("scenario::empty")
+        self.register_sample(sha256=sha256, filename="empty.exe", verdict="benign")
+        return self._activate_pending_seed(sha256).uuid
 
     def register_sample(
         self,
@@ -677,12 +732,15 @@ class FakeThreatZoneAPI:
         self._sha_to_uuid[sha256] = seed.uuid
         return seed
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
-        self._request_log.append(request)
-
+    def _route_path(self, request: httpx.Request) -> str:
         path = request.url.path
         if self._path_prefix and path.startswith(self._path_prefix):
             path = path[len(self._path_prefix) :] or "/"
+        return path
+
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        self._request_log.append(request)
+        path = self._route_path(request)
 
         auth = request.headers.get("authorization", "")
         if not auth.lower().startswith("bearer ") or not auth[len("bearer ") :].strip():
@@ -715,22 +773,12 @@ class FakeThreatZoneAPI:
             if quota_error is not None:
                 return quota_error
         response = handler(request, match)
-        envelope = request.url.params.get("envelope")
-        if envelope is not None and envelope not in ("0", "1", "false", "true"):
-            return _error(
-                400,
-                "Bad Request",
-                "envelope must be one of the following values: 1, true, 0, false",
-                "INVALID_QUERY_PARAM",
-                {"field": "envelope"},
-            )
-        if (
-            envelope in ("1", "true")
-            and request.method == "GET"
-            and response.is_success
-            and is_list_route(path)
-        ):
-            return _list_envelope(request, path, response)
+        if not response.is_success or match.name not in LIST_ROUTES:
+            return response
+        response = _array_envelope(response)
+        forced = self._forced_next.get(match.name)
+        if forced is not None:
+            response = _with_body(response, {**_response_body(response), "next": forced})
         return response
 
     def _handlers(self) -> dict[str, Callable[[httpx.Request, RouteMatch], httpx.Response]]:
@@ -851,6 +899,15 @@ class FakeThreatZoneAPI:
             return int(raw)
         except ValueError as exc:
             raise _BadQueryParam(key) from exc
+
+    @staticmethod
+    def _page_size(query: dict[str, list[str]]) -> int | None:
+        """Read ``pageSize``, or its silent alias ``limit``."""
+        key = "pageSize" if "pageSize" in query else "limit"
+        try:
+            return FakeThreatZoneAPI._int(query, key)
+        except _BadQueryParam as exc:
+            raise _BadQueryParam("pageSize") from exc
 
     @staticmethod
     def _float(query: dict[str, list[str]], key: str) -> float | None:
@@ -1109,7 +1166,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page") or 1
-            limit = self._int(query, "limit") or 20
+            page_size = self._page_size(query) or 20
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1118,13 +1175,13 @@ class FakeThreatZoneAPI:
                 "INVALID_QUERY_PARAM",
                 {"param": exc.param},
             )
-        if limit < 1 or limit > 100:
+        if page_size < 1 or page_size > 100:
             return _error(
                 400,
                 "Bad Request",
-                "limit must be between 1 and 100",
+                "pageSize must be between 1 and 100",
                 "INVALID_QUERY_PARAM",
-                {"param": "limit"},
+                {"param": "pageSize"},
             )
         if page < 1:
             return _error(
@@ -1141,7 +1198,9 @@ class FakeThreatZoneAPI:
         type_filter = self._first(query, "type")
         if type_filter:
             items = [s for s in items if s.type == type_filter]
-        return _json(_responses.build_paginated_submissions(items, page=page, limit=limit))
+        return _paged(
+            request, _responses.build_paginated_submissions(items, page=page, page_size=page_size)
+        )
 
     def _handle_get_submission(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
         uuid_param = match.params["uuid"]
@@ -1158,7 +1217,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page") or 1
-            limit = self._int(query, "limit") or 20
+            page_size = self._page_size(query) or 20
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1177,9 +1236,12 @@ class FakeThreatZoneAPI:
             key=lambda s: s.created_at,
             reverse=True,
         )
-        start = (page - 1) * limit
-        return _json_list(
-            [_responses.build_submission_search_row(s) for s in results[start : start + limit]]
+        rows = [
+            _responses.build_submission_search_row(s).model_dump(mode="json", by_alias=True)
+            for s in results
+        ]
+        return _paged(
+            request, _responses.page_rows(rows, page=page, page_size=page_size, default_size=20)
         )
 
     def _create_submission(
@@ -1435,7 +1497,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1444,13 +1506,13 @@ class FakeThreatZoneAPI:
                 "INVALID_QUERY_PARAM",
                 {"param": exc.param},
             )
-        if limit is not None and (limit < 1 or limit > 100):
+        if page_size is not None and (page_size < 1 or page_size > 100):
             return _error(
                 400,
                 "Bad Request",
-                "limit must be between 1 and 100",
+                "pageSize must be between 1 and 100",
                 "INVALID_QUERY_PARAM",
-                {"param": "limit"},
+                {"param": "pageSize"},
             )
         raw_pid = self._first(query, "pid")
         pid_value: int | None = int(raw_pid) if raw_pid is not None else None
@@ -1461,7 +1523,8 @@ class FakeThreatZoneAPI:
             in_verdict_chain = self._strict_bool(query, "inVerdictChain")
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        return _json(
+        return _paged(
+            request,
             _responses.build_indicators_response(
                 state,
                 level=self._first(query, "level"),
@@ -1469,10 +1532,10 @@ class FakeThreatZoneAPI:
                 pid=pid_value,
                 attack_code=self._first(query, "attackCode"),
                 page=page,
-                limit=limit,
+                page_size=page_size,
                 in_verdict_chain=in_verdict_chain,
                 compact=view == "compact",
-            )
+            ),
         )
 
     def _handle_get_iocs(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
@@ -1483,7 +1546,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1496,7 +1559,10 @@ class FakeThreatZoneAPI:
             ioc_query = self._ioc_query(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        return _json(_responses.build_iocs_response(state, page=page, limit=limit, query=ioc_query))
+        return _paged(
+            request,
+            _responses.build_iocs_response(state, page=page, page_size=page_size, query=ioc_query),
+        )
 
     def _ioc_query(self, query: dict[str, list[str]]) -> _responses.IocQuery:
         closed = {
@@ -1533,7 +1599,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1542,13 +1608,14 @@ class FakeThreatZoneAPI:
                 "INVALID_QUERY_PARAM",
                 {"param": exc.param},
             )
-        return _json(
+        return _paged(
+            request,
             _responses.build_yara_rules_response(
                 state,
                 category=self._first(query, "category"),
                 page=page,
-                limit=limit,
-            )
+                page_size=page_size,
+            ),
         )
 
     def _handle_get_extracted_configs(
@@ -1577,15 +1644,18 @@ class FakeThreatZoneAPI:
             )
         try:
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
         if page is not None and page < 1:
             return self._bad_query_param("page")
-        if limit is not None and not 1 <= limit <= 100:
-            return self._bad_query_param("limit")
-        return _json(
-            _responses.build_artifacts_response(state, source=source, page=page, limit=limit)
+        if page_size is not None and not 1 <= page_size <= 100:
+            return self._bad_query_param("pageSize")
+        return _paged(
+            request,
+            _responses.build_artifacts_response(
+                state, source=source, page=page, page_size=page_size
+            ),
         )
 
     def _handle_get_artifact_jobs(
@@ -1606,7 +1676,7 @@ class FakeThreatZoneAPI:
             )
         jobs = _responses.build_artifact_jobs()
         return _json_payload(
-            {"items": [job.model_dump(mode="json", by_alias=True) for job in jobs]}
+            _responses.all_rows([job.model_dump(mode="json", by_alias=True) for job in jobs])
         )
 
     def _handle_get_eml(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
@@ -1800,23 +1870,24 @@ class FakeThreatZoneAPI:
                 return limited
         try:
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
             behaviour_filter = self._behaviour_filter(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        if limit is not None and (limit < 1 or limit > 500):
-            return self._bad_query_param("limit", "limit must be between 1 and 500")
+        if page_size is not None and (page_size < 1 or page_size > 500):
+            return self._bad_query_param("pageSize", "pageSize must be between 1 and 500")
         if uses_index and not state.behaviour_index_ready:
             return self._behaviour_indexing_error()
-        return _json(
+        return _paged(
+            request,
             _responses.build_behaviours_response(
                 state,
                 behaviour_filter=behaviour_filter,
                 uses_index=uses_index,
                 sort=self._first(query, "sort"),
                 page=page,
-                limit=limit,
-            )
+                page_size=page_size,
+            ),
         )
 
     def _handle_get_behaviour_summary(
@@ -1909,7 +1980,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             page = self._int(query, "page")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return _error(
                 400,
@@ -1918,15 +1989,17 @@ class FakeThreatZoneAPI:
                 "INVALID_QUERY_PARAM",
                 {"param": exc.param},
             )
-        if limit is not None and (limit < 1 or limit > 2000):
+        if page_size is not None and (page_size < 1 or page_size > 2000):
             return _error(
                 400,
                 "Bad Request",
-                "limit must be between 1 and 2000",
+                "pageSize must be between 1 and 2000",
                 "INVALID_QUERY_PARAM",
-                {"param": "limit"},
+                {"param": "pageSize"},
             )
-        return _json(_responses.build_syscalls_response(state, page=page, limit=limit))
+        return _paged(
+            request, _responses.build_syscalls_response(state, page=page, page_size=page_size)
+        )
 
     def _handle_search_syscalls(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         state, err = self._require_state(match.params["uuid"])
@@ -1943,7 +2016,7 @@ class FakeThreatZoneAPI:
             query = self._query(request)
             pids = self._int_list(query, "pids")
             after_line = self._int(query, "afterLine")
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
         text = (self._first(query, "query") or "").strip()
@@ -1954,8 +2027,8 @@ class FakeThreatZoneAPI:
             return self._bad_query_param("failedOnly", "failedOnly must be true or false")
         if after_line is not None and after_line < 0:
             return self._bad_query_param("afterLine", "afterLine must not be below 0")
-        if limit is not None and (limit < 1 or limit > 500):
-            return self._bad_query_param("limit", "limit must be between 1 and 500")
+        if page_size is not None and (page_size < 1 or page_size > 500):
+            return self._bad_query_param("pageSize", "pageSize must be between 1 and 500")
         return _json(
             _responses.build_syscall_search_result(
                 state,
@@ -1964,7 +2037,7 @@ class FakeThreatZoneAPI:
                 failed_only=failed_only == "true",
                 apis=self._text_list(query, "apis"),
                 after_line=after_line or 0,
-                limit=limit if limit is not None else 200,
+                page_size=page_size if page_size is not None else 200,
             )
         )
 
@@ -2044,24 +2117,33 @@ class FakeThreatZoneAPI:
             return guard
         return self._network_page(
             request,
-            list(_responses.build_network_exfil_requests(state, limit=None, skip=None)),
+            list(_responses.build_network_exfil_requests(state, page_size=None, skip=None)),
         )
 
     def _network_page(self, request: httpx.Request, rows: list[BaseModel]) -> httpx.Response:
         try:
             query = self._query(request)
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
             skip = self._int(query, "skip")
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        if limit is not None and not 1 <= limit <= _NETWORK_LIST_MAX_LIMIT:
-            return self._bad_query_param("limit")
+        if page_size is not None and not 1 <= page_size <= _NETWORK_LIST_MAX_LIMIT:
+            return self._bad_query_param("pageSize")
         if skip is not None and skip < 0:
             return self._bad_query_param("skip")
         start = skip or 0
-        response = _json_list(rows[start : start + (limit or _NETWORK_LIST_MAX_LIMIT)])
-        response.headers["X-Total-Count"] = str(len(rows))
-        return response
+        size = page_size or _NETWORK_LIST_MAX_LIMIT
+        items = [row.model_dump(mode="json", by_alias=True) for row in rows[start : start + size]]
+        more = bool(items) and start + len(items) < len(rows)
+        return _json_payload(
+            {
+                "items": items,
+                "total": len(rows),
+                "page": start // size + 1,
+                "pageSize": size,
+                "next": _next_link(request, "skip", start + size) if more else None,
+            }
+        )
 
     def _require_dynamic_state(
         self, match: RouteMatch
@@ -2134,11 +2216,14 @@ class FakeThreatZoneAPI:
             return limited
         query = self._query(request)
         try:
-            limit = self._int(query, "limit")
+            page_size = self._page_size(query)
+            page = self._int(query, "page")
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        if limit is not None and not 1 <= limit <= _NETWORK_ENDPOINT_MAX_LIMIT:
-            return self._bad_query_param("limit")
+        if page_size is not None and not 1 <= page_size <= _NETWORK_ENDPOINT_MAX_LIMIT:
+            return self._bad_query_param("pageSize")
+        if page is not None and page < 1:
+            return self._bad_query_param("page")
         attribution_error = self._network_attribution_error(query)
         if attribution_error is not None:
             return attribution_error
@@ -2148,10 +2233,15 @@ class FakeThreatZoneAPI:
         groups = self._text_list(query, "group")
         if groups is not None and not set(groups) <= _responses.NETWORK_HOST_GROUPS:
             return self._bad_query_param("group")
-        return _json(
+        return _paged(
+            request,
             _responses.build_network_endpoints(
-                state, limit=limit or _NETWORK_ENDPOINT_LIMIT, sort=sort, groups=groups
-            )
+                state,
+                page_size=page_size or _NETWORK_ENDPOINT_LIMIT,
+                page=page,
+                sort=sort,
+                groups=groups,
+            ),
         )
 
     def _handle_get_network_host_flows(
@@ -2175,7 +2265,7 @@ class FakeThreatZoneAPI:
         offset = 0 if after is None else _responses.decode_host_flow_cursor(after)
         if offset is None:
             return self._bad_query_param(
-                "after", "after must be the pageInfo.endCursor of a previous page"
+                "after", "after must be the cursor of the next link of a previous page"
             )
         attribution_error = self._network_attribution_error(query)
         if attribution_error is not None:
@@ -2186,6 +2276,7 @@ class FakeThreatZoneAPI:
                 match.params["host"],
                 first=first or _NETWORK_HOST_FLOW_LIMIT,
                 offset=offset,
+                next_link=lambda cursor: _next_link(request, "after", cursor),
             )
         )
 

@@ -23,21 +23,23 @@ def _submit(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
 
 def test_list_pages_carry_the_total(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
-    first = sync_client.get_tcp_connections(uuid, limit=2)
-    second = sync_client.get_tcp_connections(uuid, limit=2, skip=2)
-    assert first.total_count == second.total_count == 3
-    assert len(first) + len(second) == 3
-    assert sync_client.get_network_summary(uuid).tcp_count == first.total_count
-    assert sync_client.get_network_threats(uuid).total_count == 2
+    first = sync_client.get_tcp_connections(uuid, page_size=2)
+    second = sync_client.get_tcp_connections(uuid, page_size=2, skip=2)
+    assert first.total == second.total == 3
+    assert len(first.items) + len(second.items) == 3
+    assert first.next is not None and second.next is None
+    assert sync_client.get_network_summary(uuid).tcp_count == first.total
+    assert sync_client.get_network_threats(uuid).total == 2
+    assert len(list(sync_client.iter_tcp_connections(uuid, page_size=2))) == 3
 
 
 def test_rows_carry_the_sensor_fields(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
-    c2 = sync_client.get_tcp_connections(uuid)[0]
+    c2 = sync_client.get_tcp_connections(uuid).items[0]
     assert c2.ptr_domain == "server-10.hosting.example.net"
     assert c2.source_ip is not None
     assert c2.packets_omitted == 0
-    threat = sync_client.get_network_threats(uuid)[0]
+    threat = sync_client.get_network_threats(uuid).items[0]
     assert threat.severity_level == 1
     summary = sync_client.get_network_summary(uuid)
     assert summary.https_pcap_available is True
@@ -49,11 +51,11 @@ def test_packets_return_the_payload_bytes(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
-    http_row = sync_client.get_http_requests(uuid)[0]
+    http_row = sync_client.get_http_requests(uuid).items[0]
     [pair] = sync_client.get_http_request_packets(uuid, http_row.id).items
     assert pair.body is not None
     assert pair.body.data == b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"
-    tcp_row = sync_client.get_tcp_connections(uuid)[0]
+    tcp_row = sync_client.get_tcp_connections(uuid).items[0]
     flow = sync_client.get_tcp_connection_packets(uuid, tcp_row.id)
     assert flow.destination_ip == tcp_row.destination_ip
     assert flow.items[0].data is not None
@@ -64,7 +66,7 @@ def test_packets_return_the_payload_bytes(
     assert excinfo.value.body["code"] == "NETWORK_ROW_NOT_FOUND"
 
 
-def test_endpoint_flows_page_with_the_cursor(
+def test_endpoint_flows_follow_the_next_link(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
@@ -73,18 +75,16 @@ def test_endpoint_flows_page_with_the_cursor(
     c2 = endpoints.items[0]
     assert c2.alert_count == 2
     first = sync_client.get_network_host_flows(uuid, c2.key, attribution=["sample"], first=2)
-    assert first.page_info.has_next_page is True
+    assert first.next is not None and "after=" in first.next
     assert sum(alert.count for alert in first.alerts) == c2.alert_count
-    second = sync_client.get_network_host_flows(
-        uuid, c2.key, attribution=["sample"], first=2, after=first.page_info.end_cursor
+    flows = list(
+        sync_client.iter_network_host_flows(uuid, c2.key, attribution=["sample"], page_size=2)
     )
-    assert second.page_info.has_next_page is False
-    flows = [*first.flows, *second.flows]
     assert {flow.protocol for flow in flows} == {"DNS", "HTTP", "TCP"}
-    assert first.totals == second.totals
-    assert sync_client.get_network_endpoints(uuid, limit=1).truncated is True
+    assert fake_api.requests_for("get_network_host_flows") == 3
+    assert sync_client.get_network_endpoints(uuid, page_size=1).truncated is True
     with pytest.raises(BadRequestError):
-        sync_client.get_network_host_flows(uuid, c2.key, after="not-a-cursor")
+        sync_client.get_network_host_flows(uuid, c2.key, first=0)
 
 
 def test_unknown_host_returns_an_empty_page(
@@ -93,7 +93,7 @@ def test_unknown_host_returns_an_empty_page(
     uuid = _submit(fake_api, sync_client)
     page = sync_client.get_network_host_flows(uuid, "fe80::1%eth0")
     assert page.flows == []
-    assert page.page_info.end_cursor is None
+    assert page.next is None
 
 
 def test_https_pcap_download_follows_the_permission(
@@ -114,13 +114,14 @@ async def test_async_network_routes(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, async_client: AsyncThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
-    dns = await async_client.get_dns_queries(uuid, limit=1)
-    assert len(dns) == 1
-    assert dns.total_count == 2
+    dns = await async_client.get_dns_queries(uuid, page_size=1)
+    assert len(dns.items) == 1
+    assert dns.total == 2
+    assert len([row async for row in async_client.iter_dns_queries(uuid, page_size=1)]) == 2
     endpoints = await async_client.get_network_endpoints(uuid)
     page = await async_client.get_network_host_flows(uuid, endpoints.items[0].key)
     assert page.totals.tcp_flows == 1
-    udp_row = (await async_client.get_udp_connections(uuid))[0]
+    udp_row = (await async_client.get_udp_connections(uuid)).items[0]
     flow = await async_client.get_udp_connection_packets(uuid, udp_row.id)
     assert flow.protocol == "udp"
     download = await async_client.download_https_pcap(uuid)

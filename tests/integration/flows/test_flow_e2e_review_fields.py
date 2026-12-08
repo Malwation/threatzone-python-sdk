@@ -15,8 +15,10 @@ def _submit(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
 
 def test_network_rows_carry_outcomes(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
-    assert {row.connect_outcome for row in sync_client.get_tcp_connections(uuid)} == {"established"}
-    assert all(row.answered for row in sync_client.get_dns_queries(uuid))
+    assert {row.connect_outcome for row in sync_client.get_tcp_connections(uuid).items} == {
+        "established"
+    }
+    assert all(row.answered for row in sync_client.get_dns_queries(uuid).items)
 
 
 def test_mitre_carries_the_catalog_version(

@@ -244,6 +244,45 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+LIST_ROUTES: frozenset[str] = frozenset(
+    {
+        "get_metafields_by_type",
+        "get_environments",
+        "get_device_presets",
+        "list_network_configs",
+        "list_submissions",
+        "search_by_sha256",
+        "get_indicators",
+        "get_iocs",
+        "get_yara_rules",
+        "get_extracted_configs",
+        "get_artifacts",
+        "get_artifact_jobs",
+        "get_eml_analysis",
+        "get_mitre",
+        "get_signature_check",
+        "get_processes",
+        "get_behaviours",
+        "get_syscalls",
+        "get_behaviour_facets",
+        "get_behaviour_matches",
+        "get_network_dns",
+        "get_network_http",
+        "get_network_tcp",
+        "get_network_udp",
+        "get_network_threats",
+        "get_network_exfil_requests",
+        "get_http_request_packets",
+        "get_tcp_connection_packets",
+        "get_udp_connection_packets",
+        "get_network_endpoints",
+        "get_network_host_flows",
+        "list_media",
+    }
+)
+"""Names of the GET routes whose body has a ``next`` link. Every one of them except
+``get_network_host_flows`` returns the list envelope ``{items, total, page, pageSize, next}``."""
+
 _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
     ("create_sandbox", re.compile(r"^/submissions/sandbox$")),
     ("create_static", re.compile(r"^/submissions/static$")),

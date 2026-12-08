@@ -39,6 +39,7 @@ from threatzone._exceptions import (
     RateLimitError,
     ReportUnavailableError,
     ServiceUnavailableError,
+    ThreatZoneError,
     TimeoutError,
     UrlFetchError,
     YaraRulePendingError,
@@ -69,6 +70,7 @@ from threatzone.types import (
     IndicatorsResponse,
     IoCsResponse,
     Killchain,
+    ListEnvelope,
     MediaFile,
     Message,
     MetafieldOption,
@@ -96,7 +98,6 @@ from threatzone.types import (
     SubmissionCreated,
     SyscallSearchResult,
     SyscallsResponse,
-    TotalCountList,
     UrlAnalysisBrowserSection,
     UrlAnalysisIndicatorEvidence,
     UrlAnalysisIndicators,
@@ -113,6 +114,10 @@ from threatzone.types import (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _envelope(rows: list[Any]) -> dict[str, Any]:
+    return {"items": rows, "total": len(rows), "page": 1, "pageSize": len(rows), "next": None}
 
 
 def _make_response(
@@ -346,7 +351,7 @@ class TestConfiguration:
     def test_get_environments_happy(
         self, api_key: str, sample_environments: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_environments))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_environments)))
         with ctx, ThreatZone(api_key=api_key) as client:
             envs = client.get_environments()
         assert all(isinstance(e, EnvironmentOption) for e in envs)
@@ -370,7 +375,7 @@ class TestConfiguration:
     def test_list_network_configs_happy(
         self, api_key: str, sample_network_config: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, {"items": [sample_network_config]}))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_network_config])))
         with ctx, ThreatZone(api_key=api_key) as client:
             configs = client.list_network_configs()
         assert all(isinstance(c, NetworkConfigListItem) for c in configs)
@@ -379,7 +384,7 @@ class TestConfiguration:
         assert _call_url(mock).endswith("/v1/network-configs")
 
     def test_list_network_configs_empty(self, api_key: str) -> None:
-        ctx, mock = _patched_client(_make_response(200, {"items": []}))
+        ctx, mock = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client:
             configs = client.list_network_configs()
         assert configs == []
@@ -388,7 +393,7 @@ class TestConfiguration:
     def test_get_metafields_specific(
         self, api_key: str, sample_metafields: dict[str, list[dict[str, Any]]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_metafields["sandbox"]))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_metafields["sandbox"])))
         with ctx, ThreatZone(api_key=api_key) as client:
             meta = client.get_metafields("sandbox")
         assert isinstance(meta, list)
@@ -410,7 +415,7 @@ class TestDevicePresets:
     def test_get_device_presets(
         self, api_key: str, device_presets_payload: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, device_presets_payload))
+        ctx, mock = _patched_client(_make_response(200, _envelope(device_presets_payload)))
         with ctx, ThreatZone(api_key=api_key) as client:
             presets = client.get_device_presets()
         assert all(isinstance(p, DevicePresetOption) for p in presets)
@@ -656,12 +661,12 @@ class TestQuerySubmissions:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_paginated_submissions))
         with ctx, ThreatZone(api_key=api_key) as client:
-            page = client.list_submissions(page=2, limit=50)
+            page = client.list_submissions(page=2, page_size=50)
         assert isinstance(page, PaginatedSubmissions)
         assert page.total == 1
         params = _call_params(mock)
         assert params["page"] == 2
-        assert params["limit"] == 50
+        assert params["pageSize"] == 50
         assert _call_url(mock).endswith("/submissions")
 
     def test_list_submissions_with_filters(
@@ -764,10 +769,10 @@ class TestQuerySubmissions:
             client.get_submission("missing")
 
     def test_search_by_sha256_happy(self, api_key: str, sample_submission: dict[str, Any]) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
             results = client.search_by_sha256("abc")
-        assert all(isinstance(r, Submission) for r in results)
+        assert all(isinstance(r, Submission) for r in results.items)
         assert _call_url(mock).endswith("/submissions/search/sha256/abc")
 
     def test_search_by_sha256_404(self, api_key: str) -> None:
@@ -876,7 +881,7 @@ class TestIndicatorsSurface:
                 pid=1234,
                 attack_code="T1547.001",
                 page=2,
-                limit=10,
+                page_size=10,
             )
         params = _call_params(mock)
         assert params["level"] == "malicious"
@@ -884,7 +889,7 @@ class TestIndicatorsSurface:
         assert params["pid"] == 1234
         assert params["attackCode"] == "T1547.001"
         assert params["page"] == 2
-        assert params["limit"] == 10
+        assert params["pageSize"] == 10
 
     def test_get_indicators_409(self, api_key: str) -> None:
         body = _409_body(
@@ -921,9 +926,9 @@ class TestIndicatorsSurface:
     def test_get_iocs_with_type(self, api_key: str, sample_iocs_response: dict[str, Any]) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_iocs_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_iocs("sub-789", type="domain", page=2, limit=50)
+            client.get_iocs("sub-789", type="domain", page=2, page_size=50)
         params = _call_params(mock)
-        assert params == {"type": "domain", "page": 2, "limit": 50}
+        assert params == {"type": "domain", "page": 2, "pageSize": 50}
 
     def test_get_iocs_with_tier(self, api_key: str, sample_iocs_response: dict[str, Any]) -> None:
         sample_iocs_response["items"][0].update({"tier": "ioc", "ports": [443]})
@@ -958,9 +963,9 @@ class TestIndicatorsSurface:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_yara_rules_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_yara_rules("sub-789", category="malicious", page=1, limit=20)
+            client.get_yara_rules("sub-789", category="malicious", page=1, page_size=20)
         params = _call_params(mock)
-        assert params == {"category": "malicious", "page": 1, "limit": 20}
+        assert params == {"category": "malicious", "page": 1, "pageSize": 20}
 
     def test_get_yara_rules_404(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(404, {"message": "no"}))
@@ -1008,7 +1013,7 @@ class TestIndicatorsSurface:
     def test_get_artifacts_with_source(
         self, api_key: str, sample_artifact_v2: dict[str, Any]
     ) -> None:
-        body = {"items": [sample_artifact_v2], "total": 1}
+        body = _envelope([sample_artifact_v2])
         ctx, mock = _patched_client(_make_response(200, body))
         with ctx, ThreatZone(api_key=api_key) as client:
             artifacts = client.get_artifacts("sub-789", source="dynamic_report")
@@ -1041,7 +1046,7 @@ class TestIndicatorsSurface:
         )
 
     def test_get_artifact_jobs_empty(self, api_key: str) -> None:
-        ctx, _ = _patched_client(_make_response(200, {"items": []}))
+        ctx, _ = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client:
             assert client.get_artifact_jobs("sub-789", "507f1f77bcf86cd799439015") == []
 
@@ -1065,7 +1070,7 @@ class TestIndicatorsSurface:
     def test_get_eml_analysis_returns_list(
         self, api_key: str, sample_eml_analysis_list: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_eml_analysis_list))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_eml_analysis_list)))
         with ctx, ThreatZone(api_key=api_key) as client:
             result = client.get_eml_analysis("sub-789")
         assert isinstance(result, list)
@@ -1212,7 +1217,7 @@ class TestReportEnvelopes:
         with ctx, ThreatZone(api_key=api_key) as client:
             res = client.get_static_scan_strings_page("sub-789", start=0, end=2, search="kernel")
         assert isinstance(res, StringsPage)
-        assert res.items_count == 1423
+        assert res.total == 1423
         assert res.items[0].from_source == "ascii"
         assert _call_url(mock).endswith("/submissions/sub-789/static-scan/strings/items")
         assert _call_params(mock) == {"start": 0, "end": 2, "search": "kernel"}
@@ -1354,14 +1359,14 @@ class TestDynamicReport:
                 pid=1234,
                 operation="create",
                 page=2,
-                limit=50,
+                page_size=50,
             )
         params = _call_params(mock)
         assert "os" not in params
         assert params["pid"] == 1234
         assert params["operation"] == "create"
         assert params["page"] == 2
-        assert params["limit"] == 50
+        assert params["pageSize"] == 50
 
     @pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
     def test_get_behaviours_sends_type_and_process_name(
@@ -1415,9 +1420,9 @@ class TestDynamicReport:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_syscalls_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_syscalls("sub-789", page=2, limit=200)
+            client.get_syscalls("sub-789", page=2, page_size=200)
         params = _call_params(mock)
-        assert params == {"page": 2, "limit": 200}
+        assert params == {"page": 2, "pageSize": 200}
 
     def test_get_syscalls_409(self, api_key: str) -> None:
         body = _409_body()
@@ -1553,7 +1558,7 @@ class TestBehaviourIndexAndSyscallSearch:
         with ctx, ThreatZone(api_key=api_key) as client:
             summary = client.get_behaviour_summary("sub-789")
         assert isinstance(summary, BehaviourSummary)
-        assert summary.total_count == 1337
+        assert summary.total == 1337
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/summary")
 
     def test_get_behaviour_summary_rate_limited(self, api_key: str) -> None:
@@ -1618,7 +1623,7 @@ class TestBehaviourIndexAndSyscallSearch:
                 failed_only=True,
                 apis=["NtCreateFile", "ntdll!NtWriteFile"],
                 after_line=0,
-                limit=50,
+                page_size=50,
             )
         assert isinstance(result, SyscallSearchResult)
         assert result.lines[0].line == 3000
@@ -1629,7 +1634,7 @@ class TestBehaviourIndexAndSyscallSearch:
             "failedOnly": "true",
             "apis": "NtCreateFile,ntdll!NtWriteFile",
             "afterLine": 0,
-            "limit": 50,
+            "pageSize": 50,
         }
 
     def test_search_syscalls_sends_only_the_query(
@@ -1933,25 +1938,25 @@ class TestNetwork:
     def test_get_dns_queries_happy(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_dns_queries))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_dns_queries)))
         with ctx, ThreatZone(api_key=api_key) as client:
             queries = client.get_dns_queries("sub-789")
-        assert all(isinstance(q, DnsQuery) for q in queries)
+        assert all(isinstance(q, DnsQuery) for q in queries.items)
         assert _call_url(mock).endswith("/submissions/sub-789/network/dns")
 
     def test_get_dns_queries_with_pagination(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_dns_queries))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_dns_queries)))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_dns_queries("sub-789", limit=10, skip=20)
+            client.get_dns_queries("sub-789", page_size=10, skip=20)
         params = _call_params(mock)
-        assert params == {"limit": 10, "skip": 20}
+        assert params == {"pageSize": 10, "skip": 20}
 
     def test_get_network_lists_send_the_attribution_filter(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.get_tcp_connections("sub-789", attribution=["sample", "windows_background"])
         assert _call_params(mock) == {"attribution": "sample,windows_background"}
@@ -1959,7 +1964,7 @@ class TestNetwork:
     def test_get_network_lists_omit_the_attribution_filter_by_default(
         self, api_key: str, sample_network_threats: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_network_threats))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_network_threats)))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.get_network_threats("sub-789")
         assert not _call_params(mock)
@@ -1972,11 +1977,11 @@ class TestNetwork:
     def test_get_http_requests_happy(
         self, api_key: str, sample_http_requests: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_http_requests))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_http_requests)))
         with ctx, ThreatZone(api_key=api_key) as client:
             requests = client.get_http_requests("sub-789")
-        assert all(isinstance(r, HttpRequest) for r in requests)
-        first = requests[0]
+        assert all(isinstance(r, HttpRequest) for r in requests.items)
+        first = requests.items[0]
         assert first.host == "malware.example.com"
         assert first.ip == "192.168.1.100"
         assert first.port == 80
@@ -1985,11 +1990,11 @@ class TestNetwork:
     def test_get_http_requests_with_pagination(
         self, api_key: str, sample_http_requests: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_http_requests))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_http_requests)))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_http_requests("sub-789", limit=5, skip=10)
+            client.get_http_requests("sub-789", page_size=5, skip=10)
         params = _call_params(mock)
-        assert params == {"limit": 5, "skip": 10}
+        assert params == {"pageSize": 5, "skip": 10}
 
     def test_get_http_requests_404(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(404, {"message": "no"}))
@@ -1999,21 +2004,21 @@ class TestNetwork:
     def test_get_tcp_connections_happy(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx, ThreatZone(api_key=api_key) as client:
             conns = client.get_tcp_connections("sub-789")
-        assert all(isinstance(c, Connection) for c in conns)
-        assert conns[0].destination_port == 443
+        assert all(isinstance(c, Connection) for c in conns.items)
+        assert conns.items[0].destination_port == 443
         assert _call_url(mock).endswith("/submissions/sub-789/network/tcp")
 
     def test_get_tcp_connections_with_pagination(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_tcp_connections("sub-789", limit=2, skip=3)
+            client.get_tcp_connections("sub-789", page_size=2, skip=3)
         params = _call_params(mock)
-        assert params == {"limit": 2, "skip": 3}
+        assert params == {"pageSize": 2, "skip": 3}
 
     def test_get_tcp_connections_500(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(500, {"message": "boom"}))
@@ -2023,21 +2028,21 @@ class TestNetwork:
     def test_get_udp_connections_happy(
         self, api_key: str, sample_udp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_udp_connections))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_udp_connections)))
         with ctx, ThreatZone(api_key=api_key) as client:
             conns = client.get_udp_connections("sub-789")
-        assert all(isinstance(c, Connection) for c in conns)
-        assert conns[0].destination_port == 53
+        assert all(isinstance(c, Connection) for c in conns.items)
+        assert conns.items[0].destination_port == 53
         assert _call_url(mock).endswith("/submissions/sub-789/network/udp")
 
     def test_get_udp_connections_with_pagination(
         self, api_key: str, sample_udp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_udp_connections))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_udp_connections)))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_udp_connections("sub-789", limit=2, skip=3)
+            client.get_udp_connections("sub-789", page_size=2, skip=3)
         params = _call_params(mock)
-        assert params == {"limit": 2, "skip": 3}
+        assert params == {"pageSize": 2, "skip": 3}
 
     def test_get_udp_connections_404(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(404, {"message": "no"}))
@@ -2047,21 +2052,21 @@ class TestNetwork:
     def test_get_network_threats_happy(
         self, api_key: str, sample_network_threats: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_network_threats))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_network_threats)))
         with ctx, ThreatZone(api_key=api_key) as client:
             threats = client.get_network_threats("sub-789")
-        assert all(isinstance(t, NetworkThreat) for t in threats)
-        assert threats[0].severity == "high"
+        assert all(isinstance(t, NetworkThreat) for t in threats.items)
+        assert threats.items[0].severity == "high"
         assert _call_url(mock).endswith("/submissions/sub-789/network/threats")
 
     def test_get_network_threats_with_pagination(
         self, api_key: str, sample_network_threats: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_network_threats))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_network_threats)))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_network_threats("sub-789", limit=10, skip=5)
+            client.get_network_threats("sub-789", page_size=10, skip=5)
         params = _call_params(mock)
-        assert params == {"limit": 10, "skip": 5}
+        assert params == {"pageSize": 10, "skip": 5}
 
     def test_get_network_threats_500(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(500, {"message": "boom"}))
@@ -2098,8 +2103,8 @@ class TestBehaviourMatchesAndArtifactYaraRule:
         ctx, mock = _patched_client(
             _make_response(
                 200,
-                {
-                    "items": [
+                _envelope(
+                    [
                         {
                             "needle": "payload.dll",
                             "count": 3,
@@ -2117,7 +2122,7 @@ class TestBehaviourMatchesAndArtifactYaraRule:
                             "scannedRows": 1337,
                         },
                     ]
-                },
+                ),
             )
         )
         with ctx, ThreatZone(api_key=api_key) as client:
@@ -2133,13 +2138,13 @@ class TestBehaviourMatchesAndArtifactYaraRule:
         assert second.first_event_id is None
 
     def test_get_behaviour_matches_accepts_one_text(self, api_key: str) -> None:
-        ctx, mock = _patched_client(_make_response(200, {"items": []}))
+        ctx, mock = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client:
             assert client.get_behaviour_matches("sub-789", "payload.dll").items == []
         assert _call_params(mock) == {"text": ["payload.dll"]}
 
     def test_get_behaviour_matches_refuses_no_text(self, api_key: str) -> None:
-        ctx, mock = _patched_client(_make_response(200, {"items": []}))
+        ctx, mock = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(ValueError):
             client.get_behaviour_matches("sub-789", [])
         mock.assert_not_called()
@@ -2359,7 +2364,7 @@ class TestMedia:
     def test_list_media_files_happy(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_media_files)))
         with ctx, ThreatZone(api_key=api_key) as client:
             files = client.list_media_files("sub-789")
         assert all(isinstance(m, MediaFile) for m in files)
@@ -2374,7 +2379,7 @@ class TestMedia:
     def test_list_media_files_passes_the_source(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_media_files)))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.list_media_files("sub-789", source="url_analysis")
         assert _call_params(mock)["source"] == "url_analysis"
@@ -2382,7 +2387,7 @@ class TestMedia:
     def test_list_media_files_omits_the_source_when_absent(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_client(_make_response(200, _envelope(sample_media_files)))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.list_media_files("sub-789")
         assert "source" not in _call_params(mock)
@@ -2390,7 +2395,7 @@ class TestMedia:
     def test_list_media_files_carries_the_kind(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, _ = _patched_client(_make_response(200, sample_media_files))
+        ctx, _ = _patched_client(_make_response(200, _envelope(sample_media_files)))
         with ctx, ThreatZone(api_key=api_key) as client:
             files = client.list_media_files("sub-789")
         assert [f.kind for f in files] == ["screenshot", "video"]
@@ -2452,23 +2457,23 @@ class TestDeletedMethods:
 
 class TestSearchBySha256Paging:
     def test_sends_page_and_limit(self, api_key: str, sample_submission: dict[str, Any]) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.search_by_sha256("abc", page=2, limit=100)
-        assert _call_params(mock) == {"page": 2, "limit": 100}
+            client.search_by_sha256("abc", page=2, page_size=100)
+        assert _call_params(mock) == {"page": 2, "pageSize": 100}
 
     def test_omits_unset_page_and_limit(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.search_by_sha256("abc", limit=50)
-        assert _call_params(mock) == {"limit": 50}
+            client.search_by_sha256("abc", page_size=50)
+        assert _call_params(mock) == {"pageSize": 50}
 
     def test_sends_no_params_by_default(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.search_by_sha256("abc")
         assert _call_params(mock) == {}
@@ -2476,26 +2481,26 @@ class TestSearchBySha256Paging:
 
 class TestNetworkExfilRequests:
     def test_happy(self, api_key: str, sample_network_exfil_request: dict[str, Any]) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_network_exfil_request]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_network_exfil_request])))
         with ctx, ThreatZone(api_key=api_key) as client:
             entries = client.get_network_exfil_requests("sub-789")
-        assert all(isinstance(e, NetworkExfilRequest) for e in entries)
-        assert entries[0].masked_target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
+        assert all(isinstance(e, NetworkExfilRequest) for e in entries.items)
+        assert entries.items[0].masked_target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
         assert _call_url(mock).endswith("/submissions/sub-789/network/exfil-requests")
         assert _call_params(mock) == {}
 
     def test_sends_limit_and_skip(
         self, api_key: str, sample_network_exfil_request: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_network_exfil_request]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_network_exfil_request])))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_network_exfil_requests("sub-789", limit=10, skip=20)
-        assert _call_params(mock) == {"limit": 10, "skip": 20}
+            client.get_network_exfil_requests("sub-789", page_size=10, skip=20)
+        assert _call_params(mock) == {"pageSize": 10, "skip": 20}
 
     def test_empty_list(self, api_key: str) -> None:
-        ctx, _ = _patched_client(_make_response(200, []))
+        ctx, _ = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client:
-            assert client.get_network_exfil_requests("sub-789") == []
+            assert client.get_network_exfil_requests("sub-789").items == []
 
     def test_409(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(409, _409_body()))
@@ -2789,35 +2794,33 @@ class TestUrlSessionConflict:
 
 
 class TestNetworkListTotals:
-    def test_list_reads_the_total_count_header(
+    def test_list_reads_the_envelope(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        response = _make_response(200, sample_tcp_connections, headers={"X-Total-Count": "128"})
-        ctx, _ = _patched_client(response)
+        body = {
+            **_envelope(sample_tcp_connections),
+            "total": 128,
+            "pageSize": 1,
+            "next": "/public-api/submissions/sub-789/network/tcp?pageSize=1&skip=1",
+        }
+        ctx, _ = _patched_client(_make_response(200, body))
         with ctx, ThreatZone(api_key=api_key) as client:
-            page = client.get_tcp_connections("sub-789", limit=1, skip=0)
-        assert isinstance(page, TotalCountList)
-        assert isinstance(page, list)
-        assert all(isinstance(c, Connection) for c in page)
-        assert page.total_count == 128
+            page = client.get_tcp_connections("sub-789", page_size=1, skip=0)
+        assert isinstance(page, ListEnvelope)
+        assert all(isinstance(c, Connection) for c in page.items)
+        assert (page.total, page.page, page.page_size) == (128, 1, 1)
+        assert page.next == "/public-api/submissions/sub-789/network/tcp?pageSize=1&skip=1"
 
-    def test_total_count_is_none_without_the_header(
+    def test_a_flat_array_raises(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
         ctx, _ = _patched_client(_make_response(200, sample_dns_queries))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            page = client.get_dns_queries("sub-789")
-        assert page.total_count is None
-        assert len(page) == 2
-
-    def test_total_count_is_none_for_a_bad_header(
-        self, api_key: str, sample_network_threats: list[dict[str, Any]]
-    ) -> None:
-        response = _make_response(200, sample_network_threats, headers={"X-Total-Count": "many"})
-        ctx, _ = _patched_client(response)
-        with ctx, ThreatZone(api_key=api_key) as client:
-            page = client.get_network_threats("sub-789")
-        assert page.total_count is None
+        with (
+            ctx,
+            ThreatZone(api_key=api_key) as client,
+            pytest.raises(ThreatZoneError, match="Expected a list envelope"),
+        ):
+            client.get_dns_queries("sub-789")
 
     @pytest.mark.parametrize(
         "method",
@@ -2830,12 +2833,12 @@ class TestNetworkListTotals:
             "get_network_exfil_requests",
         ],
     )
-    def test_every_list_returns_the_total(self, api_key: str, method: str) -> None:
-        ctx, _ = _patched_client(_make_response(200, [], headers={"X-Total-Count": "0"}))
+    def test_every_list_returns_the_envelope(self, api_key: str, method: str) -> None:
+        ctx, _ = _patched_client(_make_response(200, _envelope([])))
         with ctx, ThreatZone(api_key=api_key) as client:
             page = getattr(client, method)("sub-789")
-        assert page == []
-        assert page.total_count == 0
+        assert page.items == []
+        assert (page.total, page.next) == (0, None)
 
 
 class TestNetworkPackets:
@@ -2919,9 +2922,9 @@ class TestNetworkEndpoints:
         ctx, mock = _patched_client(_make_response(200, sample_network_endpoints))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.get_network_endpoints(
-                "sub-789", attribution=["sample", "sample_child"], limit=100
+                "sub-789", attribution=["sample", "sample_child"], page_size=100
             )
-        assert _call_params(mock) == {"attribution": "sample,sample_child", "limit": 100}
+        assert _call_params(mock) == {"attribution": "sample,sample_child", "pageSize": 100}
 
     def test_endpoints_429(self, api_key: str) -> None:
         body = {
@@ -2945,7 +2948,7 @@ class TestNetworkEndpoints:
         )
         assert _call_params(mock) == {}
 
-    def test_host_flows_encode_the_host_and_send_the_cursor(
+    def test_host_flows_encode_the_host_and_send_first(
         self, api_key: str, sample_network_host_flows: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_network_host_flows))
@@ -2955,23 +2958,22 @@ class TestNetworkEndpoints:
                 "fe80::1%eth0",
                 attribution=["sample"],
                 first=20,
-                after="aGYxOjI",
             )
         assert _call_url(mock).endswith(
             "/submissions/sub-789/network/endpoints/fe80%3A%3A1%25eth0/flows"
         )
-        assert _call_params(mock) == {"attribution": "sample", "first": 20, "after": "aGYxOjI"}
+        assert _call_params(mock) == {"attribution": "sample", "first": 20}
 
     def test_host_flows_400(self, api_key: str) -> None:
         body = {
             "statusCode": 400,
             "error": "Bad Request",
-            "message": "after must be the pageInfo.endCursor of a previous page",
+            "message": "first must not be less than 1",
             "code": "INVALID_QUERY_PARAM",
         }
         ctx, _ = _patched_client(_make_response(400, body))
         with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(BadRequestError):
-            client.get_network_host_flows("sub-789", "c2.example.com", after="x")
+            client.get_network_host_flows("sub-789", "c2.example.com", first=0)
 
 
 def _call_json(mock: MagicMock) -> Any:
@@ -2984,7 +2986,7 @@ class TestSearchBySha256Scope:
     def test_sends_scope(
         self, api_key: str, sample_submission: dict[str, Any], scope: Literal["workspace", "public"]
     ) -> None:
-        ctx, mock = _patched_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
             client.search_by_sha256("abc", scope=scope)
         assert _call_params(mock) == {"scope": scope}
@@ -3487,8 +3489,8 @@ class TestPublicApi395Parameters:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_indicators_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_indicators("sub-789", in_verdict_chain=False, limit=5)
-        assert _call_params(mock) == {"inVerdictChain": "false", "limit": 5}
+            client.get_indicators("sub-789", in_verdict_chain=False, page_size=5)
+        assert _call_params(mock) == {"inVerdictChain": "false", "pageSize": 5}
 
     def test_get_compact_indicators_sends_view_compact(self, api_key: str) -> None:
         body = {
@@ -3511,8 +3513,8 @@ class TestPublicApi395Parameters:
             ],
             "total": 1,
             "page": 1,
-            "limit": 20,
-            "totalPages": 1,
+            "pageSize": 20,
+            "next": None,
             "levels": {"malicious": 0, "suspicious": 1, "benign": 0},
         }
         ctx, mock = _patched_client(_make_response(200, body))
@@ -3556,8 +3558,8 @@ class TestPublicApi395Parameters:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_artifacts_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_artifacts("sub-789", source="dynamic_report", page=2, limit=50)
-        assert _call_params(mock) == {"source": "dynamic_report", "page": 2, "limit": 50}
+            client.get_artifacts("sub-789", source="dynamic_report", page=2, page_size=50)
+        assert _call_params(mock) == {"source": "dynamic_report", "page": 2, "pageSize": 50}
 
     def test_get_artifacts_sends_nothing_by_default(
         self, api_key: str, sample_artifacts_response: dict[str, Any]

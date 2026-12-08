@@ -53,28 +53,27 @@ _RowT = TypeVar("_RowT")
 
 
 class ListEnvelopeFields(BaseModel):
-    """Paging fields that a list route adds when the request has ``envelope=1``.
+    """Paging fields of the list envelope ``{items, total, page, pageSize, next}``.
 
-    Create the client with ``list_envelope=True`` to send it. Both fields are ``None``
-    without the envelope and on older servers.
+    Every list route sends these keys. Use ``iter_*`` methods to read every page.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
-    page_size: int | None = Field(default=None, alias="pageSize")
-    """Page size of the request."""
-    next: str | None = None
-    """Path and query of the next page, or ``None`` on the last page."""
-
-
-class ListEnvelope(ListEnvelopeFields, Generic[_RowT]):
-    """The shared list envelope ``{items, total, page, pageSize, next}`` of ``envelope=1``."""
-
-    items: list[_RowT]
     total: int
     """Rows that match the request on all pages."""
     page: int
     """1-based page number."""
+    page_size: int = Field(alias="pageSize")
+    """Page size of the request."""
+    next: str | None
+    """Path and query of the next page, or ``None`` on the last page."""
+
+
+class ListEnvelope(ListEnvelopeFields, Generic[_RowT]):
+    """The list envelope ``{items, total, page, pageSize, next}`` of a route with plain rows."""
+
+    items: list[_RowT]
 
 
 class Message(BaseModel):

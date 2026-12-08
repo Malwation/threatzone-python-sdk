@@ -38,6 +38,6 @@
  ],
  "total": 46,
  "page": 1,
- "limit": 20,
- "totalPages": 3
+ "pageSize": 20,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/yara-rules?pageSize=20&page=2"
 }

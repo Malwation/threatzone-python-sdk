@@ -143,6 +143,6 @@
  "total": 9053,
  "totalExact": true,
  "page": 1,
- "limit": 5,
- "totalPages": 1811
+ "pageSize": 5,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/behaviours?pageSize=5&page=2"
 }

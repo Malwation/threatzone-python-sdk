@@ -31,8 +31,7 @@ def test_build_technique_to_indicator_map(
     created = sync_client.create_sandbox_submission(b"PE")
 
     by_technique: dict[str, list[str]] = defaultdict(list)
-    response = sync_client.get_indicators(created.uuid, page=1, limit=100)
-    for indicator in response.items:
+    for indicator in sync_client.iter_indicators(created.uuid):
         for code in indicator.attack_codes:
             by_technique[code].append(indicator.name)
 

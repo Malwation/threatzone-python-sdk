@@ -96,7 +96,6 @@ class ProcessesResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[Process]
-    total: int
 
 
 class ProcessTreeNode(BaseModel):
