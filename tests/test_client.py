@@ -10,9 +10,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
+import threatzone
 from threatzone import AsyncThreatZone, ThreatZone
 from threatzone._client import AsyncHTTPClient, BaseClient, SyncHTTPClient
 from threatzone._config import ClientConfig
+from threatzone._constants import USER_AGENT
 from threatzone._exceptions import ConnectionError, TimeoutError
 from threatzone._streaming import AsyncDownloadResponse, DownloadResponse
 
@@ -734,3 +736,8 @@ async def test_async_url_download_calls_use_a_120_second_timeout(call: str) -> N
     if call == "download_url":
         await result.close()
     assert timeouts[0]["read"] == 120.0
+
+
+def test_version_is_1_5_0() -> None:
+    assert threatzone.__version__ == "1.5.0"
+    assert USER_AGENT == "threatzone-python-sdk/1.5.0"

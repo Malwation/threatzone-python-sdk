@@ -14,6 +14,6 @@ WAIT_PADDING_SECONDS: Final[float] = 600.0
 API_KEY_ENV_VAR: Final[str] = "THREATZONE_API_KEY"
 API_KEY_HEADER: Final[str] = "Authorization"
 
-USER_AGENT: Final[str] = "threatzone-python-sdk/1.4.0"
+USER_AGENT: Final[str] = "threatzone-python-sdk/1.5.0"
 
 CHUNK_SIZE: Final[int] = 8192

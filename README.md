@@ -6,14 +6,7 @@ models for every endpoint, and exposes both synchronous (`ThreatZone`) and async
 (`AsyncThreatZone`) clients with identical method surfaces. Requires **Python 3.10+**.
 
 > [!WARNING]
-> ## ⚠️ Version Compatibility Notice
->
-> **This SDK requires Threat.Zone v3.2.0 or later.**
->
-> This SDK targets the Public API shipped with **Threat.Zone v3.2.0**. It will **not** function correctly against earlier versions of the platform.
->
->
-> Running an older Threat.Zone version? Pin to a pre-v3.2.0 release of this SDK, or coordinate with your admin to upgrade the platform first.
+> SDK 1.5.0 requires Threat.Zone <PR (4) release version> or later. It does not parse older API releases.
 
 ## Install
 
