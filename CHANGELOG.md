@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count, so a submission with no reports is not complete.
 - `Submission.finalized` is a `bool` (default `False`), not `bool | None`.
 - `IoC.first_seen` is now `IoC.first_seen_seconds` (wire name `firstSeenSeconds`): seconds from the start of the run.
-- The `get_iocs()` `type` parameter takes the closed `IoCTypeFilter`.
+- The `get_iocs()` and `iter_iocs()` keyword `type` is now `types` (`Sequence[IoCTypeFilter]`), sent as a repeated `types` parameter.
 - `YaraRule.category` is now `YaraRule.level` (`ThreatLevel | str`). A rule class that the server does not map gives `unknown`.
 - The `category` parameter of `get_yara_rules()` and `iter_yara_rules()` is now `level` (`ThreatLevel`), sent as `level`.
 - `ExtractedConfig.c2s` is now a list of `ConfigC2` (`raw`, `host`, `port`, `url`), not a list of strings. `raw` is a URL or `host:port`.
@@ -66,6 +66,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `KillchainProcess.process_name` and `work_dir` are now `name` and `cwd`, the same names as on `Process`.
 - `Process.method` and `KillchainProcess.method` are `ProcessMethod` (`spawn`, `fork`, `exec`, `adopted`, or a new value).
 - `Metafields.url` is now `url_analysis` (wire name `url_analysis`, the scan-type ID).
+- `create_url_download_submission()` keyword `archive_password` is now `password`, sent as `password`.
+- The `get_behaviours()` and `iter_behaviours()` keyword `text` is now `search`, sent as `search`.
+- The `get_behaviour_facets()` keyword `contains` is now `search`, sent as `search`.
+- The `search_syscalls()` keyword `query` is now `search`, sent as `search`.
+- `get_behaviour_matches()` sends each text as a `search` parameter, not `text`. The keyword `texts` does not change.
+- `get_metafields(scan_type)` takes `MetafieldScanType` (`sandbox`, `static`, `cdr`, `url_analysis`, `open_in_browser`). Pass `url_analysis`, not `url`; the SDK calls `/config/metafields/url_analysis`.
 - These keys are now camelCase on the wire; the Python names do not change: `StaticScanFileInfo` `mimeType` and `fileType`, `StringItem.fromSource`, `EmlAnalysisHeaders` `messageId`, `fromEmail`, `toEmails`, `ccEmails` and `bccEmails`, `EmlAnalysisAttachment.mimeType`, and `EmlAnalysis` `otherHeaders` and `qrResults`.
 
 ### Removed
@@ -127,13 +133,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MitreResponse.techniques`. Read `MitreResponse.items`.
 - `StringObservable.display`. Read `value`.
 - The behaviour `details` keys `api`, `function`, `Method`, `semanticOperation`, `args` and `processImage`. They repeated `subject`, `operation` and the process image.
+- `create_url_submission()` keyword `safe_browsing`. The server ignores `safeBrowsing`: every URL analysis starts the interactive browser session. Poll `get_url_analysis_session(uuid)` for the viewer link.
+- `create_open_in_browser_submission()` keyword `auto_select_environment`. The server ignores `autoSelectEnvironment` on this route; it uses the `open_in_browser` OS of the plan unless you pass `environment`.
 
 ### Added
 
 - `IoCsResponse.labelled_count`, the number of labelled values.
 - `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
 - `get_iocs()` and `iter_iocs()` parameters `artifacts`, `pid` and `search`. `artifacts` is sent as a repeated parameter.
-- `IoCTypeFilter`, the closed type of the `type` parameter of `get_iocs()`.
+- `IoCTypeFilter`, the closed type of the `types` parameter of `get_iocs()`.
 - `YaraRule.tag` (the rule class as the engine names it) and `YaraRule.family` (the malware family that the rule names).
 - `ExtractedConfig.config_hash`. The same configuration on two artifacts is one item with both artifact IDs.
 - `Artifact.dump_origins` (`ArtifactDumpOrigin`: `pid`, `process_name`, `offset_start`, `offset_end`, `timestamp`) on `memory_dump` artifacts, and `protection`, `region_detail`, `trigger`, `reason` and `pid_gen`. `Artifact.analysis_reason` is `AUTO_ANALYSIS_LIMIT` when the automatic analysis limit of the submission was full.
@@ -168,10 +176,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BehaviourExitStatus` and `IndicatorOutcome` in `threatzone.types`.
 - `FileInfo.file_type` (wire name `fileType`), the detected file type, for example `PE32`.
 - `ProcessMethod`, the type of `Process.method` and `KillchainProcess.method`.
+- `create_url_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and `create_url_download_submission()` send an `Idempotency-Key` header: a new UUID4 per call, or the new `idempotency_key=` keyword. An error raised by these calls carries the key as `idempotency_key`. `download_url()` sends no key.
+- `UnprocessableEntityError` (HTTP 422) and its subclass `IdempotencyKeyReusedError` (`422 IDEMPOTENCY_KEY_REUSED`): a key sent again with a different request.
+- `MetafieldScanType`, the scan type of `get_metafields()`.
+- `create_url_submission(metafields=...)` accepts a list of `{"key": ..., "value": ...}` objects, as the other create methods do.
+- `FakeThreatZoneAPI` starts the browser session on every URL create. `register_url_analysis(safe_browsing=...)` is now `session_started=...`.
+- `FakeThreatZoneAPI` serves the canonical paths and keeps the old paths as aliases. It stores the first response of each `Idempotency-Key` on the url-analysis, open-in-browser, url-download (submit mode) and artifact analyze routes, returns it for the same request and answers `422 IDEMPOTENCY_KEY_REUSED` for a different one.
 
 ### Changed
 
 - `FakeThreatZoneAPI` sends `total` on the MITRE route as the number of `items`.
+- The SDK calls the canonical paths: `create_url_submission()` posts to `/submissions/url-analysis`, `create_open_in_browser_submission()` to `/submissions/open-in-browser`, `create_url_download_submission()` and `download_url()` to `/submissions/url-download`, `restart_url_analysis()` to `/submissions/{uuid}/url-analysis/restart`, and `list_network_configs()` and `iter_network_configs()` read `/network-configs`.
+- `create_static_submission()` and `create_cdr_submission()` send `dynamic_mimetype_check` as the form field `dynamicMimetypeCheck`.
+- Every create method drops a metafield whose value is `None` before it sends the request. An empty string stays.
+- A file submission whose `idempotency_key` was sent before with another file or other options raises `IdempotencyKeyReusedError`. In 1.4.0 the server matched the key alone.
 - `KillchainDroppedFile.analysis_status` and `KillchainDumpFile.analysis_status` are `not_applicable`, not `None`, when the file has no stored artifact. Their type is the new `KillchainAnalysisStatus`.
 - `ScoreContributor.points` is now `score`.
 - `ScoreBreakdown.verdict` is now `level` (`ThreatLevel | str`). It can differ from `Submission.level`.

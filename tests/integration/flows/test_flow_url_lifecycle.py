@@ -82,7 +82,6 @@ def test_url_submission_records_the_session_options(
     target = scenarios.seed_phishing_url(fake_api)
     created = sync_client.create_url_submission(
         target,
-        safe_browsing=True,
         metafields={"timeout": 240, "device_preset": "68b0000000000000000000a1"},
         configurations={"networkConfig": "68b0000000000000000000bb"},
     )
@@ -101,12 +100,18 @@ def test_url_submission_records_the_session_options(
     assert report.metafields["device_preset"].value == "68b0000000000000000000a1"
 
 
-def test_url_session_is_unavailable_before_it_starts(
+def test_url_create_starts_the_session(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     target = scenarios.seed_phishing_url(fake_api)
     created = sync_client.create_url_submission(target)
-    session = sync_client.get_url_analysis_session(created.uuid)
+    assert sync_client.get_url_analysis_session(created.uuid).state == "running"
+
+
+def test_url_session_is_unavailable_before_it_starts(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+) -> None:
+    session = sync_client.get_url_analysis_session(fake_api.url_uuid)
     assert session.state == "unavailable"
     assert session.vnc_available is False
     assert session.link is None
@@ -157,10 +162,8 @@ def test_stop_the_url_session(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
 def test_stop_without_a_session_is_not_found(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    target = scenarios.seed_phishing_url(fake_api)
-    created = sync_client.create_url_submission(target)
     with pytest.raises(NotFoundError) as exc_info:
-        sync_client.stop_url_analysis_session(created.uuid)
+        sync_client.stop_url_analysis_session(fake_api.url_uuid)
     assert exc_info.value.code == "SESSION_NOT_FOUND"
 
 
@@ -168,7 +171,7 @@ def test_seeded_interactive_session_is_running(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     target = scenarios.seed_interactive_url_session(fake_api)
-    created = sync_client.create_url_submission(target, safe_browsing=True)
+    created = sync_client.create_url_submission(target)
     session = sync_client.get_url_analysis_session(created.uuid)
     assert session.state == "running"
     assert session.metafields["device_preset"].label == "iPhone 15 Pro"

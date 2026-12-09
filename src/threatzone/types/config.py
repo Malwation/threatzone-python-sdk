@@ -6,6 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+MetafieldScanType = Literal["sandbox", "static", "cdr", "url_analysis", "open_in_browser"]
+"""Scan type of ``get_metafields()``."""
+
 
 class MetafieldOptionValue(BaseModel):
     """A metafield option value (for select-type metafields)."""

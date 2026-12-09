@@ -96,7 +96,6 @@ class SubmissionState:
     artifact_ids: list[str] = field(default_factory=list)
     media_ids: list[str] = field(default_factory=list)
     metafields: dict[str, Any] = field(default_factory=dict)
-    safe_browsing: bool = False
     session_started: bool = False
     session_restarts: int = 0
     session_stop_requested_at: datetime | None = None
@@ -205,5 +204,5 @@ class SubmissionState:
         return self.current_status()
 
     def session_active(self) -> bool:
-        """True when an interactive browser session was requested or started."""
-        return self.safe_browsing or self.session_started
+        """True when the interactive browser session started."""
+        return self.session_started

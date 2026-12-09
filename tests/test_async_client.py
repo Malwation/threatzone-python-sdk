@@ -7,18 +7,22 @@ to patch httpx.AsyncClient.request.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
+import uuid as uuid_module
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args, get_type_hints
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from threatzone import AsyncThreatZone
+from tests.conftest import RequestRecorder
+from threatzone import AsyncThreatZone, IdempotencyKeyReusedError, UnprocessableEntityError
 from threatzone._exceptions import (
     AnalysisTimeoutError,
     ArtifactNotAnalyzableError,
@@ -33,6 +37,7 @@ from threatzone._exceptions import (
     NotFoundError,
     PdfReportPendingError,
     PermissionDeniedError,
+    QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
     ThreatZoneError,
@@ -72,6 +77,7 @@ from threatzone.types import (
     Message,
     MetafieldOption,
     Metafields,
+    MetafieldScanType,
     MitreResponse,
     NetworkConfigListItem,
     NetworkEndpoints,
@@ -388,7 +394,7 @@ class TestAsyncConfiguration:
         assert all(isinstance(c, NetworkConfigListItem) for c in configs)
         assert configs[0].id == "cfg1"
         assert configs[0].has_config_file is False
-        assert _call_url(mock).endswith("/v1/network-configs")
+        assert _call_url(mock).endswith("/public-api/network-configs")
 
     async def test_list_network_configs_empty(self, api_key: str) -> None:
         ctx, mock = _patched_async_client(_make_response(200, _envelope([])))
@@ -396,7 +402,7 @@ class TestAsyncConfiguration:
             async with AsyncThreatZone(api_key=api_key) as client:
                 configs = await client.list_network_configs()
         assert configs == []
-        assert _call_url(mock).endswith("/v1/network-configs")
+        assert _call_url(mock).endswith("/public-api/network-configs")
 
     async def test_get_metafields_specific(
         self, api_key: str, sample_metafields: dict[str, list[dict[str, Any]]]
@@ -536,12 +542,11 @@ class TestAsyncCreateSubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.create_url_submission("https://example.com")
         assert isinstance(result, SubmissionCreated)
-        assert _call_url(mock).endswith("/submissions/url_analysis")
+        assert _call_url(mock).endswith("/submissions/url-analysis")
         _, kwargs = mock.call_args
         assert kwargs["json"] == {
             "url": "https://example.com",
             "private": False,
-            "safeBrowsing": False,
         }
 
     async def test_create_url_submission_400(self, api_key: str) -> None:
@@ -550,32 +555,6 @@ class TestAsyncCreateSubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 with pytest.raises(BadRequestError):
                     await client.create_url_submission("not-a-url")
-
-    async def test_create_url_submission_sends_safe_browsing(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_url_submission(
-                    "https://example.com", private=True, safe_browsing=True
-                )
-        _, kwargs = mock.call_args
-        assert kwargs["json"] == {
-            "url": "https://example.com",
-            "private": True,
-            "safeBrowsing": True,
-        }
-
-    async def test_create_url_submission_safe_browsing_defaults_false(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_url_submission("https://example.com")
-        _, kwargs = mock.call_args
-        assert kwargs["json"]["safeBrowsing"] is False
 
     async def test_create_url_submission_sends_metafields_and_configurations(
         self, api_key: str, sample_submission_created: dict[str, Any]
@@ -678,20 +657,6 @@ class TestAsyncCreateSubmissions:
         _, kwargs = mock.call_args
         data = kwargs.get("data") or {}
         assert data.get("autoSelectEnvironment") == "false"
-
-    async def test_create_open_in_browser_submission_sends_auto_select_environment(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_open_in_browser_submission(
-                    "https://example.com",
-                    auto_select_environment=True,
-                )
-        _, kwargs = mock.call_args
-        body = kwargs["json"]
-        assert body.get("autoSelectEnvironment") is True
 
 
 # ---------------------------------------------------------------------------
@@ -1009,9 +974,9 @@ class TestAsyncIndicatorsSurface:
         ctx, mock = _patched_async_client(_make_response(200, sample_iocs_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_iocs("sub-789", type="domain", page=2, page_size=50)
+                await client.get_iocs("sub-789", types=["domain"], page=2, page_size=50)
         params = _call_params(mock)
-        assert params == {"type": "domain", "page": 2, "pageSize": 50}
+        assert params == {"types": ["domain"], "page": 2, "pageSize": 50}
 
     async def test_get_iocs_with_tier(
         self, api_key: str, sample_iocs_response: dict[str, Any]
@@ -1556,7 +1521,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
                     to_timestamp=1712345690,
                     syscall_line_from=15000,
                     syscall_line_to=16000,
-                    text="payload.dll",
+                    search="payload.dll",
                     fields={"path": "temp", "key": ["run", "runonce"]},
                     sort="time",
                 )
@@ -1573,7 +1538,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             "toTimestamp": 1712345690,
             "syscallLineFrom": 15000,
             "syscallLineTo": 16000,
-            "text": "payload.dll",
+            "search": "payload.dll",
             "field.path": "temp",
             "field.key": ["run", "runonce"],
             "sort": "time",
@@ -1659,14 +1624,14 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 facets = await client.get_behaviour_facets(
-                    "sub-789", "operation", contains="reg", first=50, pids=[1508]
+                    "sub-789", "operation", search="reg", first=50, pids=[1508]
                 )
         assert isinstance(facets, BehaviourFacets)
         assert facets.complete is False
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/facets")
         assert _call_params(mock) == {
             "field": "operation",
-            "contains": "reg",
+            "search": "reg",
             "first": 50,
             "pids": "1508",
         }
@@ -1698,7 +1663,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.search_syscalls(
                     "sub-789",
-                    query="NtCreateFile",
+                    search="NtCreateFile",
                     pids=[3568, 4128],
                     failed_only=True,
                     apis=["NtCreateFile", "ntdll!NtWriteFile"],
@@ -1709,7 +1674,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
         assert result.lines[0].line == 3000
         assert _call_url(mock).endswith("/submissions/sub-789/syscalls/search")
         assert _call_params(mock) == {
-            "query": "NtCreateFile",
+            "search": "NtCreateFile",
             "pids": "3568,4128",
             "failedOnly": "true",
             "apis": "NtCreateFile,ntdll!NtWriteFile",
@@ -1717,14 +1682,14 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             "pageSize": 50,
         }
 
-    async def test_search_syscalls_sends_only_the_query(
+    async def test_search_syscalls_sends_only_the_search_text(
         self, api_key: str, sample_syscall_search_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_syscall_search_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.search_syscalls("sub-789", query="NtCreateFile", failed_only=False)
-        assert _call_params(mock) == {"query": "NtCreateFile", "failedOnly": "false"}
+                await client.search_syscalls("sub-789", search="NtCreateFile", failed_only=False)
+        assert _call_params(mock) == {"search": "NtCreateFile", "failedOnly": "false"}
 
 
 # ---------------------------------------------------------------------------
@@ -1842,7 +1807,7 @@ class TestAsyncUrlAnalysis:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.restart_url_analysis(submission_uuid)
         assert _call_method(mock) == "POST"
-        assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/restart/url_analysis")
+        assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/restart")
         assert "restart" in result.message
 
 
@@ -2137,7 +2102,7 @@ def _patched_async_stream(
 
 
 class TestAsyncBehaviourMatchesAndArtifactYaraRule:
-    async def test_get_behaviour_matches_repeats_the_text_parameter(self, api_key: str) -> None:
+    async def test_get_behaviour_matches_repeats_the_search_parameter(self, api_key: str) -> None:
         ctx, mock = _patched_async_client(
             _make_response(
                 200,
@@ -2167,7 +2132,7 @@ class TestAsyncBehaviourMatchesAndArtifactYaraRule:
             async with AsyncThreatZone(api_key=api_key) as client:
                 matches = await client.get_behaviour_matches("sub-789", ["payload.dll", "a,b"])
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/match")
-        assert _call_params(mock) == {"text": ["payload.dll", "a,b"]}
+        assert _call_params(mock) == {"search": ["payload.dll", "a,b"]}
         assert [item.count for item in matches.items] == [3, 0]
 
     async def test_get_behaviour_matches_refuses_no_text(self, api_key: str) -> None:
@@ -3087,7 +3052,7 @@ class TestAsyncIocExport:
 FAKE_BASE = "https://fake.threat.zone/public-api"
 ARTIFACT_UUID = "11111111-2222-4333-8444-555555555555"
 ARTIFACT_ID = "66f0a1b2c3d4e5f6a7b8c9d0"
-URL_DOWNLOAD_URL = f"{FAKE_BASE}/submissions/url_download"
+URL_DOWNLOAD_URL = f"{FAKE_BASE}/submissions/url-download"
 CREATED = {"uuid": "c1c2c3c4-e5f6-4789-abcd-ef1234567890", "message": "Submission created"}
 URL_DOWNLOAD_CREATED = {
     **CREATED,
@@ -3187,7 +3152,7 @@ class TestAsyncCreateUrlDownloadSubmission:
         async with _fake_client() as client:
             result = await client.create_url_download_submission(
                 "https://cdn.example.com/setup.zip",
-                archive_password="s3cret",
+                password="s3cret",
                 environment="w10_x64",
                 auto_select_environment=True,
                 metafields=[{"key": "timeout", "value": 120}],
@@ -3202,7 +3167,7 @@ class TestAsyncCreateUrlDownloadSubmission:
         assert json.loads(request.content) == {
             "url": "https://cdn.example.com/setup.zip",
             "mode": "submit",
-            "archivePassword": "s3cret",
+            "password": "s3cret",
             "private": True,
             "environment": "w10_x64",
             "autoSelectEnvironment": True,
@@ -3494,3 +3459,329 @@ class TestAsyncPublicApi396Surface:
         assert sub.file.entrypoint is not None
         assert sub.file.entrypoint.file_limit_reached is False
         assert sub.file.entrypoint.total_files is None
+
+
+# ---------------------------------------------------------------------------
+# Create requests: idempotency keys, canonical paths and request fields
+# ---------------------------------------------------------------------------
+
+AsyncCall = Callable[[RequestRecorder[AsyncThreatZone]], Awaitable[object]]
+
+
+async def _download_and_close(recorder: RequestRecorder[AsyncThreatZone]) -> None:
+    download = await recorder.client.download_url("https://example.org/file.bin")
+    await download.close()
+
+
+async def _stix_and_close(recorder: RequestRecorder[AsyncThreatZone]) -> None:
+    download = await recorder.client.download_stix_report(recorder.uuid)
+    await download.close()
+
+
+async def _iter_network_configs(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_network_configs()]
+
+
+async def _iter_behaviours(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_behaviours(recorder.uuid, search="dropped")]
+
+
+async def _iter_iocs(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_iocs(recorder.uuid, types=["domain"])]
+
+
+CREATE_CALLS: dict[str, AsyncCall] = {
+    "url": lambda r: r.client.create_url_submission("https://example.org"),
+    "open_in_browser": lambda r: r.client.create_open_in_browser_submission("https://example.org"),
+    "analyze": lambda r: r.client.analyze_artifact(r.uuid, r.artifact_id),
+    "url_download": lambda r: r.client.create_url_download_submission("https://example.org/a.zip"),
+}
+
+CALLS: dict[str, AsyncCall] = {
+    **CREATE_CALLS,
+    "download_url": _download_and_close,
+    "restart_url_analysis": lambda r: r.client.restart_url_analysis(r.url_uuid),
+    "list_network_configs": lambda r: r.client.list_network_configs(),
+    "iter_network_configs": _iter_network_configs,
+    "metafields_url_analysis": lambda r: r.client.get_metafields("url_analysis"),
+    "metafields_open_in_browser": lambda r: r.client.get_metafields("open_in_browser"),
+    "download_stix_report": _stix_and_close,
+    "get_behaviours": lambda r: r.client.get_behaviours(r.uuid, search="dropped"),
+    "iter_behaviours": _iter_behaviours,
+    "get_behaviour_facets": lambda r: r.client.get_behaviour_facets(
+        r.uuid, "processName", search="cmd"
+    ),
+    "get_behaviour_matches": lambda r: r.client.get_behaviour_matches(r.uuid, "payload.dll"),
+    "search_syscalls": lambda r: r.client.search_syscalls(r.uuid, search="NtCreateFile"),
+    "get_iocs": lambda r: r.client.get_iocs(r.uuid, types=["domain"]),
+    "iter_iocs": _iter_iocs,
+    "list_submissions": lambda r: r.client.list_submissions(filename="a.exe"),
+}
+
+CANONICAL_PATHS: list[tuple[str, str]] = [
+    ("url", "/submissions/url-analysis"),
+    ("open_in_browser", "/submissions/open-in-browser"),
+    ("url_download", "/submissions/url-download"),
+    ("download_url", "/submissions/url-download"),
+    ("restart_url_analysis", "/submissions/{url_uuid}/url-analysis/restart"),
+    ("list_network_configs", "/network-configs"),
+    ("iter_network_configs", "/network-configs"),
+    ("metafields_url_analysis", "/config/metafields/url_analysis"),
+    ("metafields_open_in_browser", "/config/metafields/open_in_browser"),
+    ("download_stix_report", "/submissions/{uuid}/download/stix-2.1-report"),
+]
+
+QUERY_RENAMES: list[tuple[str, str, str]] = [
+    ("get_behaviours", "search", "dropped"),
+    ("iter_behaviours", "search", "dropped"),
+    ("get_behaviour_facets", "search", "cmd"),
+    ("get_behaviour_matches", "search", "payload.dll"),
+    ("search_syscalls", "search", "NtCreateFile"),
+    ("get_iocs", "types", "domain"),
+    ("iter_iocs", "types", "domain"),
+    ("list_submissions", "filename", "a.exe"),
+]
+
+RENAMED_QUERY_KEYWORDS: list[tuple[str, str, str]] = [
+    ("get_behaviours", "text", "search"),
+    ("iter_behaviours", "text", "search"),
+    ("get_behaviour_facets", "contains", "search"),
+    ("search_syscalls", "query", "search"),
+    ("get_iocs", "type", "types"),
+    ("iter_iocs", "type", "types"),
+]
+
+
+class TestCreateRequests150:
+    @pytest.mark.parametrize("call", ["url", "open_in_browser", "analyze", "url_download"])
+    async def test_async_creating_posts_send_an_idempotency_key(
+        self, call: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CREATE_CALLS[call](async_recorder)
+        key = async_recorder.last.headers["Idempotency-Key"]
+        assert uuid_module.UUID(key).version == 4
+
+    @pytest.mark.parametrize("call", ["url", "open_in_browser", "analyze", "url_download"])
+    async def test_async_a_given_key_is_sent(
+        self, call: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        calls: dict[str, AsyncCall] = {
+            "url": lambda r: r.client.create_url_submission(
+                "https://example.org", idempotency_key="given"
+            ),
+            "open_in_browser": lambda r: r.client.create_open_in_browser_submission(
+                "https://example.org", idempotency_key="given"
+            ),
+            "analyze": lambda r: r.client.analyze_artifact(
+                r.uuid, r.artifact_id, idempotency_key="given"
+            ),
+            "url_download": lambda r: r.client.create_url_download_submission(
+                "https://example.org/a.zip", idempotency_key="given"
+            ),
+        }
+        await calls[call](async_recorder)
+        assert async_recorder.last.headers["Idempotency-Key"] == "given"
+
+    async def test_async_same_key_returns_the_first_submission(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        a = await async_client.create_url_submission("https://example.org", idempotency_key="k-1")
+        fake_api.mark_quota_unavailable()
+        b = await async_client.create_url_submission("https://example.org", idempotency_key="k-1")
+        assert a.uuid == b.uuid
+        with pytest.raises(QuotaUnavailableError):
+            await async_client.create_url_submission("https://example.org", idempotency_key="k-new")
+
+    async def test_async_same_key_returns_the_first_artifact_submission(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        parent = fake_api.default_uuid
+        artifact_id = fake_api._states[parent].artifact_ids[0]
+        a = await async_client.analyze_artifact(parent, artifact_id, idempotency_key="k-a")
+        b = await async_client.analyze_artifact(parent, artifact_id, idempotency_key="k-a")
+        c = await async_client.analyze_artifact(parent, artifact_id)
+        assert a.uuid == b.uuid != c.uuid
+
+    async def test_async_same_key_returns_the_first_url_download(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        a = await async_client.create_url_download_submission(
+            "https://example.org/a.zip", idempotency_key="k-d"
+        )
+        fake_api.mark_quota_unavailable()
+        b = await async_client.create_url_download_submission(
+            "https://example.org/a.zip", idempotency_key="k-d"
+        )
+        assert a.uuid == b.uuid
+        with pytest.raises(IdempotencyKeyReusedError):
+            await async_client.create_url_download_submission(
+                "https://example.org/a.zip", private=True, idempotency_key="k-d"
+            )
+
+    async def test_async_open_in_browser_reused_key_with_another_url_raises_422(
+        self, async_client: AsyncThreatZone
+    ) -> None:
+        await async_client.create_open_in_browser_submission(
+            "https://example.org", idempotency_key="k-o"
+        )
+        with pytest.raises(IdempotencyKeyReusedError) as info:
+            await async_client.create_open_in_browser_submission(
+                "https://example.net", idempotency_key="k-o"
+            )
+        assert info.value.idempotency_key == "k-o"
+
+    async def test_async_reused_key_with_another_body_raises_422(
+        self, async_client: AsyncThreatZone
+    ) -> None:
+        await async_client.create_url_submission("https://example.org", idempotency_key="k-2")
+        with pytest.raises(IdempotencyKeyReusedError) as info:
+            await async_client.create_url_submission("https://example.net", idempotency_key="k-2")
+        assert info.value.idempotency_key == "k-2" and info.value.status_code == 422
+        assert isinstance(info.value, UnprocessableEntityError)
+        assert info.value.code == "IDEMPOTENCY_KEY_REUSED"
+
+    async def test_async_timeout_error_carries_the_key(
+        self, async_timeout_client: AsyncThreatZone
+    ) -> None:
+        with pytest.raises(TimeoutError) as info:
+            await async_timeout_client.analyze_artifact("u1", "a1")
+        assert info.value.idempotency_key is not None
+
+    async def test_async_download_url_sends_no_key(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await _download_and_close(async_recorder)
+        assert "Idempotency-Key" not in async_recorder.last.headers
+
+    @pytest.mark.parametrize(("call", "path"), CANONICAL_PATHS)
+    async def test_async_canonical_paths(
+        self, call: str, path: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CALLS[call](async_recorder)
+        expected = path.format(uuid=async_recorder.uuid, url_uuid=async_recorder.url_uuid)
+        assert async_recorder.last.url.path == expected
+
+    async def test_async_url_download_sends_password(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_download_submission(
+            "https://example.org/a.zip", password="infected"
+        )
+        body = json.loads(async_recorder.last.content)
+        assert body["password"] == "infected" and "archivePassword" not in body
+        assert body["mode"] == "submit"
+
+    async def test_async_download_url_sends_no_submit_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await _download_and_close(async_recorder)
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org/file.bin",
+            "mode": "return",
+        }
+
+    async def test_async_removed_keywords(self) -> None:
+        assert (
+            "safe_browsing"
+            not in inspect.signature(AsyncThreatZone.create_url_submission).parameters
+        )
+        assert (
+            "auto_select_environment"
+            not in inspect.signature(AsyncThreatZone.create_open_in_browser_submission).parameters
+        )
+        assert (
+            "archive_password"
+            not in inspect.signature(AsyncThreatZone.create_url_download_submission).parameters
+        )
+
+    @pytest.mark.parametrize(("method", "old", "new"), RENAMED_QUERY_KEYWORDS)
+    async def test_async_renamed_query_keywords(self, method: str, old: str, new: str) -> None:
+        parameters = inspect.signature(getattr(AsyncThreatZone, method)).parameters
+        assert old not in parameters and new in parameters
+
+    async def test_async_url_metafields_accept_a_list_and_drop_none(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_submission(
+            "https://example.org",
+            metafields=[{"key": "timeout", "value": 120}, {"key": "device_preset", "value": None}],
+        )
+        assert json.loads(async_recorder.last.content)["metafields"] == {"timeout": 120}
+
+    async def test_async_url_submission_sends_no_removed_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_submission("https://example.org")
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org",
+            "private": False,
+        }
+
+    async def test_async_open_in_browser_sends_no_removed_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_open_in_browser_submission(
+            "https://example.org", metafields={"timeout": 120, "x": None}
+        )
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org",
+            "private": False,
+            "metafields": {"timeout": 120},
+        }
+
+    async def test_async_json_metafields_keep_an_empty_string(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.analyze_artifact(
+            async_recorder.uuid,
+            async_recorder.artifact_id,
+            metafields={"timeout": 120, "a": "", "b": None},
+        )
+        assert json.loads(async_recorder.last.content)["metafields"] == {"timeout": 120, "a": ""}
+
+    async def test_async_multipart_metafields_drop_none_and_keep_an_empty_string(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_sandbox_submission(
+            b"MZ",
+            metafields=[
+                {"key": "timeout", "value": 120},
+                {"key": "a", "value": ""},
+                {"key": "b", "value": None},
+            ],
+        )
+        content = async_recorder.last.content
+        assert b'name="metafields"\r\n\r\n{"timeout": 120, "a": ""}\r\n' in content
+
+    @pytest.mark.parametrize(("call", "name", "value"), QUERY_RENAMES)
+    async def test_async_query_names(
+        self, call: str, name: str, value: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CALLS[call](async_recorder)
+        assert async_recorder.last.url.params[name] == value
+
+    async def test_async_ioc_types_repeat(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.get_iocs(async_recorder.uuid, types=["domain", "url"])
+        params = async_recorder.last.url.params
+        assert params.get_list("types") == ["domain", "url"] and "type" not in params
+
+    @pytest.mark.parametrize("method", ["create_static_submission", "create_cdr_submission"])
+    async def test_async_dynamic_mimetype_check_field_name(
+        self, method: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await getattr(async_recorder.client, method)(b"MZ", dynamic_mimetype_check=False)
+        assert b'name="dynamicMimetypeCheck"' in async_recorder.last.content
+        assert b'name="dynamic_mimetype_check"' not in async_recorder.last.content
+
+    async def test_async_metafield_scan_types(self) -> None:
+        assert get_args(MetafieldScanType) == (
+            "sandbox",
+            "static",
+            "cdr",
+            "url_analysis",
+            "open_in_browser",
+        )
+        hints = get_type_hints(AsyncThreatZone.get_metafields)
+        assert hints["scan_type"] == MetafieldScanType | None

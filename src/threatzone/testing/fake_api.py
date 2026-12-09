@@ -62,6 +62,7 @@ _BEHAVIOUR_INDEX_KEYS: frozenset[str] = frozenset(
         "toTimestamp",
         "syscallLineFrom",
         "syscallLineTo",
+        "search",
         "text",
         "sort",
     }
@@ -107,8 +108,13 @@ _QUOTA_CHECKED_ROUTES: frozenset[str] = frozenset(
     }
 )
 
+_IDEMPOTENT_CREATE_ROUTES: frozenset[str] = frozenset(
+    {"create_url_analysis", "create_open_in_browser", "url_download", "analyze_artifact"}
+)
+
 _URL_DOWNLOAD_MODES: frozenset[str] = frozenset({"submit", "return"})
 _URL_DOWNLOAD_SUBMIT_ONLY_FIELDS: tuple[str, ...] = (
+    "password",
     "archivePassword",
     "environment",
     "autoSelectEnvironment",
@@ -246,6 +252,29 @@ def _paged(request: httpx.Request, page: BaseModel | dict[str, Any]) -> httpx.Re
     return _json_payload(body)
 
 
+def _request_fingerprint(request: httpx.Request, match: RouteMatch) -> str:
+    """The digest of the path parameters and the JSON body of a create request."""
+    try:
+        body: Any = json.loads(request.content.decode("utf-8") or "null")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        body = request.content.hex()
+    canonical = json.dumps({"params": match.params, "body": body}, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _replay(stored: tuple[str, httpx.Response], fingerprint: str) -> httpx.Response:
+    """The stored response of a key, or ``422 IDEMPOTENCY_KEY_REUSED`` for another request."""
+    stored_fingerprint, response = stored
+    if stored_fingerprint != fingerprint:
+        return _error(
+            422,
+            "Unprocessable Entity",
+            "The Idempotency-Key was sent before with a different request.",
+            "IDEMPOTENCY_KEY_REUSED",
+        )
+    return httpx.Response(response.status_code, content=response.content, headers=response.headers)
+
+
 def _error(
     status_code: int,
     error: str,
@@ -337,6 +366,7 @@ class FakeThreatZoneAPI:
         self._quota_retry_after: int | None = None
         self._forced_next: dict[str, str] = {}
         self._scenario_uuids: dict[str, str] = {}
+        self._idempotency: dict[tuple[str, str], tuple[str, httpx.Response]] = {}
         self._transport = httpx.MockTransport(self._handle)
 
     @property
@@ -372,6 +402,7 @@ class FakeThreatZoneAPI:
         self._quota_retry_after = None
         self._forced_next.clear()
         self._scenario_uuids.clear()
+        self._idempotency.clear()
 
     @property
     def last_request(self) -> httpx.Request:
@@ -600,11 +631,12 @@ class FakeThreatZoneAPI:
         final_url: str | None = None,
         screenshot_available: bool = True,
         threat_analysis_summary: str = "Phishing kit detected",
-        safe_browsing: bool = False,
+        session_started: bool = False,
         device_preset_id: str | None = None,
         session_duration_seconds: int | None = None,
     ) -> None:
-        """Seed a URL-submission scenario keyed by its URL string."""
+        """Seed a URL-submission scenario keyed by its URL string. ``session_started`` seeds a
+        running browser session; a URL created through the API always starts one."""
         submission_uuid = _deterministic_uuid(f"url::{url}")
         sha = _deterministic_sha256(f"url::{url}")
         state = SubmissionState(
@@ -622,7 +654,7 @@ class FakeThreatZoneAPI:
             threat_analysis_summary=threat_analysis_summary,
             artifact_ids=[f"art-{submission_uuid[:8]}-1"],
             media_ids=[f"media-{submission_uuid[:8]}-1"],
-            safe_browsing=safe_browsing,
+            session_started=session_started,
             session_device_preset_id=device_preset_id,
             session_device_preset_name=_responses.device_preset_name_for(device_preset_id),
             session_duration_seconds=session_duration_seconds,
@@ -863,11 +895,19 @@ class FakeThreatZoneAPI:
                 f"No handler for route: {match.name}",
                 "NOT_FOUND",
             )
+        store_key = self._idempotency_store_key(request, match)
+        fingerprint = "" if store_key is None else _request_fingerprint(request, match)
+        if store_key is not None:
+            stored = self._idempotency.get(store_key)
+            if stored is not None:
+                return _replay(stored, fingerprint)
         if match.name in _QUOTA_CHECKED_ROUTES:
             quota_error = self._quota_check()
             if quota_error is not None:
                 return quota_error
         response = handler(request, match)
+        if store_key is not None and response.is_success:
+            self._idempotency[store_key] = (fingerprint, response)
         if not response.is_success or match.name not in LIST_ROUTES:
             return response
         response = _array_envelope(response)
@@ -875,6 +915,21 @@ class FakeThreatZoneAPI:
         if forced is not None:
             response = _with_body(response, {**_response_body(response), "next": forced})
         return response
+
+    def _idempotency_store_key(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> tuple[str, str] | None:
+        """The store key of a create request with an ``Idempotency-Key``. A URL download in
+        return mode creates no submission, so it has none."""
+        key = request.headers.get("idempotency-key")
+        if not key or match.name not in _IDEMPOTENT_CREATE_ROUTES:
+            return None
+        if (
+            match.name == "url_download"
+            and (self._json_body(request) or {}).get("mode") == "return"
+        ):
+            return None
+        return match.name, key
 
     def _handlers(self) -> dict[str, Callable[[httpx.Request, RouteMatch], httpx.Response]]:
         return {
@@ -1047,7 +1102,21 @@ class FakeThreatZoneAPI:
             raise _BadQueryParam(key)
         return [int(part) for part in parts]
 
-    def _behaviour_filter(self, query: dict[str, list[str]]) -> _responses.BehaviourFilter:
+    @staticmethod
+    def _search_text(query: dict[str, list[str]], alias: str) -> str | None:
+        """The ``search`` value, or the value of its old name ``alias``."""
+        return FakeThreatZoneAPI._first(query, "search") or FakeThreatZoneAPI._first(query, alias)
+
+    @staticmethod
+    def _repeated(query: dict[str, list[str]], key: str) -> list[str] | None:
+        """Read a multi-value filter sent as repeated keys, as a comma list, or both."""
+        if key not in query:
+            return None
+        return [part for raw in query[key] for part in raw.split(",") if part]
+
+    def _behaviour_filter(
+        self, query: dict[str, list[str]], *, free_text: bool = True
+    ) -> _responses.BehaviourFilter:
         return _responses.BehaviourFilter(
             event_type=self._first(query, "type"),
             pid=self._int(query, "pid"),
@@ -1064,7 +1133,7 @@ class FakeThreatZoneAPI:
             to_timestamp=self._float(query, "toTimestamp"),
             syscall_line_from=self._int(query, "syscallLineFrom"),
             syscall_line_to=self._int(query, "syscallLineTo"),
-            text=self._first(query, "text"),
+            text=self._search_text(query, "text") if free_text else None,
             fields={
                 key[len("field.") :]: values
                 for key, values in query.items()
@@ -1238,8 +1307,10 @@ class FakeThreatZoneAPI:
         self, request: httpx.Request, match: RouteMatch
     ) -> httpx.Response:
         del request
-        scan_type = match.params["scan_type"]
-        if scan_type not in {"sandbox", "static", "cdr", "url", "open_in_browser"}:
+        scan_type = (
+            "url_analysis" if match.params["scan_type"] == "url" else match.params["scan_type"]
+        )
+        if scan_type not in {"sandbox", "static", "cdr", "url_analysis", "open_in_browser"}:
             return _error(
                 400,
                 "Bad Request",
@@ -1445,7 +1516,9 @@ class FakeThreatZoneAPI:
 
     @staticmethod
     def _apply_url_options(state: SubmissionState, payload: dict[str, Any]) -> None:
-        """Record the create-time session options the SDK sent."""
+        """Start the browser session and record the create-time session options the SDK
+        sent. Every URL analysis starts the browser session."""
+        state.session_started = True
         metafields = payload.get("metafields")
         if isinstance(metafields, dict):
             state.metafields = dict(metafields)
@@ -1465,8 +1538,6 @@ class FakeThreatZoneAPI:
             duration = configurations.get("sessionDurationSeconds")
             if isinstance(duration, int):
                 state.session_duration_seconds = duration
-
-        state.safe_browsing = payload.get("safeBrowsing") is True
 
     def _handle_create_open_in_browser(
         self, request: httpx.Request, match: RouteMatch
@@ -1691,7 +1762,7 @@ class FakeThreatZoneAPI:
         if grade is not None and not set(grade) <= _responses.IOC_GRADE_FILTERS:
             raise _BadQueryParam("grade")
         return _responses.IocQuery(
-            type=self._first(query, "type"),
+            types=self._repeated(query, "types") or self._repeated(query, "type"),
             tier=self._first(query, "tier"),
             source=source,
             grade=grade,
@@ -2059,7 +2130,7 @@ class FakeThreatZoneAPI:
         try:
             query = self._query(request)
             first = self._int(query, "first")
-            behaviour_filter = self._behaviour_filter(query)
+            behaviour_filter = self._behaviour_filter(query, free_text=False)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
         facet_field = self._first(query, "field")
@@ -2076,7 +2147,7 @@ class FakeThreatZoneAPI:
                 state,
                 facet_field=facet_field,
                 behaviour_filter=behaviour_filter,
-                contains=self._first(query, "contains"),
+                contains=self._search_text(query, "contains"),
                 first=first,
             )
         )
@@ -2094,13 +2165,14 @@ class FakeThreatZoneAPI:
         limited = self._heavy_route_limit()
         if limited is not None:
             return limited
-        texts = self._query(request).get("text", [])
+        query = self._query(request)
+        texts = query.get("search") or query.get("text", [])
         if not 1 <= len(texts) <= _BEHAVIOUR_MATCH_TEXTS_MAX:
             return self._bad_query_param(
-                "text", f"text must have 1 to {_BEHAVIOUR_MATCH_TEXTS_MAX} values"
+                "search", f"search must have 1 to {_BEHAVIOUR_MATCH_TEXTS_MAX} values"
             )
         if any(not 2 <= len(text) <= 260 for text in texts):
-            return self._bad_query_param("text", "each text must have 2 to 260 characters")
+            return self._bad_query_param("search", "each search must have 2 to 260 characters")
         if not state.behaviour_index_ready:
             return self._behaviour_indexing_error()
         return _json(_responses.build_behaviour_matches(state, texts))
@@ -2155,9 +2227,9 @@ class FakeThreatZoneAPI:
             page_size = self._page_size(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        text = (self._first(query, "query") or "").strip()
+        text = (self._search_text(query, "query") or "").strip()
         if not 3 <= len(text) <= 200:
-            return self._bad_query_param("query", "query must be 3 to 200 characters")
+            return self._bad_query_param("search", "search must be 3 to 200 characters")
         failed_only = self._first(query, "failedOnly")
         if failed_only not in (None, "true", "false"):
             return self._bad_query_param("failedOnly", "failedOnly must be true or false")

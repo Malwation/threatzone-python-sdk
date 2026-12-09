@@ -94,7 +94,7 @@ _SYNC_REPORT_ROUTES = [
         id="behaviour-match",
     ),
     pytest.param(
-        lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile"),
+        lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile"),
         id="syscall-search",
     ),
     pytest.param(lambda client, uuid: client.download_behaviour(uuid), id="download-behaviour"),
@@ -129,7 +129,7 @@ _ASYNC_REPORT_ROUTES = [
         id="behaviour-match",
     ),
     pytest.param(
-        lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile"),
+        lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile"),
         id="syscall-search",
     ),
     pytest.param(lambda client, uuid: client.download_behaviour(uuid), id="download-behaviour"),

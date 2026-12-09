@@ -94,7 +94,7 @@ def _submission_key(key: str | None) -> str:
 
 
 def _keyed_error(error: ThreatZoneError, key: str) -> ThreatZoneError:
-    """The error of a file submission, carrying the key it sent."""
+    """The error of a create request, carrying the key it sent."""
     if isinstance(error, (TimeoutError, ConnectionError)):
         error = type(error)(
             f"{error.message} To send it again without creating a second submission, "
@@ -102,6 +102,29 @@ def _keyed_error(error: ThreatZoneError, key: str) -> ThreatZoneError:
         )
     error.idempotency_key = key
     return error
+
+
+def _normalize_metafields(
+    metafields: Mapping[str, Any] | list[dict[str, Any]] | None,
+) -> dict[str, Any] | None:
+    """The metafields as the object map that the API reads, without ``None`` values.
+
+    The input is a map, or a list of ``{"key": ..., "value": ...}`` objects. An empty string
+    stays, because it can be a listed option of a metafield.
+    """
+    if metafields is None:
+        return None
+    if isinstance(metafields, Mapping):
+        items = list(metafields.items())
+    elif isinstance(metafields, list):
+        items = []
+        for item in metafields:
+            if not isinstance(item, dict) or "key" not in item:
+                raise TypeError("metafields list items must be dicts with at least a 'key' field")
+            items.append((str(item["key"]), item.get("value")))
+    else:
+        raise TypeError("metafields must be a dict or a list of {'key', 'value'} objects")
+    return {key: value for key, value in items if value is not None}
 
 
 def _transport_error(error: httpx.TransportError) -> ConnectionError:
@@ -200,30 +223,13 @@ class BaseClient:
 
         data: dict[str, Any] = {}
         for key, value in fields.items():
+            if key == "metafields":
+                value = _normalize_metafields(value)
             if value is None:
-                continue
-            if key == "metafields" and isinstance(value, list):
-                # Accept both formats:
-                # - {"timeout": 120, "internet_connection": True}
-                # - [{"key": "timeout", "value": 120}, ...]
-                # Normalize to the object-map format expected by the Public API.
-                normalized: dict[str, Any] = {}
-                for item in value:
-                    if not isinstance(item, dict) or "key" not in item:
-                        raise TypeError(
-                            "metafields list items must be dicts with at least a 'key' field"
-                        )
-                    k = str(item["key"])
-                    normalized[k] = item.get("value")
-                import json
-
-                data[key] = json.dumps(normalized)
                 continue
             if isinstance(value, bool):
                 data[key] = str(value).lower()
             elif isinstance(value, (list, dict)):
-                import json
-
                 data[key] = json.dumps(value)
             else:
                 data[key] = str(value)
@@ -351,13 +357,29 @@ class SyncHTTPClient(BaseClient):
         finally:
             self._cleanup_files(files)
 
-    def post_submission(
-        self, path: str, multipart: Mapping[str, Any], idempotency_key: str | None
+    def post_keyed(
+        self,
+        path: str,
+        *,
+        idempotency_key: str | None,
+        json: Any | None = None,
+        multipart: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """POST a file submission with its ``Idempotency-Key``; an error carries the key."""
+        """POST a create request with its ``Idempotency-Key``; an error carries the key.
+
+        ``multipart`` is the result of ``_build_multipart_data()``. A new UUID4 is the key
+        when ``idempotency_key`` is ``None``.
+        """
         key = _submission_key(idempotency_key)
         try:
-            return self.post(path, **multipart, headers={IDEMPOTENCY_KEY_HEADER: key})
+            return self.post(
+                path,
+                json=json,
+                **(multipart or {}),
+                headers={IDEMPOTENCY_KEY_HEADER: key},
+                timeout=timeout,
+            )
         except ThreatZoneError as error:
             keyed = _keyed_error(error, key)
             if keyed is error:
@@ -543,13 +565,29 @@ class AsyncHTTPClient(BaseClient):
         finally:
             self._cleanup_files(files)
 
-    async def post_submission(
-        self, path: str, multipart: Mapping[str, Any], idempotency_key: str | None
+    async def post_keyed(
+        self,
+        path: str,
+        *,
+        idempotency_key: str | None,
+        json: Any | None = None,
+        multipart: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """POST a file submission with its ``Idempotency-Key``; an error carries the key."""
+        """POST a create request with its ``Idempotency-Key``; an error carries the key.
+
+        ``multipart`` is the result of ``_build_multipart_data()``. A new UUID4 is the key
+        when ``idempotency_key`` is ``None``.
+        """
         key = _submission_key(idempotency_key)
         try:
-            return await self.post(path, **multipart, headers={IDEMPOTENCY_KEY_HEADER: key})
+            return await self.post(
+                path,
+                json=json,
+                **(multipart or {}),
+                headers={IDEMPOTENCY_KEY_HEADER: key},
+                timeout=timeout,
+            )
         except ThreatZoneError as error:
             keyed = _keyed_error(error, key)
             if keyed is error:

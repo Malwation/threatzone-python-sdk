@@ -165,7 +165,7 @@ def seed_interactive_url_session(
         final_url=url,
         screenshot_available=True,
         threat_analysis_summary="Credential harvesting form",
-        safe_browsing=True,
+        session_started=True,
         device_preset_id=device_preset_id,
         session_duration_seconds=session_duration_seconds,
     )

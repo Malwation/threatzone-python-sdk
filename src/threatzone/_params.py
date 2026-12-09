@@ -62,7 +62,7 @@ def behaviour_filter_params(
 
 def syscall_search_params(
     *,
-    query: str,
+    search: str,
     pids: Sequence[int] | None,
     failed_only: bool | None,
     apis: Sequence[str] | None,
@@ -71,7 +71,7 @@ def syscall_search_params(
 ) -> dict[str, Any]:
     """Build the syscall search parameters. Unset parameters are left out."""
     params: dict[str, Any] = {
-        "query": query,
+        "search": search,
         "pids": _join("pids", pids),
         "failedOnly": None if failed_only is None else str(failed_only).lower(),
         "apis": _join("apis", apis),
@@ -82,11 +82,11 @@ def syscall_search_params(
 
 
 def behaviour_match_params(texts: str | Sequence[str]) -> dict[str, Any]:
-    """Build the behaviour match parameters. Each text is one ``text`` parameter."""
+    """Build the behaviour match parameters. Each text is one ``search`` parameter."""
     values = [texts] if isinstance(texts, str) else list(texts)
     if not values:
         raise ValueError("texts must not be empty.")
-    return {"text": values}
+    return {"search": values}
 
 
 def _bool(value: bool | None) -> str | None:
@@ -133,7 +133,7 @@ def indicator_params(
 
 def ioc_params(
     *,
-    type: str | None,
+    types: Sequence[str] | None,
     tier: str | None,
     source: Sequence[str] | None,
     grade: Sequence[str] | None,
@@ -150,7 +150,7 @@ def ioc_params(
     """Build the ``/iocs`` parameters. Unset parameters are left out."""
     return _drop_unset(
         {
-            "type": type,
+            "types": _repeat("types", types),
             "tier": tier,
             "source": _join("source", source),
             "grade": _join("grade", grade),
@@ -281,7 +281,7 @@ def behaviour_page_params(
     *,
     page: int | None,
     page_size: int | None,
-    text: str | None,
+    search: str | None,
     sort: str | None,
     event_ids: Sequence[int] | None,
     pids: Sequence[int] | None,
@@ -296,7 +296,7 @@ def behaviour_page_params(
     syscall_line_to: int | None,
     fields: Mapping[str, str | Sequence[str]] | None,
 ) -> dict[str, Any]:
-    """Build the ``/behaviours`` page, index filter, ``text`` and ``sort`` parameters."""
+    """Build the ``/behaviours`` page, index filter, ``search`` and ``sort`` parameters."""
     params = page_params(page=page, page_size=page_size)
     params.update(
         behaviour_filter_params(
@@ -314,7 +314,7 @@ def behaviour_page_params(
             fields=fields,
         )
     )
-    return {**params, **_drop_unset({"text": text, "sort": sort})}
+    return {**params, **_drop_unset({"search": search, "sort": sort})}
 
 
 def _attribution(attribution: Sequence[str] | None) -> str | None:

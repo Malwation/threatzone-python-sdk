@@ -93,6 +93,7 @@ from .config import (
     EnvironmentOption,
     MetafieldOption,
     Metafields,
+    MetafieldScanType,
 )
 from .downloads import (
     AsyncUrlDownloadFile,
@@ -430,6 +431,7 @@ __all__ = [
     "MetafieldOption",
     "ApiVersion",
     "Metafields",
+    "MetafieldScanType",
     # Downloads
     "IocExportFormat",
     "MediaFile",

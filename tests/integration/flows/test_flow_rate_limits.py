@@ -38,7 +38,7 @@ def _submit(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
             lambda client, uuid: client.get_behaviour_matches(uuid, "dropped.exe"), id="match"
         ),
         pytest.param(
-            lambda client, uuid: client.search_syscalls(uuid, query="NtReadFile"),
+            lambda client, uuid: client.search_syscalls(uuid, search="NtReadFile"),
             id="syscall-search",
         ),
         pytest.param(lambda client, uuid: client.get_network_endpoints(uuid), id="endpoints"),

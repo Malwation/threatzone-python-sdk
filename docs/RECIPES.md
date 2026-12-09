@@ -184,8 +184,8 @@ analyse_url("https://example-phish.test/login")
 
 **Interactive session and scoring.**
 
-Pass `safe_browsing=True` to run an interactive browser session alongside the analysis.
-Poll `get_url_analysis_session()` for the viewer link, then read the scored report.
+Every URL analysis starts an interactive browser session. Poll `get_url_analysis_session()`
+for the viewer link, then read the scored report.
 
 ```python
 presets = client.get_device_presets()
@@ -194,7 +194,6 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     url,
     private=True,
-    safe_browsing=True,
     metafields={"timeout": 240, "device_preset": mobile.id},
     configurations={"networkConfig": "<network-config-id>"},
 )
@@ -756,8 +755,8 @@ can be disabled per request. The SDK shape mirrors the API wire shape:
 |---|---|---|
 | `create_sandbox_submission` | `metafields={"dynamic_mimetype_check": ...}` | `metafields.dynamic_mimetype_check` |
 | `create_open_in_browser_submission` | `metafields={"dynamic_mimetype_check": ...}` | `metafields.dynamic_mimetype_check` |
-| `create_static_submission` | `dynamic_mimetype_check=...` | top-level form field |
-| `create_cdr_submission` | `dynamic_mimetype_check=...` | top-level form field |
+| `create_static_submission` | `dynamic_mimetype_check=...` | top-level form field `dynamicMimetypeCheck` |
+| `create_cdr_submission` | `dynamic_mimetype_check=...` | top-level form field `dynamicMimetypeCheck` |
 
 For archive and email submissions, only the outer container filename is
 canonicalised &mdash; the in-archive `entrypoint` string is forwarded verbatim.
@@ -874,9 +873,8 @@ with ThreatZone(api_key="<your-api-key>") as client:
   is ignored (the server logs a warning but the request succeeds).
 - Unknown extensions fall back to your plan's default OS, so the call never fails just
   because the file type is unrecognised.
-- The same kwarg is accepted by `create_open_in_browser_submission()` for API symmetry;
-  since there's no file to route on, OIB always falls back to the plan's default
-  `open_in_browser` OS.
+- `create_open_in_browser_submission()` has no `auto_select_environment`: it has no file to
+  route on, so it uses the `open_in_browser` OS of the plan unless you pass `environment`.
 
 ---
 
@@ -934,7 +932,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
     try:
         created = client.create_url_download_submission(
             "https://cdn.example.com/tools/setup.zip",
-            archive_password="s3cret",
+            password="s3cret",
             auto_select_environment=True,
         )
         print(created.uuid, created.filename, created.sha256, created.final_url)

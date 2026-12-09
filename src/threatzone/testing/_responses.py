@@ -373,7 +373,7 @@ FAKE_URL_DOWNLOAD_BYTES = b"FAKE-URL-DOWNLOAD-BYTES"
 def build_url_download_submission(
     state: SubmissionState, *, final_url: str, mimetype: str
 ) -> UrlDownloadSubmission:
-    """Build the ``mode: "submit"`` response of ``POST /submissions/url_download``."""
+    """Build the ``mode: "submit"`` response of ``POST /submissions/url-download``."""
     return UrlDownloadSubmission.model_validate(
         {
             "uuid": state.uuid,
@@ -540,7 +540,7 @@ _GRADE_ORDER: dict[str | None, int] = {"high": 0, "medium": 1, "low": 2, None: 3
 class IocQuery:
     """The ``/iocs`` filters that the fake API applies."""
 
-    type: str | None = None
+    types: list[str] | None = None
     tier: str | None = None
     source: list[str] | None = None
     grade: list[str] | None = None
@@ -652,11 +652,10 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
 
 def _ioc_matches(state: SubmissionState, item: dict[str, Any], query: IocQuery) -> bool:
     item_type = item["type"]
-    if query.type == "file":
-        if item_type != "file" and item_type not in _HASH_IOC_TYPES:
+    if query.types is not None:
+        file_types = _HASH_IOC_TYPES | {"file"} if "file" in query.types else set()
+        if item_type not in set(query.types) | file_types:
             return False
-    elif query.type and item_type != query.type:
-        return False
     if query.tier == "strings":
         return False
     if query.source is not None and not set(query.source) & set(item["sources"]):
@@ -690,7 +689,7 @@ def build_iocs_response(
     """Build the paginated IoC list response. Every seeded IoC is in the ``ioc`` tier, has an
     IoC row and is exported; no seeded IoC is labelled."""
     if query is None:
-        query = IocQuery(type=type_filter, tier=tier_filter)
+        query = IocQuery(types=[type_filter] if type_filter else None, tier=tier_filter)
     all_items = _ioc_items(state, query.group)
     items = [item for item in all_items if _ioc_matches(state, item, query)]
     if query.sort == "grade":
@@ -2969,7 +2968,7 @@ def build_metafields_for(scan_type: str) -> list[MetafieldOption]:
         "sandbox": metafields.sandbox,
         "static": metafields.static,
         "cdr": metafields.cdr,
-        "url": metafields.url_analysis,
+        "url_analysis": metafields.url_analysis,
         "open_in_browser": metafields.open_in_browser,
     }
     return mapping.get(scan_type, [])

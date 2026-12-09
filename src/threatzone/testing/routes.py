@@ -2,7 +2,8 @@
 
 Handles only the path component (the host is matched up-front by the
 fake_api.FakeThreatZoneAPI). Each route is a compiled regex against the path
-suffix below ``/public-api``.
+suffix below ``/public-api``. A route with an old path matches the canonical path and
+the old path under one name, as the API keeps the old path as an alias.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ),
     ("get_environments", re.compile(r"^/config/environments$")),
     ("get_device_presets", re.compile(r"^/config/device-presets$")),
-    ("list_network_configs", re.compile(r"^/v1/network-configs$")),
+    ("list_network_configs", re.compile(r"^/(?:v1/)?network-configs$")),
     ("list_submissions", re.compile(r"^/submissions$")),
     (
         "search_by_sha256",
@@ -291,9 +292,12 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
     ("create_sandbox", re.compile(r"^/submissions/sandbox$")),
     ("create_static", re.compile(r"^/submissions/static$")),
     ("create_cdr", re.compile(r"^/submissions/cdr$")),
-    ("create_url_analysis", re.compile(r"^/submissions/url_analysis$")),
-    ("create_open_in_browser", re.compile(r"^/submissions/open_in_browser$")),
-    ("url_download", re.compile(r"^/submissions/url_download$")),
+    ("create_url_analysis", re.compile(r"^/submissions/(?:url-analysis|url_analysis)$")),
+    (
+        "create_open_in_browser",
+        re.compile(r"^/submissions/(?:open-in-browser|open_in_browser)$"),
+    ),
+    ("url_download", re.compile(r"^/submissions/(?:url-download|url_download)$")),
     (
         "analyze_artifact",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)/analyze$"),
@@ -312,7 +316,9 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "restart_url_analysis",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/restart/url_analysis$"),
+        re.compile(
+            rf"^/submissions/(?P<uuid>{_UUID})/(?:url-analysis/restart|restart/url_analysis)$"
+        ),
     ),
     (
         "regenerate_ai_report",

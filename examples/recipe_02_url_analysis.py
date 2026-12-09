@@ -59,7 +59,6 @@ def main(client: ThreatZone, url: str) -> UrlAnalysisResponse:
     created = client.create_url_submission(
         url,
         private=True,
-        safe_browsing=True,
         metafields=metafields,
     )
     print(f"Created URL submission {created.uuid}")

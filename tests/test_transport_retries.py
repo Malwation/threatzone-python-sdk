@@ -434,10 +434,17 @@ class TestSubmissionIdempotencyKey:
             client.create_sandbox_submission(b"MZ", idempotency_key="order-42")
         assert seen[0].headers["Idempotency-Key"] == "order-42"
 
-    def test_other_posts_send_no_key(self) -> None:
-        handler, seen = _sequence(_json(200, _CREATED))
+    def test_url_submission_retry_reuses_the_key(self) -> None:
+        handler, seen = _sequence(httpx.ConnectError("refused"), _json(201, _CREATED))
         with _sync(handler) as client:
             client.create_url_submission("https://www.example.org/")
+        assert len(seen) == 2
+        assert seen[0].headers["Idempotency-Key"] == seen[1].headers["Idempotency-Key"]
+
+    def test_other_posts_send_no_key(self) -> None:
+        handler, seen = _sequence(_json(200, {"message": "URL report restart initiated"}))
+        with _sync(handler) as client:
+            client.restart_url_analysis("u1")
         assert "Idempotency-Key" not in seen[0].headers
 
     async def test_async_retry_reuses_the_key(self) -> None:

@@ -70,14 +70,17 @@ anyone on the path can then read and change your traffic and your API key.
 
 `max_retries=0` turns retries off.
 
-`create_sandbox_submission()`, `create_static_submission()` and `create_cdr_submission()` send an
-`Idempotency-Key` header: a new UUID4 per call, or the `idempotency_key=` you pass (1 to 128
-characters). An SDK error raised by these calls carries the key as `idempotency_key`. Pass that
-key to send the submission again after a timeout or a server error. If the first request
-succeeded, the server returns its submission instead of creating a second one. While the first
-request still runs, the call raises `SubmissionInProgressError`. If the first request failed, the
-server runs the new one. The server matches the key alone, so a key sent again with a different
-file also returns the first submission.
+Every call that creates a submission sends an `Idempotency-Key` header:
+`create_sandbox_submission()`, `create_static_submission()`, `create_cdr_submission()`,
+`create_url_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and
+`create_url_download_submission()`. The key is a new UUID4 per call, or the `idempotency_key=`
+you pass (1 to 128 characters). An SDK error raised by these calls carries the key as
+`idempotency_key`. Pass that key to send the submission again after a timeout or a server error.
+If the first request succeeded, the server returns its submission instead of creating a second
+one. While the first request still runs, the call raises `SubmissionInProgressError`. If the
+first request failed, the server runs the new one. A key sent again with a different request
+(another file, URL or option) raises `IdempotencyKeyReusedError` (`422 IDEMPOTENCY_KEY_REUSED`).
+`download_url()` creates no submission and sends no key.
 
 ```python
 from threatzone import ConnectionError, InternalServerError, TimeoutError
@@ -196,7 +199,8 @@ submission completes.
 
 ## URL analysis
 
-Submit a URL, open an interactive browser session, then read the scored report.
+Submit a URL, then read the scored report. Every URL analysis starts an interactive browser
+session; poll `get_url_analysis_session()` for the viewer link.
 
 ```python
 # Pick an emulated device. Omit the metafield to use the plan default.
@@ -206,7 +210,6 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     "https://suspicious-landing.example.com/update.php",
     private=True,
-    safe_browsing=True,
     metafields={"timeout": 240, "device_preset": mobile.id},
     configurations={"networkConfig": "<network-config-id>"},
 )
@@ -382,7 +385,7 @@ Submit the file for sandbox analysis:
 ```python
 created = client.create_url_download_submission(
     "https://cdn.example.com/tools/setup.zip",
-    archive_password="s3cret",  # omitted = "infected"
+    password="s3cret",  # omitted or empty = "infected"
     environment="w10_x64",
     private=True,
 )
@@ -401,7 +404,7 @@ with client.download_url("https://cdn.example.com/tools/setup.exe") as download:
     download.save(download.filename)  # "<file_name>.zip"
 ```
 
-`archive_password` exists only in submit mode. It opens an encrypted archive that the URL
+`password` exists only in submit mode. It opens an encrypted archive that the URL
 returns. A wrong password raises `BadRequestError` (`ARCHIVE_PASSWORD_INCORRECT`).
 
 Errors:
@@ -610,7 +613,7 @@ page = client.get_behaviours(
 print(page.total, page.sorted_by, [event.subject for event in page.items])
 
 summary = client.get_behaviour_summary(uuid)  # totals, by type / operation / process, exits
-facets = client.get_behaviour_facets(uuid, "operation", contains="reg", first=20)
+facets = client.get_behaviour_facets(uuid, "operation", search="reg", first=20)
 
 # "Find in events": count the events whose subject contains each text (no case).
 matches = client.get_behaviour_matches(uuid, ["payload.dll", "HKCU\\Software\\Run"])
@@ -621,14 +624,14 @@ for match in matches.items:
         print(first.operation, first.subject)
 
 # Search the raw syscall log page by page.
-result = client.search_syscalls(uuid, query="NtCreateFile", failed_only=True)
+result = client.search_syscalls(uuid, search="NtCreateFile", failed_only=True)
 while True:
     for hit in result.lines:
         print(hit.line, hit.raw)
     if result.next_from_line is None:
         break
     result = client.search_syscalls(
-        uuid, query="NtCreateFile", failed_only=True, after_line=result.next_from_line
+        uuid, search="NtCreateFile", failed_only=True, after_line=result.next_from_line
     )
 
 # Raw files (the plan needs the downloadReport permission).
@@ -650,7 +653,7 @@ file and does not need the index. `get_behaviours()` with an index parameter,
 `search_syscalls()`, `get_killchain()`, `download_behaviour()` and `download_syscalls()` are
 heavy routes: each API token can send 30 heavy-route requests per minute, summed over all heavy
 routes. Above the limit they raise `RateLimitError` with `code == "RATE_LIMIT_EXCEEDED"`, and
-`retry_after` gives the seconds to wait. `get_behaviour_matches()` sends each text as one `text`
+`retry_after` gives the seconds to wait. `get_behaviour_matches()` sends each text as one `search`
 parameter (at most 200 texts, 2 to 260 characters each), so a comma is part of the text.
 `complete` is `False` when the read limit stopped the scan; then the counts are too low. An empty
 list filter (for example `pids=[]`) raises `ValueError` before the SDK sends the request; pass

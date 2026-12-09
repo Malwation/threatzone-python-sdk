@@ -11,7 +11,7 @@ import json
 import math
 from collections.abc import AsyncIterator, Callable, Iterator
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 import httpx
 import pytest
@@ -118,6 +118,97 @@ def mock_response() -> ResponseFactory:
         return httpx.Response(status_code=status_code, content=content, headers=headers or {})
 
     return _create
+
+
+_RECORDER_BASE_URL = "https://test.threat.zone"
+_ClientT = TypeVar("_ClientT", ThreatZone, AsyncThreatZone)
+
+
+class RequestRecorder(Generic[_ClientT]):
+    """A client on ``https://test.threat.zone`` whose ``MockTransport`` records every request
+    and answers with the bodies of the fake API."""
+
+    def __init__(self, fake: FakeThreatZoneAPI, client: _ClientT) -> None:
+        self.fake = fake
+        self.client = client
+
+    @property
+    def last(self) -> httpx.Request:
+        """The last request that the client sent."""
+        return self.fake.last_request
+
+    @property
+    def uuid(self) -> str:
+        """UUID of a completed file submission of the fake."""
+        return self.fake.default_uuid
+
+    @property
+    def artifact_id(self) -> str:
+        """ID of the first artifact of ``uuid``."""
+        return self.fake._states[self.uuid].artifact_ids[0]
+
+    @property
+    def url_uuid(self) -> str:
+        """UUID of a completed URL submission of the fake."""
+        return self.fake.url_uuid
+
+
+@pytest.fixture
+def recorder() -> Iterator[RequestRecorder[ThreatZone]]:
+    """Sync ``RequestRecorder``."""
+    fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
+    http_client = httpx.Client(transport=fake.as_transport())
+    client = ThreatZone(api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client)
+    try:
+        yield RequestRecorder(fake, client)
+    finally:
+        client.close()
+        http_client.close()
+
+
+@pytest.fixture
+async def async_recorder() -> AsyncIterator[RequestRecorder[AsyncThreatZone]]:
+    """Async ``RequestRecorder``."""
+    fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
+    http_client = httpx.AsyncClient(transport=fake.as_transport())
+    client = AsyncThreatZone(
+        api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client
+    )
+    try:
+        yield RequestRecorder(fake, client)
+    finally:
+        await client.close()
+        await http_client.aclose()
+
+
+def _read_timeout(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("The read timed out.", request=request)
+
+
+@pytest.fixture
+def timeout_client() -> Iterator[ThreatZone]:
+    """Sync client whose transport raises ``httpx.ReadTimeout`` on every request."""
+    http_client = httpx.Client(transport=httpx.MockTransport(_read_timeout))
+    client = ThreatZone(api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client)
+    try:
+        yield client
+    finally:
+        client.close()
+        http_client.close()
+
+
+@pytest.fixture
+async def async_timeout_client() -> AsyncIterator[AsyncThreatZone]:
+    """Async client whose transport raises ``httpx.ReadTimeout`` on every request."""
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(_read_timeout))
+    client = AsyncThreatZone(
+        api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client
+    )
+    try:
+        yield client
+    finally:
+        await client.close()
+        await http_client.aclose()
 
 
 # ---------------------------------------------------------------------------

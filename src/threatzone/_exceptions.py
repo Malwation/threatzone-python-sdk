@@ -13,7 +13,7 @@ class ThreatZoneError(Exception):
     """Base exception for all Threat.Zone Python SDK errors.
 
     Attributes:
-        idempotency_key: The ``Idempotency-Key`` that the failed file submission sent, or
+        idempotency_key: The ``Idempotency-Key`` that the failed create request sent, or
             ``None`` for any other call. Pass it as ``idempotency_key=`` to send the same
             submission again: if the first request succeeded, the server returns its
             submission instead of creating a second one.
@@ -238,6 +238,19 @@ class SubmissionInProgressError(ReportUnavailableError):
     runs. Send the submission again later with the same key: once the first request has
     finished, the server returns its submission if it succeeded, and runs the new request if
     it failed.
+    """
+
+
+class UnprocessableEntityError(APIError):
+    """Raised when the server cannot process a valid request (HTTP 422)."""
+
+
+class IdempotencyKeyReusedError(UnprocessableEntityError):
+    """Raised when an ``idempotency_key`` is sent again with a different request.
+
+    The server answers ``422 IDEMPOTENCY_KEY_REUSED`` when the stored request of the key has
+    other options or another file. Use a new key for a new submission. ``idempotency_key``
+    holds the key that the call sent.
     """
 
 
@@ -644,6 +657,10 @@ def raise_for_status(response: httpx.Response) -> None:
             required_report=required_report,
             current_status=current_status,
             available_reports=available_reports,
+        )
+    elif status_code == 422 and body_code == "IDEMPOTENCY_KEY_REUSED":
+        raise IdempotencyKeyReusedError(
+            message, status_code=status_code, response=response, body=body
         )
     elif status_code == 413 and _body_code(body) == "BEHAVIOUR_TOO_LARGE":
         size_bytes = _detail_number(body, "sizeBytes")

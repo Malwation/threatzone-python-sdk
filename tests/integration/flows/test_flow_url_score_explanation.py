@@ -249,9 +249,7 @@ def test_session_metafields_name_the_network_config(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     target = scenarios.seed_phishing_url(fake_api)
-    created = sync_client.create_url_submission(
-        target, safe_browsing=True, configurations={"networkConfig": "cfg1"}
-    )
+    created = sync_client.create_url_submission(target, configurations={"networkConfig": "cfg1"})
     session = sync_client.get_url_analysis_session(created.uuid)
     network_config = session.metafields["network_config"]
     assert (network_config.value, network_config.label, network_config.source) == (

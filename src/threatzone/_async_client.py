@@ -21,6 +21,7 @@ from ._client import (
     _default_wait_timeout,
     _iso_time,
     _may_retry_timeout,
+    _normalize_metafields,
     _timeout_error,
 )
 from ._config import ClientConfig
@@ -104,6 +105,7 @@ from .types import (
     Message,
     MetafieldOption,
     Metafields,
+    MetafieldScanType,
     MitreResponse,
     NetworkConfigListItem,
     NetworkConfigListResponse,
@@ -151,27 +153,7 @@ from .types import (
     YaraRulesResponse,
 )
 
-
-def _normalize_metafields_json(
-    metafields: dict[str, Any] | list[dict[str, Any]] | None,
-) -> dict[str, Any] | None:
-    """Normalize JSON metafields into the object-map format expected by Public API."""
-    if metafields is None:
-        return None
-    if isinstance(metafields, dict):
-        return metafields
-    if not isinstance(metafields, list):
-        raise TypeError("metafields must be a dict or a list of {'key', 'value'} objects")
-
-    normalized: dict[str, Any] = {}
-    for item in metafields:
-        if not isinstance(item, dict) or "key" not in item:
-            raise TypeError("metafields list items must be dicts with at least a 'key' field")
-        normalized[str(item["key"])] = item.get("value")
-    return normalized
-
-
-_URL_DOWNLOAD_PATH = "/submissions/url_download"
+_URL_DOWNLOAD_PATH = "/submissions/url-download"
 
 
 def _sandbox_options_payload(
@@ -185,7 +167,7 @@ def _sandbox_options_payload(
 ) -> dict[str, Any]:
     """Build the JSON body fields that a sandbox run accepts."""
     payload: dict[str, Any] = {"private": private}
-    normalized_metafields = _normalize_metafields_json(metafields)
+    normalized_metafields = _normalize_metafields(metafields)
     if environment is not None:
         payload["environment"] = environment
     if auto_select_environment is not None:
@@ -318,14 +300,15 @@ class AsyncThreatZone:
     # =========================================================================
 
     async def get_metafields(
-        self, scan_type: str | None = None
+        self, scan_type: MetafieldScanType | None = None
     ) -> Metafields | list[MetafieldOption]:
         """
         Get available metafield options.
 
         Args:
-            scan_type: Optional scan type to filter by (sandbox, static, cdr, url).
-                       If not specified, returns all metafields grouped by type.
+            scan_type: Optional scan type to filter by (sandbox, static, cdr,
+                url_analysis, open_in_browser). If not specified, returns all
+                metafields grouped by type.
 
         Returns:
             Metafields object if no scan_type specified, or list of MetafieldOption for specific type.
@@ -349,7 +332,7 @@ class AsyncThreatZone:
 
         Secrets (passwords, VPN file contents) are never returned — only `has_config_file`.
         """
-        page = await self._page("/v1/network-configs", None, NetworkConfigListResponse)
+        page = await self._page("/network-configs", None, NetworkConfigListResponse)
         return page.items
 
     async def iter_network_configs(
@@ -363,7 +346,7 @@ class AsyncThreatZone:
         page.
         """
         params = page_params(page=None, page_size=page_size)
-        path = "/v1/network-configs"
+        path = "/network-configs"
         async for row in aiterate(
             lambda query: self._page(path, query, NetworkConfigListResponse), params
         ):
@@ -427,9 +410,8 @@ class AsyncThreatZone:
                 timeout or a server error. If the first request succeeded, the server
                 returns its submission instead of creating a second one. While the first
                 request still runs, the call raises ``SubmissionInProgressError``. If the
-                first request failed, the server runs the new one. The server matches the
-                key alone, so a key sent again with a different file also returns the
-                first submission.
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -445,6 +427,8 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         extra_fields: dict[str, Any] = {}
         if auto_select_environment is not None:
@@ -460,8 +444,8 @@ class AsyncThreatZone:
             configurations=configurations,
             **extra_fields,
         )
-        response = await self._http.post_submission(
-            "/submissions/sandbox", multipart, idempotency_key
+        response = await self._http.post_keyed(
+            "/submissions/sandbox", idempotency_key=idempotency_key, multipart=multipart
         )
         return SubmissionCreated.model_validate(response.json())
 
@@ -494,9 +478,8 @@ class AsyncThreatZone:
                 timeout or a server error. If the first request succeeded, the server
                 returns its submission instead of creating a second one. While the first
                 request still runs, the call raises ``SubmissionInProgressError``. If the
-                first request failed, the server runs the new one. The server matches the
-                key alone, so a key sent again with a different file also returns the
-                first submission.
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -512,16 +495,18 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         multipart = self._http._build_multipart_data(
             file,
             private=private,
             entrypoint=entrypoint,
             password=password,
-            dynamic_mimetype_check=dynamic_mimetype_check,
+            dynamicMimetypeCheck=dynamic_mimetype_check,
         )
-        response = await self._http.post_submission(
-            "/submissions/static", multipart, idempotency_key
+        response = await self._http.post_keyed(
+            "/submissions/static", idempotency_key=idempotency_key, multipart=multipart
         )
         return SubmissionCreated.model_validate(response.json())
 
@@ -554,9 +539,8 @@ class AsyncThreatZone:
                 timeout or a server error. If the first request succeeded, the server
                 returns its submission instead of creating a second one. While the first
                 request still runs, the call raises ``SubmissionInProgressError``. If the
-                first request failed, the server runs the new one. The server matches the
-                key alone, so a key sent again with a different file also returns the
-                first submission.
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -572,15 +556,19 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         multipart = self._http._build_multipart_data(
             file,
             private=private,
             entrypoint=entrypoint,
             password=password,
-            dynamic_mimetype_check=dynamic_mimetype_check,
+            dynamicMimetypeCheck=dynamic_mimetype_check,
         )
-        response = await self._http.post_submission("/submissions/cdr", multipart, idempotency_key)
+        response = await self._http.post_keyed(
+            "/submissions/cdr", idempotency_key=idempotency_key, multipart=multipart
+        )
         return SubmissionCreated.model_validate(response.json())
 
     async def create_url_submission(
@@ -588,9 +576,9 @@ class AsyncThreatZone:
         url: str,
         *,
         private: bool = False,
-        safe_browsing: bool = False,
-        metafields: dict[str, Any] | None = None,
+        metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         configurations: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
         Create a new URL analysis submission.
@@ -598,15 +586,23 @@ class AsyncThreatZone:
         Args:
             url: URL to analyze. A missing scheme is normalised to http:// server-side.
             private: If True, submission is private to your workspace.
-            safe_browsing: If True, start an interactive browser session alongside
-                the analysis. Retrieve the viewer link with get_url_analysis_session().
-                Sessions are queued when the workspace is at capacity. Default: False.
-            metafields: URL-analysis metafields. Discover the accepted keys with
-                get_metafields("url"). `timeout` sets the session duration in seconds;
-                `device_preset` selects the emulated device (get_device_presets()).
+            metafields: URL-analysis metafields, as a dict map or a list of
+                {"key": ..., "value": ...} objects. The SDK drops a ``None`` value.
+                Discover the accepted keys with get_metafields("url_analysis"). `timeout`
+                sets the session duration in seconds; `device_preset` selects the
+                emulated device (get_device_presets()).
             configurations: Per-scan configuration. `networkConfig` selects an egress
                 profile (list_network_configs()); `sessionDurationSeconds` sets the
                 interactive session duration (30-600, clamped by your plan).
+            idempotency_key: Value of the ``Idempotency-Key`` header, 1 to 128 characters.
+                When it is omitted, the SDK sends a new UUID4 and reuses it on its own
+                retries. An SDK error raised by this call carries the key it sent as
+                ``idempotency_key``. Pass that key to send the submission again after a
+                timeout or a server error. If the first request succeeded, the server
+                returns its submission instead of creating a second one. While the first
+                request still runs, the call raises ``SubmissionInProgressError``. If the
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -618,18 +614,23 @@ class AsyncThreatZone:
                 wait.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
+            SubmissionInProgressError: When a submission with the same ``idempotency_key``
+                is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
+                with the same key: once the first request has finished, the server returns
+                its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
-        payload: dict[str, Any] = {
-            "url": url,
-            "private": private,
-            "safeBrowsing": safe_browsing,
-        }
-        if metafields is not None:
-            payload["metafields"] = metafields
+        payload: dict[str, Any] = {"url": url, "private": private}
+        normalized_metafields = _normalize_metafields(metafields)
+        if normalized_metafields is not None:
+            payload["metafields"] = normalized_metafields
         if configurations is not None:
             payload["configurations"] = configurations
 
-        response = await self._http.post("/submissions/url_analysis", json=payload)
+        response = await self._http.post_keyed(
+            "/submissions/url-analysis", idempotency_key=idempotency_key, json=payload
+        )
         return SubmissionCreated.model_validate(response.json())
 
     async def create_open_in_browser_submission(
@@ -637,10 +638,10 @@ class AsyncThreatZone:
         url: str,
         *,
         environment: str | None = None,
-        auto_select_environment: bool = False,
         metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
         configurations: dict[str, str] | None = None,
+        idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
         Create a new open-in-browser submission.
@@ -649,18 +650,24 @@ class AsyncThreatZone:
 
         Args:
             url: URL to analyze.
-            environment: Optional OS environment key for browser execution.
-                Takes precedence over auto_select_environment.
-            auto_select_environment: When True, server resolves to the plan's
-                open_in_browser default. (No file extension exists for URL
-                submissions, so this is effectively API symmetry with sandbox.)
-                Ignored if `environment` is also set. Default: False.
+            environment: Optional OS environment key for browser execution. When it
+                is not set, the server uses the open_in_browser default of the plan.
             metafields: Optional open_in_browser metafields.
                 You can pass either:
                 - a dict map, e.g. {"timeout": 120}
                 - a list of {"key": ..., "value": ...} objects (will be normalized)
+                The SDK drops a ``None`` value.
             private: If True, submission is private to your workspace.
             configurations: Advanced execution configuration options.
+            idempotency_key: Value of the ``Idempotency-Key`` header, 1 to 128 characters.
+                When it is omitted, the SDK sends a new UUID4 and reuses it on its own
+                retries. An SDK error raised by this call carries the key it sent as
+                ``idempotency_key``. Pass that key to send the submission again after a
+                timeout or a server error. If the first request succeeded, the server
+                returns its submission instead of creating a second one. While the first
+                request still runs, the call raises ``SubmissionInProgressError``. If the
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -672,19 +679,25 @@ class AsyncThreatZone:
                 wait.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
+            SubmissionInProgressError: When a submission with the same ``idempotency_key``
+                is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
+                with the same key: once the first request has finished, the server returns
+                its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         payload: dict[str, Any] = {"url": url, "private": private}
-        normalized_metafields = _normalize_metafields_json(metafields)
+        normalized_metafields = _normalize_metafields(metafields)
         if environment is not None:
             payload["environment"] = environment
-        if auto_select_environment:
-            payload["autoSelectEnvironment"] = auto_select_environment
         if normalized_metafields is not None:
             payload["metafields"] = normalized_metafields
         if configurations is not None:
             payload["configurations"] = configurations
 
-        response = await self._http.post("/submissions/open_in_browser", json=payload)
+        response = await self._http.post_keyed(
+            "/submissions/open-in-browser", idempotency_key=idempotency_key, json=payload
+        )
         return SubmissionCreated.model_validate(response.json())
 
     async def analyze_artifact(
@@ -699,6 +712,7 @@ class AsyncThreatZone:
         entrypoint: str | None = None,
         password: str | None = None,
         configurations: dict[str, str] | None = None,
+        idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
         Analyse a stored artifact of a submission in the sandbox.
@@ -725,6 +739,15 @@ class AsyncThreatZone:
             password: Password for an encrypted archive artifact.
             configurations: Advanced execution configuration options, the same as
                 create_sandbox_submission().
+            idempotency_key: Value of the ``Idempotency-Key`` header, 1 to 128 characters.
+                When it is omitted, the SDK sends a new UUID4 and reuses it on its own
+                retries. An SDK error raised by this call carries the key it sent as
+                ``idempotency_key``. Pass that key to send the submission again after a
+                timeout or a server error. If the first request succeeded, the server
+                returns its submission instead of creating a second one. While the first
+                request still runs, the call raises ``SubmissionInProgressError``. If the
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             SubmissionCreated with the new submission UUID.
@@ -739,6 +762,12 @@ class AsyncThreatZone:
                 wait.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
+            SubmissionInProgressError: When a submission with the same ``idempotency_key``
+                is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
+                with the same key: once the first request has finished, the server returns
+                its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         payload = _sandbox_options_payload(
             environment=environment,
@@ -751,8 +780,10 @@ class AsyncThreatZone:
         if password is not None:
             payload["password"] = password
 
-        response = await self._http.post(
-            f"/submissions/{uuid}/artifacts/{artifact_id}/analyze", json=payload
+        response = await self._http.post_keyed(
+            f"/submissions/{uuid}/artifacts/{artifact_id}/analyze",
+            idempotency_key=idempotency_key,
+            json=payload,
         )
         return SubmissionCreated.model_validate(response.json())
 
@@ -760,13 +791,14 @@ class AsyncThreatZone:
         self,
         url: str,
         *,
-        archive_password: str | None = None,
+        password: str | None = None,
         environment: str | None = None,
         auto_select_environment: bool | None = None,
         metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
         entrypoint: str | None = None,
         configurations: dict[str, str] | None = None,
+        idempotency_key: str | None = None,
     ) -> UrlDownloadSubmission:
         """
         Fetch a file from a URL on the server and submit it for sandbox analysis.
@@ -777,8 +809,8 @@ class AsyncThreatZone:
 
         Args:
             url: The http or https URL of the file.
-            archive_password: Password of an encrypted archive that the URL returns.
-                The server uses ``infected`` when it is not set.
+            password: Password of an encrypted archive that the URL returns. The
+                server uses ``infected`` when it is not set or empty.
             environment: Sandbox environment to use. See get_environments() for options.
                 Takes precedence over auto_select_environment.
             auto_select_environment: ``True`` lets the server pick the environment from
@@ -791,6 +823,15 @@ class AsyncThreatZone:
             entrypoint: Entry point for an archive file.
             configurations: Advanced execution configuration options for the sandbox
                 run. They do not change how the server fetches the URL.
+            idempotency_key: Value of the ``Idempotency-Key`` header, 1 to 128 characters.
+                When it is omitted, the SDK sends a new UUID4 and reuses it on its own
+                retries. An SDK error raised by this call carries the key it sent as
+                ``idempotency_key``. Pass that key to send the submission again after a
+                timeout or a server error. If the first request succeeded, the server
+                returns its submission instead of creating a second one. While the first
+                request still runs, the call raises ``SubmissionInProgressError``. If the
+                first request failed, the server runs the new one. A key sent again with a
+                different request raises ``IdempotencyKeyReusedError``.
 
         Returns:
             UrlDownloadSubmission with the new submission UUID and the facts of the
@@ -799,11 +840,17 @@ class AsyncThreatZone:
         Raises:
             UrlFetchError: When the server cannot fetch the URL. ``code`` tells the cause.
             FileTooLargeError: When the file is larger than the plan file size limit.
-            BadRequestError: When the request is not valid, or ``archive_password`` does
-                not open the archive (``ARCHIVE_PASSWORD_INCORRECT``).
+            BadRequestError: When the request is not valid, or ``password`` does not
+                open the archive (``ARCHIVE_PASSWORD_INCORRECT``).
             PermissionDeniedError: When the plan has no ``urlDownload`` permission.
             RateLimitError: When a submission or API request limit is reached.
             QuotaUnavailableError: When the server cannot check the submission quota.
+            SubmissionInProgressError: When a submission with the same ``idempotency_key``
+                is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
+                with the same key: once the first request has finished, the server returns
+                its submission if it succeeded, and runs the new request if it failed.
+            IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
+                different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         payload = _sandbox_options_payload(
             environment=environment,
@@ -815,11 +862,14 @@ class AsyncThreatZone:
         )
         payload["url"] = url
         payload["mode"] = "submit"
-        if archive_password is not None:
-            payload["archivePassword"] = archive_password
+        if password is not None:
+            payload["password"] = password
 
-        response = await self._http.post(
-            _URL_DOWNLOAD_PATH, json=payload, timeout=URL_DOWNLOAD_TIMEOUT
+        response = await self._http.post_keyed(
+            _URL_DOWNLOAD_PATH,
+            idempotency_key=idempotency_key,
+            json=payload,
+            timeout=URL_DOWNLOAD_TIMEOUT,
         )
         return UrlDownloadSubmission.model_validate(response.json())
 
@@ -1186,7 +1236,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        type: IoCTypeFilter | None = None,
+        types: Sequence[IoCTypeFilter] | None = None,
         tier: IoCTierFilter | None = None,
         source: Sequence[IoCSource] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
@@ -1211,7 +1261,8 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
-            type: Filter by IoC type. ``"file"`` lists the items of files.
+            types: Only IoCs of these types. Sent as a repeated parameter. ``["file"]``
+                lists the items of files.
             tier: ``"ioc"`` for the indicators, ``"strings"`` for the values that only
                 strings found in the files of the submission hold, ``"all"`` for both. The
                 report set is ``"ioc"``. Each item carries its ``tier``.
@@ -1243,11 +1294,11 @@ class AsyncThreatZone:
 
         Raises:
             ServiceUnavailableError: When the server cannot read the IoC rows and the
-                request has one of the IoC row parameters, or ``type="file"`` (HTTP 503,
-                ``STORAGE_UNAVAILABLE``). Retry after ``retry_after`` seconds.
+                request has one of the IoC row parameters, or ``types`` holds ``"file"`` (HTTP
+                503, ``STORAGE_UNAVAILABLE``). Retry after ``retry_after`` seconds.
         """
         params = ioc_params(
-            type=type,
+            types=types,
             tier=tier,
             source=source,
             grade=grade,
@@ -1267,7 +1318,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        type: IoCTypeFilter | None = None,
+        types: Sequence[IoCTypeFilter] | None = None,
         tier: IoCTierFilter | None = None,
         source: Sequence[IoCSource] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
@@ -1286,7 +1337,7 @@ class AsyncThreatZone:
         page.
         """
         params = ioc_params(
-            type=type,
+            types=types,
             tier=tier,
             source=source,
             grade=grade,
@@ -1787,7 +1838,7 @@ class AsyncThreatZone:
         syscall_line_from: int | None = None,
         syscall_line_to: int | None = None,
         fields: Mapping[str, str | Sequence[str]] | None = None,
-        text: str | None = None,
+        search: str | None = None,
         sort: BehaviourEventSort | None = None,
     ) -> BehavioursResponse:
         """
@@ -1825,7 +1876,7 @@ class AsyncThreatZone:
                 The value is the text that the detail contains (the match does not use
                 case), or a list of texts that match as any of. At most 5 values in one
                 request.
-            text: Text that the process name, PIDs, operation, event time or any detail
+            search: Text that the process name, PIDs, operation, event time or any detail
                 value contains (3 to 200 characters). The match does not use case.
             sort: Row order: ``eventId`` (file order) or ``time``. The server sorts by
                 time only when the matching rows are few enough; read ``sorted_by``.
@@ -1847,7 +1898,7 @@ class AsyncThreatZone:
         params = behaviour_page_params(
             page=page,
             page_size=page_size,
-            text=text,
+            search=search,
             sort=sort,
             event_ids=event_ids,
             pids=pids,
@@ -1880,7 +1931,7 @@ class AsyncThreatZone:
         syscall_line_from: int | None = None,
         syscall_line_to: int | None = None,
         fields: Mapping[str, str | Sequence[str]] | None = None,
-        text: str | None = None,
+        search: str | None = None,
         sort: BehaviourEventSort | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[BehaviourEvent]:
@@ -1892,7 +1943,7 @@ class AsyncThreatZone:
         params = behaviour_page_params(
             page=None,
             page_size=page_size,
-            text=text,
+            search=search,
             sort=sort,
             event_ids=event_ids,
             pids=pids,
@@ -1942,7 +1993,7 @@ class AsyncThreatZone:
         uuid: str,
         field: BehaviourFacetField,
         *,
-        contains: str | None = None,
+        search: str | None = None,
         first: int | None = None,
         event_ids: Sequence[int] | None = None,
         pids: Sequence[int] | None = None,
@@ -1968,7 +2019,7 @@ class AsyncThreatZone:
             uuid: Submission UUID.
             field: The field to count: ``operation``, ``type``, ``processName``,
                 ``function`` or ``subject``.
-            contains: Count only the values that contain this text. The match does not
+            search: Count only the values that contain this text. The match does not
                 use case.
             first: Number of values to return, most frequent first (default 200,
                 maximum 2000).
@@ -2009,8 +2060,8 @@ class AsyncThreatZone:
             ValueError: When a list filter is empty. The SDK does not send the request.
         """
         params: dict[str, Any] = {"field": field}
-        if contains is not None:
-            params["contains"] = contains
+        if search is not None:
+            params["search"] = search
         if first is not None:
             params["first"] = first
         params.update(
@@ -2047,7 +2098,7 @@ class AsyncThreatZone:
         Args:
             uuid: Submission UUID.
             texts: One text, or a list of texts (at most 200, 2 to 260 characters each).
-                The SDK sends each text as one ``text`` parameter, so a comma is part of
+                The SDK sends each text as one ``search`` parameter, so a comma is part of
                 the text.
 
         Returns:
@@ -2116,7 +2167,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        query: str,
+        search: str,
         pids: Sequence[int] | None = None,
         failed_only: bool | None = None,
         apis: Sequence[str] | None = None,
@@ -2133,7 +2184,7 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
-            query: Text to find (3 to 200 characters). The match does not use case and
+            search: Text to find (3 to 200 characters). The match does not use case and
                 reads the text as plain text, not as a pattern.
             pids: Keep only the lines of these process IDs (at most 100).
             failed_only: When ``True``, keep only the failed calls.
@@ -2157,7 +2208,7 @@ class AsyncThreatZone:
         response = await self._http.get(
             f"/submissions/{uuid}/syscalls/search",
             params=syscall_search_params(
-                query=query,
+                search=search,
                 pids=pids,
                 failed_only=failed_only,
                 apis=apis,
@@ -2294,7 +2345,7 @@ class AsyncThreatZone:
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
         """
-        response = await self._http.post(f"/submissions/{uuid}/restart/url_analysis")
+        response = await self._http.post(f"/submissions/{uuid}/url-analysis/restart")
         return Message.model_validate(response.json())
 
     async def get_url_analysis_indicators(
