@@ -35,6 +35,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DnsQuery.type` is `None` when the sensor did not record the record type. In 1.4.0 the API sent `"-"`.
 - `process_id` and `process_image` on the network rows (`DnsQuery`, `HttpRequest`, `Connection`, `NetworkThreat`) and on `NetworkExfilRequest` are now `process` (`ProcessRef`: `pid`, `pid_gen`, `name`, `image`, `cwd`).
 - `FakeThreatZoneAPI.register_sample(network_threats=...)` takes the severities `high`, `medium`, `low` and `info` and the lower-case application protocols `http`, `tls` and `dns`.
+- `get_url_analysis_indicator_evidence()` keyword `job_id` is now `revision` and is sent as `revision`. When `revision` or `scored_at` is `None`, the SDK reads `UrlScoreExplanation.revision` and `scored_at` from `get_url_analysis_indicators()`.
+- `UrlScoreAggregation.high_points`, `heuristic_points` and `exempt_points` are now `high_score`, `heuristic_score` and `exempt_score` (wire names `highScore`, `heuristicScore`, `exemptScore`).
+- `UrlScoreReputationCredit.nominal_points` is now `nominal_score` (wire name `nominalScore`).
+- `UrlAnalysisResponse.risk_level` is now `risk_band` (`UrlAnalysisRiskBand`: `minimal`, `low`, `medium`, `high`), and `privacy_risk_level` is now `privacy_risk_band` (`UrlAnalysisPrivacyRiskBand`: `low`, `medium`, `high`, `critical`). The values are lower case.
+- `UrlAnalysisResponse.pages` is now `sitemap_urls` (wire name `sitemapUrls`).
+- `UrlAnalysisSslCertificate` and `UrlAnalysisNavigationSslCertificate` `renewed_at` and `expires_at` are now `valid_from` and `valid_to` (`datetime | None`, wire names `validFrom` and `validTo`). In 1.4.0 the report certificate held Unix seconds and the hop certificate held ISO text.
+- `UrlAnalysisThreatOverviewItem.source` and `UrlAnalysisThreatDetailItem.source` hold a snake source ID (for example `threatfox_domain`), not a display name.
+- `UrlAnalysisIntelDetection.severity` is now `level` (`ThreatLevel | str`).
+- `UrlAnalysisSession.session_config` is now `metafields` (`MetafieldMap`), keyed by the create-request option key (`timeout`, `device_preset`, `network_config`, ...). `deviceProfileId` has no replacement.
+- `UrlAnalysisResponse.metafields` is a `MetafieldMap` (`{key: MetafieldEntry}`), not a dict of raw values. It is `{}` when the run has no options.
+- `UrlAnalysisSession.state` is `SessionStateValue`.
+- `UrlAnalysisNetworkConfigSource` value `admin-default` is now `admin_default`.
 
 ### Removed
 
@@ -61,6 +73,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `VerdictNarrative.headline`, `tier_reason` and `text`. Read `Verdict.summary`.
 - `Indicator.summary`, `what_happened`, `why_it_matters` and `why_matched`. Read `description`.
 - `IndicatorRelated.t_offset_s` and `IndicatorRelated.actor`, and the `IndicatorRelatedActor` model. There is no replacement.
+- `UrlAnalysisResponse.job_id`, `UrlAnalysisBrowserSnapshot.job_id` and `revision`, `UrlScoreBrowserSnapshot.job_id`, `UrlAnalysisBrowserSection.job_id` and `UrlScoreExplanation.job_id`. Read `UrlScoreExplanation.revision` for the evidence route and `UrlAnalysisBrowserSection.revision` for a browser section.
+- `UrlScoreExplanation.schema_version`, `scoring_version` and `pass_`, and `UrlScorePass`. There is no replacement.
+- `UrlScoreIndicator.rule_id`, `original_rule_score`, `weighted_points` and `suppressed_by`. Read `id`, `source`, `level` and `disposition`.
+- `UrlAnalysisThreatAnalysis.overview`, `blacklist` and `threat_details`. Read the `url_results` node with `parent_id=None`.
+- `UrlAnalysisIpInfo.threat_status` and `UrlAnalysisThreatStatus`. Read `UrlAnalysisResponse.threat_analysis`.
+- `UrlAnalysisResponse.extracted_file` and `UrlAnalysisExtractedFile`. Read `downloaded_files`.
+- `UrlAnalysisResponse.verdict_provenance` and `UrlAnalysisVerdictProvenance`. There is no replacement.
+- `UrlAnalysisSessionConfig`. Read `UrlAnalysisSession.metafields`.
+- `DynamicSessionState`. Use `SessionStateValue`.
 
 ### Added
 
@@ -91,6 +112,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`), `finalized` and `finalized_at` on `Submission` and `SubmissionListItem` (list and SHA-256 search rows).
 - `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
 - `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
+- `disposition` parameter on `get_url_analysis_indicators()` (`Sequence[UrlScoreIndicatorDispositionFilter]`, sent comma-separated).
+- `UrlScoreExplanation.revision`, the revision of the explanation (32 hex characters).
+- `source_label` on `UrlAnalysisThreatOverviewItem` and `UrlAnalysisThreatDetailItem`: the display name of the source.
+- `MetafieldEntry` (`value`, `label`, `source`) and `MetafieldMap` (`dict[str, MetafieldEntry]`).
+- `SessionStateValue`: `running`, `unavailable`, `starting`, `queued`, `finished`, `error`, `capacity` and `stopped`. `UrlAnalysisSession.state` and `DynamicSession.state` use it.
+- `FakeThreatZoneAPI` serves the URL evidence route by `revision`, filters URL indicators by `disposition` and sends a URL report certificate.
 
 ### Changed
 

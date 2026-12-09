@@ -1658,11 +1658,6 @@ def sample_url_analysis_response() -> dict[str, Any]:
             "country": "US",
             "isp": "EvilNet",
             "organization": "Evil Inc",
-            "threatStatus": {
-                "verdict": "malicious",
-                "title": "Phishing",
-                "description": "Known phishing host",
-            },
         },
         "dnsRecords": [{"type": "A", "records": ["1.2.3.4"]}],
         "whois": {
@@ -1680,37 +1675,40 @@ def sample_url_analysis_response() -> dict[str, Any]:
         "sslCertificate": {
             "subject": "CN=evil.com",
             "issuer": "Evil CA",
-            "renewedAt": 1700000000,
-            "expiresAt": 1900000000,
+            "validFrom": "2023-11-14T22:13:20.000Z",
+            "validTo": "2030-03-17T17:46:40.000Z",
             "serialNumber": "01:02:03",
             "fingerprint": "ab:cd:ef",
         },
         "responseHeaders": {"Server": "nginx"},
-        "extractedFile": {
-            "uuid": "extracted-1",
-            "threatStatus": {
-                "verdict": "suspicious",
-                "title": "PE",
-                "description": "Suspicious dropper",
-            },
-        },
         "threatAnalysis": {
-            "overview": [
+            "urlResults": [
                 {
-                    "source": "intel-1",
-                    "title": "Phishing kit",
-                    "description": "matched",
-                    "verdict": "malicious",
+                    "id": "3f1a9c0d5e7b2a64",
+                    "parentId": None,
+                    "hop": 0,
+                    "via": "submitted",
+                    "redirectStatus": None,
+                    "url": "https://evil.com/login",
+                    "overview": [
+                        {
+                            "source": "intel-1",
+                            "title": "Phishing kit",
+                            "description": "matched",
+                            "verdict": "malicious",
+                        }
+                    ],
+                    "blacklist": True,
+                    "threatDetails": [{"source": "intel-1", "details": {"family": "EvilKit"}}],
+                    "navigationContext": None,
                 }
             ],
-            "blacklist": True,
-            "threatDetails": [{"source": "intel-1", "details": {"family": "EvilKit"}}],
         },
-        "pages": ["https://evil.com/login"],
+        "sitemapUrls": ["https://evil.com/login"],
         "threatScore": 72,
-        "riskLevel": "High",
+        "riskBand": "high",
         "privacyScore": 35,
-        "privacyRiskLevel": "Medium",
+        "privacyRiskBand": "medium",
         "privacyBreakdown": [
             {
                 "factor": "trackers",
@@ -1719,13 +1717,6 @@ def sample_url_analysis_response() -> dict[str, Any]:
                 "detail": "5 trackers",
             }
         ],
-        "verdictProvenance": {
-            "rawVerdict": "malicious",
-            "quorumApplied": False,
-            "allowlistApplied": False,
-            "collectionState": "ok",
-            "pass": "final",
-        },
         "impersonationTarget": {
             "brandName": "PayPal",
             "canonicalDomain": "paypal.com",
@@ -1742,11 +1733,14 @@ def sample_url_analysis_response() -> dict[str, Any]:
             {
                 "source": "urlhaus",
                 "detectionType": "malware_url",
-                "severity": "high",
+                "level": "malicious",
                 "details": "listed",
             }
         ],
-        "metafields": {"timeout": 240, "record_session": True},
+        "metafields": {
+            "timeout": {"value": 240, "label": "240 Seconds"},
+            "record_session": {"value": True, "label": None},
+        },
         "scoredAt": "2026-08-27T10:00:00.000Z",
     }
 
@@ -1767,12 +1761,9 @@ def url_analysis_session_payload() -> dict[str, Any]:
         "failureCode": None,
         "extensionsUsed": 0,
         "extensionsMax": 3,
-        "sessionConfig": {
-            "deviceProfileId": "iphone-15-pro",
-            "networkConfigId": None,
-            "sessionDurationSeconds": 240,
-            "devicePresetId": "68b0000000000000000000a1",
-            "devicePresetName": "iPhone 15 Pro",
+        "metafields": {
+            "timeout": {"value": 240, "label": "240 Seconds"},
+            "device_preset": {"value": "68b0000000000000000000a1", "label": "iPhone 15 Pro"},
         },
         "link": "wss://gateway.example/?token=abc",
         "expired": False,
@@ -1785,13 +1776,9 @@ def url_analysis_indicators_payload() -> dict[str, Any]:
         "state": "available",
         "unavailableReason": None,
         "snapshot": {
-            "schemaVersion": 1,
-            "scoringVersion": "url-score-v3",
-            "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
-            "pass": "final",
+            "revision": "5399f1191fe095d5a431c9606018bb3d",
             "scoredAt": "2026-10-01T09:30:00.000Z",
             "browserSnapshot": {
-                "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
                 "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
             },
             "threatScore": 20,
@@ -1799,28 +1786,24 @@ def url_analysis_indicators_payload() -> dict[str, Any]:
             "indicators": [
                 {
                     "id": "domain-age",
-                    "ruleId": "whois.domain_age",
                     "source": "whois",
                     "family": "reputation",
                     "title": "Domain registered recently",
                     "reason": "The domain was registered 3 days before the analysis.",
                     "availability": "measured",
                     "confidence": "high",
-                    "originalRuleScore": 2,
-                    "weightedPoints": 20,
                     "disposition": "contributing",
-                    "suppressedBy": None,
                     "evidenceRefs": [{"kind": "report", "id": "whois", "available": True}],
                 }
             ],
             "aggregation": {
-                "highPoints": 20,
-                "heuristicPoints": 0,
+                "highScore": 20,
+                "heuristicScore": 0,
                 "reputationCredits": [
                     {
                         "ruleId": "tranco.top_rank",
                         "eligible": False,
-                        "nominalPoints": 10,
+                        "nominalScore": 10,
                         "reason": "The domain is not in a top-ranked list.",
                     }
                 ],
@@ -1856,7 +1839,6 @@ def url_analysis_evidence_payload() -> dict[str, Any]:
 def url_analysis_browser_section_payload() -> dict[str, Any]:
     return {
         "section": "tls",
-        "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
         "revision": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
         "updatedAt": 1760000000000,
         "data": {
@@ -2336,6 +2318,31 @@ def dns_payload(**overrides: Any) -> dict[str, Any]:
 def connection_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of one ``GET /submissions/{uuid}/network/tcp`` item, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("/network/tcp")["items"][0]
+    return {**payload, **overrides}
+
+
+def _completed_url_fake_payload(path: str) -> Any:
+    fake = FakeThreatZoneAPI()
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    return client.get(f"/submissions/{fake.url_uuid}/url-analysis{path}").json()
+
+
+def url_analysis_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/url-analysis``, read from the fake."""
+    payload: dict[str, Any] = _completed_url_fake_payload("")
+    return {**payload, **overrides}
+
+
+def session_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/url-analysis/session``, read from the fake."""
+    payload: dict[str, Any] = _completed_url_fake_payload("/session")
+    return {**payload, **overrides}
+
+
+def ssl_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``UrlAnalysisResponse.sslCertificate``, read from the fake."""
+    payload: dict[str, Any] = url_analysis_payload()["sslCertificate"]
     return {**payload, **overrides}
 
 

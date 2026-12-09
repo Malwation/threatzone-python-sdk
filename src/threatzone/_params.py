@@ -246,6 +246,11 @@ def artifact_params(
     )
 
 
+def url_indicator_params(*, disposition: Sequence[str] | None) -> dict[str, Any]:
+    """Build the ``/url-analysis/indicators`` parameters. Unset parameters are left out."""
+    return _drop_unset({"disposition": _join("disposition", disposition)})
+
+
 def _date(value: datetime | str | None) -> str | None:
     if not value:
         return None

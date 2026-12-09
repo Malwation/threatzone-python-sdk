@@ -2,7 +2,6 @@
   "state": "available",
   "unavailableReason": null,
   "snapshot": {
-    "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
     "scoredAt": "2026-10-01T09:30:00.000Z",
     "browserSnapshot": {
       "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a"
@@ -12,7 +11,6 @@
     "indicators": [
       {
         "id": "domain-age",
-        "ruleId": "whois.domain_age",
         "source": "whois",
         "family": "reputation",
         "title": "Domain registered recently",
@@ -46,7 +44,6 @@
       },
       {
         "id": "domain-age-cdn",
-        "ruleId": "whois.domain_age",
         "source": "whois",
         "family": "reputation",
         "title": "Domain registered recently",
@@ -66,8 +63,8 @@
       }
     ],
     "aggregation": {
-      "highPoints": 20,
-      "heuristicPoints": 0,
+      "highScore": 20,
+      "heuristicScore": 0,
       "reputationCredits": [],
       "creditScope": "heuristic",
       "effectiveCredit": 0,
@@ -75,7 +72,7 @@
       "scoreAfterClamp": 20,
       "roundingAdjustment": 0,
       "impersonationFloorAdjustment": 0,
-      "exemptPoints": 0,
+      "exemptScore": 0,
       "bandAdjustment": 0
     },
     "verdictAdjustments": []

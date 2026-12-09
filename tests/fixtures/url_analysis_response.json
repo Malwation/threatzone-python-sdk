@@ -1,7 +1,6 @@
 {
   "level": "malicious",
   "status": "completed",
-  "jobId": "6650f0a1c2d3e4f5a6b7c8db",
   "generalInfo": {
     "url": "https://phish.example.com/login",
     "domain": "phish.example.com",
@@ -16,12 +15,7 @@
     "city": "Amsterdam",
     "country": "Netherlands",
     "isp": "Example Hosting B.V.",
-    "organization": "Example Hosting B.V.",
-    "threatStatus": {
-      "verdict": "unknown",
-      "title": "",
-      "description": ""
-    }
+    "organization": "Example Hosting B.V."
   },
   "dnsRecords": [
     { "type": "A", "records": ["203.0.113.42"] },
@@ -42,8 +36,8 @@
   "sslCertificate": {
     "subject": "CN=phish.example.com",
     "issuer": "CN=Example CA",
-    "renewedAt": 1700000000,
-    "expiresAt": 1800000000,
+    "validFrom": "2023-11-14T22:13:20.000Z",
+    "validTo": "2027-01-15T08:00:00.000Z",
     "serialNumber": "0fae1234567890abcdef1234567890ab",
     "fingerprint": "aa:bb:cc:dd:ee:ff:00:11"
   },
@@ -51,7 +45,6 @@
     "content-type": "text/html; charset=UTF-8",
     "server": "nginx/1.27.0"
   },
-  "extractedFile": null,
   "downloadedFiles": [
     {
       "id": "8b1d6f0e-3c2a-4f5e-9a7b-1c2d3e4f5a6b",
@@ -85,21 +78,6 @@
     }
   ],
   "threatAnalysis": {
-    "overview": [
-      {
-        "source": "phishtank",
-        "title": "Verified phishing site",
-        "description": "URL reported as phishing by 3 independent reporters.",
-        "verdict": "malicious"
-      }
-    ],
-    "blacklist": true,
-    "threatDetails": [
-      {
-        "source": "phishtank",
-        "details": { "submissionId": 9123, "verified": true }
-      }
-    ],
     "urlResults": [
       {
         "id": "3f1a9c0d5e7b2a64",
@@ -130,8 +108,8 @@
           "sslCertificate": {
             "subject": "CN=phish.example.com",
             "issuer": "CN=Example CA",
-            "expiresAt": "2027-01-15T08:00:00.000Z",
-            "renewedAt": "2023-11-14T22:13:20.000Z",
+            "validTo": "2027-01-15T08:00:00.000Z",
+            "validFrom": "2023-11-14T22:13:20.000Z",
             "fingerprint": "aa:bb:cc:dd:ee:ff:00:11"
           }
         }
@@ -150,15 +128,15 @@
       }
     ]
   },
-  "pages": [
+  "sitemapUrls": [
     "https://phish.example.com/",
     "https://phish.example.com/about"
   ],
   "threatScore": 72,
   "scoreState": "scored",
-  "riskLevel": "High",
+  "riskBand": "high",
   "privacyScore": 35,
-  "privacyRiskLevel": "Medium",
+  "privacyRiskBand": "medium",
   "privacyBreakdown": [
     {
       "factor": "trackers",
@@ -167,13 +145,6 @@
       "detail": "5 tracker requests observed"
     }
   ],
-  "verdictProvenance": {
-    "rawVerdict": "malicious",
-    "quorumApplied": false,
-    "allowlistApplied": false,
-    "collectionState": "ok",
-    "pass": "final"
-  },
   "impersonationTarget": {
     "brandName": "PayPal",
     "canonicalDomain": "paypal.com",
@@ -188,18 +159,19 @@
     "browserCollectionNote": "Partial evidence: the browser capture is not complete."
   },
   "browserSnapshot": {
-    "jobId": "68b0000000000000000000ee",
-    "revision": "46f965b04d1056ed794ae51bd6d44edc41ac03b27dedac1e510ddc758f5fbcc1",
     "sections": ["overview", "findings", "tls", "network-summary"]
   },
   "intelDetections": [
     {
       "source": "malware_feed",
       "detectionType": "malware_url",
-      "severity": "high",
+      "level": "malicious",
       "details": "listed"
     }
   ],
-  "metafields": { "timeout": 240, "record_session": true },
+  "metafields": {
+    "timeout": { "value": 240, "label": "240 Seconds" },
+    "record_session": { "value": true, "label": null }
+  },
   "scoredAt": "2026-08-27T10:00:00.000Z"
 }

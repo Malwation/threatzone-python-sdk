@@ -166,7 +166,7 @@ def analyse_url(url: str) -> None:
 
         if report.ssl_certificate is not None:
             print(f"TLS issuer: {report.ssl_certificate.issuer}")
-            print(f"TLS valid until: {report.ssl_certificate.expires_at}")
+            print(f"TLS valid until: {report.ssl_certificate.valid_to}")
 
         for dns in report.dns_records:
             print(f"DNS {dns.type}: {', '.join(dns.records)}")
@@ -174,7 +174,9 @@ def analyse_url(url: str) -> None:
         for item in report.downloaded_files:
             print(f"Download:  {item.filename} ({item.state}, artifact {item.artifact_id})")
 
-        if report.threat_analysis is not None and report.threat_analysis.blacklist:
+        if report.threat_analysis is not None and any(
+            node.blacklist for node in report.threat_analysis.url_results
+        ):
             print("URL appears on at least one blacklist.")
 
 analyse_url("https://example-phish.test/login")
@@ -206,12 +208,12 @@ if session.vnc_available:
 client.wait_for_completion(created.uuid, timeout=300)
 report = client.get_url_analysis(created.uuid)
 
-print(f"Score:   {report.threat_score} ({report.risk_level})")
-print(f"Privacy: {report.privacy_score} ({report.privacy_risk_level})")
+print(f"Score:   {report.threat_score} ({report.risk_band})")
+print(f"Privacy: {report.privacy_score} ({report.privacy_risk_band})")
 if report.impersonation_target is not None:
     print(f"Brand:   {report.impersonation_target.brand_name}")
 for hit in report.intel_detections:
-    print(f"Intel:   {hit.source} {hit.severity}")
+    print(f"Intel:   {hit.source} {hit.level}")
 
 for item in client.list_media_files(created.uuid, source="url_analysis"):
     print(item.id, item.kind)
@@ -912,7 +914,6 @@ with ThreatZone(api_key="<your-api-key>") as client:
   when the browser session ended; `received_bytes` tells how far it got.
 - `analyze_artifact()` takes the same options as `create_sandbox_submission()` and counts
   against the submission quota. The new submission has the URL submission as its parent.
-- `report.extracted_file` is deprecated and always `None`. Read `downloaded_files`.
 
 ---
 

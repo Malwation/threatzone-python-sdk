@@ -221,12 +221,12 @@ if session.vnc_available:
 client.wait_for_completion(created.uuid, timeout=300)
 report = client.get_url_analysis(created.uuid)
 
-print(report.threat_score, report.risk_level)          # 88 Critical
-print(report.privacy_score, report.privacy_risk_level)  # 35 Medium
+print(report.threat_score, report.risk_band)          # 88 high
+print(report.privacy_score, report.privacy_risk_band)  # 35 medium
 if report.impersonation_target is not None:
     print(report.impersonation_target.brand_name)
 for hit in report.intel_detections:
-    print(hit.source, hit.severity)
+    print(hit.source, hit.level)
 ```
 
 Session control:
@@ -247,23 +247,25 @@ Session control:
 - `restart_url_analysis(uuid)` re-runs the analysis itself. It counts against the
   concurrent-submission quota.
 
-Scoring fields (`threat_score`, `risk_level`, `privacy_score`, `privacy_risk_level`,
+Scoring fields (`threat_score`, `risk_band`, `privacy_score`, `privacy_risk_band`,
 `privacy_breakdown`, `privacy_context`, `impersonation_target`,
-`completeness`, `intel_detections`, `metafields`, `scored_at`) are `None` or empty until
-scoring finishes. Read them after the report reaches `completed`.
+`completeness`, `intel_detections`, `scored_at`) are `None` or empty until
+scoring finishes. Read them after the report reaches `completed`. `risk_band` is `minimal`,
+`low`, `medium` or `high`. `privacy_risk_band` is `low`, `medium`, `high` or `critical`.
 
 `report.score_state` is `"scored"`, `"failed"` (scoring ran and failed, `threat_score` is
 `None`) or `"not_scored"` (an older report). `report.completeness.browser_collection_note`
 is a plain note on the browser evidence. `report.browser_snapshot.sections` lists the names
 for `get_url_analysis_browser_section()`. `report.threat_analysis.url_results` is the tree of
-checked URLs: the node with `parent_id=None` is the submitted URL.
+checked URLs: the node with `parent_id=None` is the submitted URL and holds its per-source
+verdicts (`overview`), `blacklist` flag and `threat_details`. Each source is a snake ID such
+as `threatfox_domain`; `source_label` is its display name. `report.sitemap_urls` lists the
+URLs of the site sitemap. SSL certificate dates are `valid_from` and `valid_to` (`datetime`).
 
-`report.extracted_file` is deprecated: it is never populated and is always `None`. Use
-`report.downloaded_files`. `report.ip_info.threat_status` is deprecated: no source writes it.
-
-`report.job_id` identifies the analysis run. A restart starts a new run with a new
-`job_id`. `session.session_config.network_config_source` (`"submit"` or
-`"admin-default"`) and `network_config_name` tell where the network choice came from.
+`report.metafields` and `session.metafields` map each option key of the create request
+(`timeout`, `device_preset`, `network_config`, ...) to a `MetafieldEntry` with `value` and
+display `label`. `session.metafields["network_config"].source` (`"submit"` or
+`"admin_default"`) tells where the network choice came from.
 
 Score explanation, evidence and browser sections (all plans):
 
@@ -271,14 +273,14 @@ Score explanation, evidence and browser sections (all plans):
 explanation = client.get_url_analysis_indicators(created.uuid)
 if explanation.snapshot is not None:
     for indicator in explanation.snapshot.indicators:
-        print(indicator.rule_id, indicator.weighted_points, indicator.disposition)
+        print(indicator.id, indicator.source, indicator.disposition)
         for ref in indicator.evidence_refs:
             if ref.available:
                 evidence = client.get_url_analysis_indicator_evidence(
                     created.uuid,
                     indicator.id,
                     ref.id,
-                    job_id=explanation.snapshot.job_id,
+                    revision=explanation.snapshot.revision,
                     scored_at=explanation.snapshot.scored_at,
                 )
                 print(evidence.text)  # pretty-printed JSON, 8192 characters or fewer
@@ -287,12 +289,14 @@ tls = client.get_url_analysis_browser_section(created.uuid, "tls")
 print(tls.revision, tls.data)
 ```
 
-- `get_url_analysis_indicators(uuid)` returns `state` (`"available"`, `"pending"` or
-  `"unavailable"`) and the `snapshot`. `unavailable_reason` is `"legacy"`, `"size_limit"`
-  or `"scoring_error"`. Indicator `title` and `reason` are display text that can change;
-  use `id` and `rule_id` in automation.
-- `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, job_id=None,
-  scored_at=None)` returns one evidence item. When `job_id` or `scored_at` is `None`, the SDK
+- `get_url_analysis_indicators(uuid, *, disposition=None)` returns `state` (`"available"`,
+  `"pending"` or `"unavailable"`) and the `snapshot`. `disposition=["contributing"]` keeps
+  only the indicators with these dispositions. `unavailable_reason` is `"legacy"`,
+  `"size_limit"` or `"scoring_error"`. Indicator `title` and `reason` are display text that
+  can change; use `id` and `source` in automation. `snapshot.aggregation` holds
+  `high_score`, `heuristic_score` and `exempt_score`.
+- `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, revision=None,
+  scored_at=None)` returns one evidence item. When `revision` or `scored_at` is `None`, the SDK
   reads the explanation first and uses the snapshot values. `state` is `"unavailable"` when
   the selector is not current: read the explanation again. An unknown indicator or reference
   raises `NotFoundError` (`URL_SCORE_EVIDENCE_NOT_FOUND`).
@@ -306,7 +310,7 @@ print(tls.revision, tls.data)
   (`"observed"` or `"would_confirm"`), `label`, `value` and an optional `ref`. When `ref.id`
   is also in `indicator.evidence_refs`, read it with `get_url_analysis_indicator_evidence()`.
   `ref.label` and `evidence_refs[].label` are short display labels. The three fields are `None`
-  on older explanations and older servers. `schema_version` stays `2`.
+  on older explanations.
 
 Media from the session:
 

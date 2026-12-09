@@ -21,8 +21,11 @@ from tests.conftest import (
     ioc_payload,
     reason_payload,
     run_notes_payload,
+    session_payload,
+    ssl_payload,
     summary_payload,
     threat_payload,
+    url_analysis_payload,
     verdict_payload,
 )
 from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
@@ -36,6 +39,7 @@ from threatzone.types import (
     ConfigC2,
     Connection,
     DnsQuery,
+    DynamicSession,
     DynamicVerdictBrief,
     ExtractedConfig,
     Indicator,
@@ -44,6 +48,8 @@ from threatzone.types import (
     IoCsResponse,
     KillchainDroppedFile,
     KillchainDumpFile,
+    MetafieldEntry,
+    MetafieldMap,
     NetworkEndpoint,
     NetworkExfilRequest,
     NetworkHostAlert,
@@ -58,9 +64,31 @@ from threatzone.types import (
     RunNotes,
     ScoreBreakdown,
     ScoreContributor,
+    SessionStateValue,
     Submission,
     SubmissionListItem,
     Tag,
+    UrlAnalysisBrowserSection,
+    UrlAnalysisBrowserSnapshot,
+    UrlAnalysisIntelDetection,
+    UrlAnalysisIpInfo,
+    UrlAnalysisNavigationSslCertificate,
+    UrlAnalysisNetworkConfigSource,
+    UrlAnalysisPrivacyRiskBand,
+    UrlAnalysisResponse,
+    UrlAnalysisRiskBand,
+    UrlAnalysisSession,
+    UrlAnalysisSslCertificate,
+    UrlAnalysisThreatAnalysis,
+    UrlAnalysisThreatDetailItem,
+    UrlAnalysisThreatOverviewItem,
+    UrlScoreAggregation,
+    UrlScoreBrowserSnapshot,
+    UrlScoreExplanation,
+    UrlScoreIndicator,
+    UrlScoreIndicatorDisposition,
+    UrlScoreIndicatorDispositionFilter,
+    UrlScoreReputationCredit,
     Verdict,
     VerdictNarrative,
     YaraRule,
@@ -660,3 +688,275 @@ class TestNetwork:
         [row] = (await async_client.get_network_exfil_requests(fake_api.default_uuid)).items
         assert row.target is not None and row.level == "malicious"
         assert row.first_seen_at is not None
+
+
+class TestUrlAnalysis:
+    def test_removed_fields(self) -> None:
+        assert {
+            "job_id",
+            "extracted_file",
+            "verdict_provenance",
+            "risk_level",
+            "privacy_risk_level",
+            "pages",
+        }.isdisjoint(UrlAnalysisResponse.model_fields)
+        assert {"schema_version", "scoring_version", "pass_", "job_id"}.isdisjoint(
+            UrlScoreExplanation.model_fields
+        )
+        assert {"high_points", "heuristic_points", "exempt_points"}.isdisjoint(
+            UrlScoreAggregation.model_fields
+        )
+        assert {"rule_id", "original_rule_score", "weighted_points", "suppressed_by"}.isdisjoint(
+            UrlScoreIndicator.model_fields
+        )
+        assert {"overview", "blacklist", "threat_details"}.isdisjoint(
+            UrlAnalysisThreatAnalysis.model_fields
+        )
+        assert "threat_status" not in UrlAnalysisIpInfo.model_fields
+        assert {"job_id", "revision"}.isdisjoint(UrlAnalysisBrowserSnapshot.model_fields)
+        assert "job_id" not in UrlScoreBrowserSnapshot.model_fields
+        assert "job_id" not in UrlAnalysisBrowserSection.model_fields
+        assert "revision" in UrlAnalysisBrowserSection.model_fields
+        assert "session_config" not in UrlAnalysisSession.model_fields
+
+    def test_removed_types(self) -> None:
+        for name in (
+            "UrlAnalysisSessionConfig",
+            "UrlAnalysisThreatStatus",
+            "UrlAnalysisExtractedFile",
+            "UrlAnalysisVerdictProvenance",
+            "UrlScorePass",
+            "DynamicSessionState",
+        ):
+            assert not hasattr(threatzone.types, name)
+            assert not hasattr(threatzone, name)
+
+    def test_score_fields_carry_the_score_suffix(self) -> None:
+        aggregation = UrlScoreAggregation.model_fields
+        assert aggregation["high_score"].alias == "highScore"
+        assert aggregation["heuristic_score"].alias == "heuristicScore"
+        assert aggregation["exempt_score"].alias == "exemptScore"
+        credit = UrlScoreReputationCredit.model_validate(
+            {"ruleId": "tranco", "eligible": True, "nominalScore": 10, "reason": "listed"}
+        )
+        assert credit.nominal_score == 10
+        assert "nominal_points" not in UrlScoreReputationCredit.model_fields
+
+    def test_bands_and_sitemap(self) -> None:
+        r = UrlAnalysisResponse.model_validate(
+            url_analysis_payload(
+                riskBand="high", privacyRiskBand="critical", sitemapUrls=["https://example.org/a"]
+            )
+        )
+        assert (r.risk_band, r.privacy_risk_band, r.sitemap_urls) == (
+            "high",
+            "critical",
+            ["https://example.org/a"],
+        )
+
+    def test_band_value_sets(self) -> None:
+        assert get_args(get_args(UrlAnalysisRiskBand)[0]) == ("minimal", "low", "medium", "high")
+        assert get_args(get_args(UrlAnalysisPrivacyRiskBand)[0]) == (
+            "low",
+            "medium",
+            "high",
+            "critical",
+        )
+
+    def test_session_metafields_replace_session_config(self) -> None:
+        s = UrlAnalysisSession.model_validate(
+            session_payload(
+                metafields={
+                    "timeout": {"value": 120, "label": "2 minutes"},
+                    "network_config": {"value": "tor", "label": "Tor", "source": "admin_default"},
+                }
+            )
+        )
+        assert s.metafields["timeout"].value == 120
+        assert s.metafields["network_config"].source == "admin_default"
+        assert "session_config" not in UrlAnalysisSession.model_fields
+
+    def test_metafield_map_shape(self) -> None:
+        assert MetafieldMap == dict[str, MetafieldEntry]
+        assert set(MetafieldEntry.model_fields) == {"value", "label", "source"}
+        entry = MetafieldEntry.model_validate({"value": True, "label": None})
+        assert entry.value is True and entry.source is None
+        report = UrlAnalysisResponse.model_validate(
+            url_analysis_payload(metafields={"private": {"value": False, "label": "No"}})
+        )
+        assert report.metafields["private"].value is False
+
+    def test_fractional_metafield_values_parse(self) -> None:
+        fractional = {"speed": {"value": 1.5, "label": "1.5x"}}
+        session = UrlAnalysisSession.model_validate(session_payload(metafields=fractional))
+        report = UrlAnalysisResponse.model_validate(url_analysis_payload(metafields=fractional))
+        assert session.metafields["speed"].value == 1.5
+        assert report.metafields["speed"].value == 1.5
+        assert MetafieldEntry.model_validate({"value": 120}).value == 120
+        assert isinstance(MetafieldEntry.model_validate({"value": 120}).value, int)
+        assert MetafieldEntry.model_validate({"value": True}).value is True
+
+    def test_fake_keeps_a_fractional_metafield_value(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        target = "https://fractional.example.org"
+        fake_api.register_url_analysis(url=target)
+        created = sync_client.create_url_submission(target, metafields={"speed": 1.5})
+        assert sync_client.get_url_analysis(created.uuid).metafields["speed"].value == 1.5
+        assert sync_client.get_url_analysis_session(created.uuid).metafields["speed"].value == 1.5
+
+    async def test_async_fake_keeps_a_fractional_metafield_value(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        target = "https://fractional.example.org"
+        fake_api.register_url_analysis(url=target)
+        created = await async_client.create_url_submission(target, metafields={"speed": 1.5})
+        report = await async_client.get_url_analysis(created.uuid)
+        session = await async_client.get_url_analysis_session(created.uuid)
+        assert report.metafields["speed"].value == 1.5
+        assert session.metafields["speed"].value == 1.5
+
+    def test_metafield_source_is_an_open_alias(self) -> None:
+        assert MetafieldEntry.model_fields["source"].annotation == (
+            UrlAnalysisNetworkConfigSource | None
+        )
+        assert MetafieldEntry.model_validate({"source": "workspace"}).source == "workspace"
+
+    def test_url_results_default_to_an_empty_list(self) -> None:
+        assert UrlAnalysisThreatAnalysis.model_validate({}).url_results == []
+
+    def test_null_metafields_read_as_an_empty_map(self) -> None:
+        session = UrlAnalysisSession.model_validate(session_payload(metafields=None))
+        report = UrlAnalysisResponse.model_validate(url_analysis_payload(metafields=None))
+        assert session.metafields == {} and report.metafields == {}
+
+    def test_ssl_dates_are_iso(self) -> None:
+        cert = UrlAnalysisSslCertificate.model_validate(
+            ssl_payload(validFrom="2026-01-01T00:00:00Z", validTo="2027-01-01T00:00:00Z")
+        )
+        assert cert.valid_to is not None and cert.valid_to.year == 2027
+        assert cert.valid_from == datetime(2026, 1, 1, tzinfo=timezone.utc)
+        for model in (UrlAnalysisSslCertificate, UrlAnalysisNavigationSslCertificate):
+            assert {"renewed_at", "expires_at"}.isdisjoint(model.model_fields)
+            assert model.model_fields["valid_from"].alias == "validFrom"
+            assert model.model_fields["valid_to"].alias == "validTo"
+        hop = UrlAnalysisNavigationSslCertificate.model_validate(
+            {"subject": "s", "issuer": "i", "validTo": "2027-01-15T08:00:00.000Z"}
+        )
+        assert hop.valid_to == datetime(2027, 1, 15, 8, tzinfo=timezone.utc)
+
+    def test_sources_are_ids_with_a_label(self) -> None:
+        item = UrlAnalysisThreatOverviewItem.model_validate(
+            {
+                "source": "threatfox_domain",
+                "sourceLabel": "ThreatFox (Domain)",
+                "title": "t",
+                "description": "d",
+                "verdict": "benign",
+            }
+        )
+        assert (item.source, item.source_label) == ("threatfox_domain", "ThreatFox (Domain)")
+        detail = UrlAnalysisThreatDetailItem.model_validate({"source": "virustotal_ip"})
+        assert detail.source_label is None
+
+    def test_evidence_route_takes_revision(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        sync_client.get_url_analysis_indicator_evidence(
+            fake_api.url_uuid,
+            "domain-age",
+            "whois",
+            revision="0123456789abcdef0123456789abcdef",
+            scored_at="2026-12-01T10:00:00Z",
+        )
+        params = fake_api.last_request.url.params
+        assert params["revision"] == "0123456789abcdef0123456789abcdef"
+        assert params["scoredAt"] == "2026-12-01T10:00:00Z"
+        assert "jobId" not in params
+
+    def test_evidence_reads_the_snapshot_revision(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        uuid = fake_api.url_uuid
+        snapshot = sync_client.get_url_analysis_indicators(uuid).snapshot
+        assert snapshot is not None and snapshot.revision is not None
+        assert len(snapshot.revision) == 32
+        evidence = sync_client.get_url_analysis_indicator_evidence(uuid, "domain-age", "whois")
+        assert evidence.state == "available"
+        params = fake_api.last_request.url.params
+        assert (params["revision"], params["scoredAt"]) == (snapshot.revision, snapshot.scored_at)
+        stale = sync_client.get_url_analysis_indicator_evidence(
+            uuid, "domain-age", "whois", revision="f" * 32, scored_at=snapshot.scored_at
+        )
+        assert stale.state == "unavailable"
+
+    def test_evidence_keyword_is_revision(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            params = inspect.signature(client.get_url_analysis_indicator_evidence).parameters
+            assert list(params)[1:6] == [
+                "uuid",
+                "indicator_id",
+                "reference_id",
+                "revision",
+                "scored_at",
+            ]
+            assert "job_id" not in params
+
+    async def test_async_evidence_route_takes_revision(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        evidence = await async_client.get_url_analysis_indicator_evidence(
+            fake_api.url_uuid, "domain-age", "whois"
+        )
+        assert evidence.state == "available"
+        assert "revision" in fake_api.last_request.url.params
+        assert "jobId" not in fake_api.last_request.url.params
+
+    def test_disposition_filter(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+        assert get_args(UrlScoreIndicatorDispositionFilter) == get_args(
+            get_args(UrlScoreIndicatorDisposition)[0]
+        )
+        uuid = fake_api.url_uuid
+        result = sync_client.get_url_analysis_indicators(uuid, disposition=["no_match"])
+        assert fake_api.last_request.url.params["disposition"] == "no_match"
+        assert result.snapshot is not None and result.snapshot.indicators == []
+        both = sync_client.get_url_analysis_indicators(
+            uuid, disposition=["contributing", "other_url"]
+        )
+        assert fake_api.last_request.url.params["disposition"] == "contributing,other_url"
+        assert both.snapshot is not None and len(both.snapshot.indicators) == 2
+
+    async def test_async_disposition_filter(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        result = await async_client.get_url_analysis_indicators(
+            fake_api.url_uuid, disposition=["contributing"]
+        )
+        assert fake_api.last_request.url.params["disposition"] == "contributing"
+        assert result.snapshot is not None
+        assert {i.disposition for i in result.snapshot.indicators} == {"contributing"}
+
+    def test_session_state_and_config_source(self) -> None:
+        assert {"capacity", "stopped"} <= set(get_args(get_args(SessionStateValue)[0]))
+        assert "admin_default" in get_args(get_args(UrlAnalysisNetworkConfigSource)[0])
+        assert UrlAnalysisSession.model_fields["state"].annotation == SessionStateValue
+        assert DynamicSession.model_fields["state"].annotation == SessionStateValue
+
+    def test_intel_detection_level(self) -> None:
+        detection = UrlAnalysisIntelDetection.model_validate(
+            {"source": "virustotal", "detectionType": "url", "level": "malicious"}
+        )
+        assert detection.level == "malicious"
+        assert "severity" not in UrlAnalysisIntelDetection.model_fields
+
+    def test_fake_report_uses_the_new_names(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        report = sync_client.get_url_analysis(fake_api.url_uuid)
+        assert report.risk_band == "high" and report.privacy_risk_band == "medium"
+        assert report.sitemap_urls
+        assert report.ssl_certificate is not None and report.ssl_certificate.valid_to is not None
+        assert [d.level for d in report.intel_detections] == ["malicious"]
+        assert report.threat_analysis is not None
+        [overview] = report.threat_analysis.url_results[0].overview
+        assert (overview.source, overview.source_label) == ("fake_feed", "Fake Feed")

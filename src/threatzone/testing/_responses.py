@@ -2294,7 +2294,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
     payload: dict[str, Any] = {
         "level": state.level,
         "status": state.current_status(),
-        "jobId": url_analysis_job_id(state),
         "generalInfo": {
             "url": target_url,
             "domain": _domain_from_url(target_url),
@@ -2308,11 +2307,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
             "country": "US",
             "isp": "Test ISP",
             "organization": "Test Org",
-            "threatStatus": {
-                "verdict": state.level,
-                "title": "IP verdict",
-                "description": state.threat_analysis_summary or "Test verdict",
-            },
         },
         "dnsRecords": [{"type": "A", "records": ["192.0.2.20"]}],
         "whois": {
@@ -2327,21 +2321,17 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
             "email": None,
             "phone": None,
         },
-        "sslCertificate": None,
+        "sslCertificate": {
+            "subject": f"CN={_domain_from_url(target_url)}",
+            "issuer": "CN=Fake CA",
+            "validFrom": "2026-01-01T00:00:00.000Z",
+            "validTo": "2027-01-01T00:00:00.000Z",
+            "serialNumber": "0fae1234567890abcdef1234567890ab",
+            "fingerprint": "aa:bb:cc:dd:ee:ff:00:11",
+        },
         "responseHeaders": {"server": "fake"},
-        "extractedFile": None,
         "downloadedFiles": _url_downloaded_files(state, target_url),
         "threatAnalysis": {
-            "overview": [
-                {
-                    "source": "fake",
-                    "title": "Fake source",
-                    "description": state.threat_analysis_summary or "Test verdict",
-                    "verdict": state.level,
-                }
-            ],
-            "blacklist": state.level == "malicious",
-            "threatDetails": [],
             "urlResults": [
                 {
                     "id": hashlib.sha256(target_url.encode("utf-8")).hexdigest()[:16],
@@ -2350,19 +2340,27 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                     "via": "submitted",
                     "redirectStatus": None,
                     "url": target_url,
-                    "overview": [],
+                    "overview": [
+                        {
+                            "source": "fake_feed",
+                            "sourceLabel": "Fake Feed",
+                            "title": "Fake source",
+                            "description": state.threat_analysis_summary or "Test verdict",
+                            "verdict": state.level,
+                        }
+                    ],
                     "blacklist": state.level == "malicious",
                     "threatDetails": [],
                     "navigationContext": None,
                 }
             ],
         },
-        "pages": [state.final_url] if state.final_url else [target_url],
+        "sitemapUrls": [state.final_url] if state.final_url else [target_url],
         "threatScore": _THREAT_SCORE_BY_LEVEL[state.level],
         "scoreState": "scored",
-        "riskLevel": _RISK_LEVEL_BY_LEVEL[state.level],
+        "riskBand": _RISK_BAND_BY_LEVEL[state.level],
         "privacyScore": 35,
-        "privacyRiskLevel": "Medium",
+        "privacyRiskBand": "medium",
         "privacyBreakdown": [
             {
                 "factor": "trackers",
@@ -2371,13 +2369,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                 "detail": "5 trackers",
             }
         ],
-        "verdictProvenance": {
-            "rawVerdict": state.level,
-            "quorumApplied": False,
-            "allowlistApplied": False,
-            "collectionState": "ok",
-            "pass": "final" if state.current_status() == "completed" else "provisional",
-        },
         "impersonationTarget": (
             {
                 "brandName": "PayPal",
@@ -2400,17 +2391,39 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                 {
                     "source": "urlhaus",
                     "detectionType": "malware_url",
-                    "severity": "high",
+                    "level": "malicious",
                     "details": state.threat_analysis_summary or "listed",
                 }
             ]
             if state.level == "malicious"
             else []
         ),
-        "metafields": dict(state.metafields) or None,
+        "metafields": url_metafields(state),
         "scoredAt": state.updated_at.isoformat(),
     }
     return UrlAnalysisResponse.model_validate(payload)
+
+
+def url_metafields(state: SubmissionState) -> dict[str, dict[str, Any]]:
+    """Build the metafield map of a URL run from the options of the create request."""
+    entries: dict[str, dict[str, Any]] = {
+        key: {"value": value, "label": None} for key, value in state.metafields.items()
+    }
+    duration = state.session_duration_seconds
+    if duration is not None:
+        entries["timeout"] = {"value": duration, "label": f"{duration} Seconds"}
+    if state.session_device_preset_id is not None:
+        entries["device_preset"] = {
+            "value": state.session_device_preset_id,
+            "label": state.session_device_preset_name,
+        }
+    if state.session_network_config_id is not None:
+        entries["network_config"] = {
+            "value": state.session_network_config_id,
+            "label": _network_config_name(state.session_network_config_id),
+            "source": "submit",
+        }
+    return entries
 
 
 def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[str, Any]]:
@@ -2442,11 +2455,11 @@ _THREAT_SCORE_BY_LEVEL: dict[str, int] = {
     "malicious": 88,
 }
 
-_RISK_LEVEL_BY_LEVEL: dict[str, str] = {
-    "unknown": "Unknown",
-    "benign": "Low",
-    "suspicious": "Medium",
-    "malicious": "Critical",
+_RISK_BAND_BY_LEVEL: dict[str, str] = {
+    "unknown": "minimal",
+    "benign": "minimal",
+    "suspicious": "medium",
+    "malicious": "high",
 }
 
 
@@ -2503,19 +2516,7 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         "extensionsUsed": 0,
         "extensionsMax": 3,
         "stopRequestedAt": stopped_at if active else None,
-        "sessionConfig": (
-            {
-                "deviceProfileId": device_preset_base_key_for(state.session_device_preset_id),
-                "networkConfigId": state.session_network_config_id,
-                "networkConfigSource": "submit" if state.session_network_config_id else None,
-                "networkConfigName": _network_config_name(state.session_network_config_id),
-                "sessionDurationSeconds": state.session_duration_seconds,
-                "devicePresetId": state.session_device_preset_id,
-                "devicePresetName": state.session_device_preset_name,
-            }
-            if active
-            else None
-        ),
+        "metafields": url_metafields(state),
         "link": (f"wss://fake.threat.zone/vnc/{state.uuid}?token=fake-session-token")
         if live
         else None,
@@ -2565,6 +2566,13 @@ def url_analysis_scored_at(state: SubmissionState) -> str:
     return state.updated_at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def url_score_revision(state: SubmissionState) -> str:
+    """Return the revision of the current score explanation: 32 hex characters of a hash of
+    the run and its scoring time."""
+    seed = f"{url_analysis_job_id(state)}:{url_analysis_scored_at(state)}"
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
+
+
 def _browser_manifest_hash(state: SubmissionState) -> str:
     return _deterministic_hex(f"url-browser::{url_analysis_job_id(state)}")
 
@@ -2586,7 +2594,7 @@ def _url_score_evidence_values(state: SubmissionState) -> dict[tuple[str, str], 
         values[("intel-hit", "intel-urlhaus")] = {
             "source": "urlhaus",
             "detectionType": "malware_url",
-            "severity": "high",
+            "level": "malicious",
         }
     return values
 
@@ -2595,17 +2603,13 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
     indicators: list[dict[str, Any]] = [
         {
             "id": "domain-age",
-            "ruleId": "whois.domain_age",
             "source": "whois",
             "family": "reputation",
             "title": "Domain age",
             "reason": "The domain was registered before the analysis.",
             "availability": "measured",
             "confidence": "high",
-            "originalRuleScore": 1,
-            "weightedPoints": 5,
             "disposition": "contributing",
-            "suppressedBy": None,
             "evidenceRefs": [
                 {"kind": "report", "id": "whois", "available": True, "label": "WHOIS record"}
             ],
@@ -2629,17 +2633,13 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
         indicators.append(
             {
                 "id": "intel-hit",
-                "ruleId": "intel.urlhaus",
                 "source": "intel",
                 "family": "intel",
                 "title": "Threat intelligence hit",
                 "reason": "URLhaus lists the URL.",
                 "availability": "measured",
                 "confidence": "high",
-                "originalRuleScore": 8,
-                "weightedPoints": 83,
                 "disposition": "contributing",
-                "suppressedBy": None,
                 "evidenceRefs": [
                     {"kind": "intel", "id": "intel-urlhaus", "available": True},
                     {"kind": "network", "id": "net-0", "available": False},
@@ -2669,30 +2669,34 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
     return indicators
 
 
-def build_url_analysis_indicators(state: SubmissionState) -> UrlAnalysisIndicators:
-    """Build the URL score explanation. A run that is not complete reports ``pending``."""
+def build_url_analysis_indicators(
+    state: SubmissionState, dispositions: frozenset[str] | None = None
+) -> UrlAnalysisIndicators:
+    """Build the URL score explanation. A run that is not complete reports ``pending``.
+    ``dispositions`` keeps only the indicators with these dispositions."""
     if state.current_status() != "completed":
         return UrlAnalysisIndicators.model_validate(
             {"state": "pending", "unavailableReason": None, "snapshot": None}
         )
     score = _THREAT_SCORE_BY_LEVEL[state.level]
-    job_id = url_analysis_job_id(state)
+    indicators = [
+        indicator
+        for indicator in _url_score_indicators(state)
+        if dispositions is None or indicator["disposition"] in dispositions
+    ]
     payload: dict[str, Any] = {
         "state": "available",
         "unavailableReason": None,
         "snapshot": {
-            "schemaVersion": 1,
-            "scoringVersion": "url-score-v3",
-            "jobId": job_id,
-            "pass": "final",
+            "revision": url_score_revision(state),
             "scoredAt": url_analysis_scored_at(state),
-            "browserSnapshot": {"jobId": job_id, "manifestHash": _browser_manifest_hash(state)},
+            "browserSnapshot": {"manifestHash": _browser_manifest_hash(state)},
             "threatScore": score,
             "verdict": state.level,
-            "indicators": _url_score_indicators(state),
+            "indicators": indicators,
             "aggregation": {
-                "highPoints": score,
-                "heuristicPoints": 0,
+                "highScore": score,
+                "heuristicScore": 0,
                 "reputationCredits": [],
                 "creditScope": "heuristic",
                 "effectiveCredit": 0,
@@ -2806,7 +2810,6 @@ def build_url_analysis_browser_section(
     return UrlAnalysisBrowserSection.model_validate(
         {
             "section": section,
-            "jobId": url_analysis_job_id(state),
             "revision": _browser_manifest_hash(state),
             "updatedAt": int(state.updated_at.timestamp() * 1000),
             "data": data,
@@ -2845,11 +2848,6 @@ def build_device_presets() -> list[DevicePresetOption]:
 def device_preset_name_for(preset_id: str | None) -> str | None:
     """Resolve a device-preset id to its display name."""
     return _device_preset_field(preset_id, "name")
-
-
-def device_preset_base_key_for(preset_id: str | None) -> str | None:
-    """Resolve a device-preset id to the base browser profile it derives from."""
-    return _device_preset_field(preset_id, "baseKey")
 
 
 def _device_preset_field(preset_id: str | None, key: str) -> str | None:

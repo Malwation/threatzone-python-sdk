@@ -159,7 +159,7 @@ def test_url_evidence_checks_the_access_before_the_parameters(
     uuid = _private_submission(fake_api, sync_client)
     with pytest.raises(NotFoundError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            uuid, "indicator", "reference", job_id="not-an-id", scored_at="not-a-date"
+            uuid, "indicator", "reference", revision="not-a-revision", scored_at="not-a-date"
         )
     _assert_not_found(exc_info.value)
 
@@ -171,7 +171,11 @@ def test_url_evidence_checks_the_report_before_the_parameters(
     created = sync_client.create_sandbox_submission(b"PE")
     with pytest.raises(ReportUnavailableError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            created.uuid, "indicator", "reference", job_id="not-an-id", scored_at="not-a-date"
+            created.uuid,
+            "indicator",
+            "reference",
+            revision="not-a-revision",
+            scored_at="not-a-date",
         )
     assert exc_info.value.code == "URL_ANALYSIS_REPORT_UNAVAILABLE"
 

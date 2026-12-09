@@ -1779,8 +1779,7 @@ class TestAsyncUrlAnalysis:
         assert session.state == "running"
         assert session.vnc_available is True
         assert session.link == "wss://gateway.example/?token=abc"
-        assert session.session_config is not None
-        assert session.session_config.device_preset_name == "iPhone 15 Pro"
+        assert session.metafields["device_preset"].label == "iPhone 15 Pro"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/session")
 
     async def test_get_url_analysis_session_503(self, api_key: str, submission_uuid: str) -> None:
@@ -1889,7 +1888,7 @@ class TestUrlAnalysisScoreExplanation:
             f"/submissions/{submission_uuid}/url-analysis/indicators/domain-age/evidence/whois"
         )
         assert _call_params(mock) == {
-            "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
+            "revision": "5399f1191fe095d5a431c9606018bb3d",
             "scoredAt": "2026-10-01T09:30:00.000Z",
         }
 
@@ -1906,7 +1905,7 @@ class TestUrlAnalysisScoreExplanation:
                     submission_uuid,
                     "domain-age",
                     "whois",
-                    job_id="6710a3f2c1d2e3f4a5b6c7d8",
+                    revision="5399f1191fe095d5a431c9606018bb3d",
                     scored_at="2026-10-01T09:30:00.000Z",
                 )
         assert mock.call_count == 1

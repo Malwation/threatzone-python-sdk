@@ -1651,13 +1651,15 @@ class TestUrlAnalysisTypes:
         assert resp.level == "malicious"
         assert resp.general_info.domain == "evil.com"
         assert resp.ip_info is not None
-        assert resp.ip_info.threat_status.verdict == "malicious"
+        assert resp.ip_info.isp == "EvilNet"
         assert resp.whois is not None
         assert resp.whois.name_servers == ["ns1.evil.com"]
         assert resp.ssl_certificate is not None
-        assert resp.ssl_certificate.expires_at == 1900000000
+        assert resp.ssl_certificate.valid_to == datetime(
+            2030, 3, 17, 17, 46, 40, tzinfo=timezone.utc
+        )
         assert resp.threat_analysis is not None
-        assert resp.threat_analysis.blacklist is True
+        assert resp.threat_analysis.url_results[0].blacklist is True
 
     def test_url_analysis_optional_fields_nullable(
         self, sample_url_analysis_response: dict[str, Any]
@@ -1666,7 +1668,6 @@ class TestUrlAnalysisTypes:
         sample_url_analysis_response["whois"] = None
         sample_url_analysis_response["sslCertificate"] = None
         sample_url_analysis_response["threatAnalysis"] = None
-        sample_url_analysis_response["extractedFile"] = None
         resp = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert resp.ip_info is None
         assert resp.whois is None
@@ -1685,16 +1686,12 @@ class TestUrlAnalysisTypes:
     ) -> None:
         report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert report.threat_score == 72
-        assert report.risk_level == "High"
+        assert report.risk_band == "high"
         assert report.privacy_score == 35
-        assert report.privacy_risk_level == "Medium"
+        assert report.privacy_risk_band == "medium"
         assert report.privacy_breakdown is not None
         assert report.privacy_breakdown[0].factor == "trackers"
         assert report.privacy_breakdown[0].delta == 20
-        assert report.verdict_provenance is not None
-        assert report.verdict_provenance.raw_verdict == "malicious"
-        assert report.verdict_provenance.quorum_applied is False
-        assert report.verdict_provenance.pass_ == "final"
         assert report.impersonation_target is not None
         assert report.impersonation_target.brand_name == "PayPal"
         assert report.impersonation_target.canonical_domain == "paypal.com"
@@ -1703,7 +1700,9 @@ class TestUrlAnalysisTypes:
         assert report.completeness.browser_collection == "partial"
         assert report.intel_detections[0].source == "urlhaus"
         assert report.intel_detections[0].detection_type == "malware_url"
-        assert report.metafields == {"timeout": 240, "record_session": True}
+        assert report.intel_detections[0].level == "malicious"
+        assert report.metafields["timeout"].value == 240
+        assert report.metafields["record_session"].value is True
         assert report.scored_at is not None
 
     def test_url_analysis_response_accepts_fractional_scores(
@@ -1726,16 +1725,15 @@ class TestUrlAnalysisTypes:
                 "generalInfo": {"url": "https://x", "domain": "x", "websiteTitle": None},
                 "screenshot": {"available": False},
                 "dnsRecords": [],
-                "pages": [],
             }
         )
         assert report.threat_score is None
-        assert report.risk_level is None
-        assert report.verdict_provenance is None
+        assert report.risk_band is None
+        assert report.sitemap_urls == []
         assert report.impersonation_target is None
         assert report.completeness is None
         assert report.intel_detections == []
-        assert report.metafields is None
+        assert report.metafields == {}
         assert report.scored_at is None
 
     def test_url_analysis_scoring_round_trip(
@@ -1744,8 +1742,12 @@ class TestUrlAnalysisTypes:
         first = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         dumped = first.model_dump(by_alias=True)
         assert "threatScore" in dumped
-        assert "verdictProvenance" in dumped
-        assert dumped["verdictProvenance"]["pass"] == "final"
+        assert dumped["riskBand"] == "high"
+        assert dumped["metafields"]["timeout"] == {
+            "value": 240,
+            "label": "240 Seconds",
+            "source": None,
+        }
         assert "intelDetections" in dumped
         second = UrlAnalysisResponse.model_validate(dumped)
         assert second.threat_score == first.threat_score
@@ -1769,11 +1771,10 @@ class TestUrlAnalysisSessionTypes:
         assert session.extensions_max == 3
         assert session.link == "wss://gateway.example/?token=abc"
         assert session.expired is False
-        assert session.session_config is not None
-        assert session.session_config.device_profile_id == "iphone-15-pro"
-        assert session.session_config.network_config_id is None
-        assert session.session_config.session_duration_seconds == 240
-        assert session.session_config.device_preset_id == "68b0000000000000000000a1"
+        assert session.metafields["timeout"].value == 240
+        assert session.metafields["device_preset"].value == "68b0000000000000000000a1"
+        assert session.metafields["device_preset"].label == "iPhone 15 Pro"
+        assert "network_config" not in session.metafields
 
     def test_url_analysis_session_from_an_older_server(
         self, url_analysis_session_payload: dict[str, Any]
@@ -1820,13 +1821,13 @@ class TestUrlAnalysisSessionTypes:
         assert stop.already_ending is False
         assert stop.model_dump(by_alias=True)["alreadyEnding"] is False
 
-    def test_url_analysis_session_without_config(
+    def test_url_analysis_session_without_metafields(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
-        url_analysis_session_payload["sessionConfig"] = None
+        del url_analysis_session_payload["metafields"]
         url_analysis_session_payload["link"] = None
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is None
+        assert session.metafields == {}
         assert session.link is None
 
     def test_url_analysis_session_round_trip(
@@ -1835,7 +1836,7 @@ class TestUrlAnalysisSessionTypes:
         first = UrlAnalysisSession.model_validate(url_analysis_session_payload)
         dumped = first.model_dump(by_alias=True)
         assert "vncAvailable" in dumped
-        assert "sessionConfig" in dumped
+        assert "metafields" in dumped
         second = UrlAnalysisSession.model_validate(dumped)
         assert second.state == first.state
 
@@ -1846,18 +1847,6 @@ class TestUrlAnalysisSessionTypes:
 
 
 class TestUrlAnalysisParityFields:
-    def test_old_server_payload_has_no_job_id(
-        self, sample_url_analysis_response: dict[str, Any]
-    ) -> None:
-        sample_url_analysis_response.pop("jobId", None)
-        assert UrlAnalysisResponse.model_validate(sample_url_analysis_response).job_id is None
-
-    def test_job_id(self, sample_url_analysis_response: dict[str, Any]) -> None:
-        sample_url_analysis_response["jobId"] = "6650f0a1c2d3e4f5a6b7c8db"
-        report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
-        assert report.job_id == "6650f0a1c2d3e4f5a6b7c8db"
-        assert report.model_dump(by_alias=True)["jobId"] == "6650f0a1c2d3e4f5a6b7c8db"
-
     def test_a_removed_verdict_key_is_ignored(
         self, sample_url_analysis_response: dict[str, Any]
     ) -> None:
@@ -1865,31 +1854,28 @@ class TestUrlAnalysisParityFields:
         report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert "verdictState" not in report.model_dump(by_alias=True)
 
-    def test_old_server_session_config_has_no_network_config_fields(
+    def test_session_metafields_network_config(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
+        url_analysis_session_payload["metafields"]["network_config"] = {
+            "value": "tor",
+            "label": "Tor exit",
+            "source": "admin_default",
+        }
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source is None
-        assert session.session_config.network_config_name is None
+        entry = session.metafields["network_config"]
+        assert (entry.value, entry.label, entry.source) == ("tor", "Tor exit", "admin_default")
 
-    def test_session_config_network_config_fields(
+    def test_session_metafields_keep_an_unknown_source(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
-        url_analysis_session_payload["sessionConfig"]["networkConfigSource"] = "admin-default"
-        url_analysis_session_payload["sessionConfig"]["networkConfigName"] = "Tor exit"
+        url_analysis_session_payload["metafields"]["network_config"] = {
+            "value": "tor",
+            "label": None,
+            "source": "workspace_default",
+        }
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source == "admin-default"
-        assert session.session_config.network_config_name == "Tor exit"
-
-    def test_session_config_keeps_an_unknown_network_config_source(
-        self, url_analysis_session_payload: dict[str, Any]
-    ) -> None:
-        url_analysis_session_payload["sessionConfig"]["networkConfigSource"] = "workspace-default"
-        session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source == "workspace-default"
+        assert session.metafields["network_config"].source == "workspace_default"
 
 
 class TestUrlAnalysisIndicatorsTypes:
@@ -1898,17 +1884,17 @@ class TestUrlAnalysisIndicatorsTypes:
         assert result.state == "available"
         snapshot = result.snapshot
         assert snapshot is not None
-        assert snapshot.schema_version == 1
-        assert snapshot.pass_ == "final"
+        assert snapshot.revision == "5399f1191fe095d5a431c9606018bb3d"
         assert snapshot.scored_at == "2026-10-01T09:30:00.000Z"
         assert snapshot.browser_snapshot is not None
         assert snapshot.browser_snapshot.manifest_hash.startswith("9f2c")
         indicator = snapshot.indicators[0]
-        assert indicator.rule_id == "whois.domain_age"
-        assert indicator.weighted_points == 20
+        assert indicator.source == "whois"
         assert indicator.disposition == "contributing"
         assert indicator.evidence_refs[0].kind == "report"
+        assert snapshot.aggregation.high_score == 20
         assert snapshot.aggregation.reputation_credits[0].eligible is False
+        assert snapshot.aggregation.reputation_credits[0].nominal_score == 10
         assert snapshot.aggregation.credit_scope == "heuristic"
         assert snapshot.verdict_adjustments[0].from_ == "malicious"
         assert snapshot.verdict_adjustments[0].to == "suspicious"
@@ -1930,7 +1916,6 @@ class TestUrlAnalysisIndicatorsTypes:
     ) -> None:
         url_analysis_indicators_payload["state"] = "rescoring"
         snapshot = url_analysis_indicators_payload["snapshot"]
-        snapshot["pass"] = "replay"
         snapshot["verdict"] = "phishing"
         snapshot["aggregation"]["creditScope"] = "none"
         indicator = snapshot["indicators"][0]
@@ -1941,7 +1926,6 @@ class TestUrlAnalysisIndicatorsTypes:
         result = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload)
         assert result.state == "rescoring"
         assert result.snapshot is not None
-        assert result.snapshot.pass_ == "replay"
         assert result.snapshot.verdict == "phishing"
         assert result.snapshot.aggregation.credit_scope == "none"
         parsed = result.snapshot.indicators[0]
@@ -1958,7 +1942,7 @@ class TestUrlAnalysisIndicatorsTypes:
         dumped = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload).model_dump(
             by_alias=True, exclude_unset=True
         )
-        assert dumped["snapshot"]["pass"] == "final"
+        assert dumped["snapshot"]["revision"] == "5399f1191fe095d5a431c9606018bb3d"
         assert dumped["snapshot"]["verdictAdjustments"][0]["from"] == "malicious"
         assert dumped == url_analysis_indicators_payload
 
@@ -1977,8 +1961,7 @@ class TestUrlAnalysisIndicatorsTypes:
     def test_browser_section(self, url_analysis_browser_section_payload: dict[str, Any]) -> None:
         section = UrlAnalysisBrowserSection.model_validate(url_analysis_browser_section_payload)
         assert section.section == "tls"
-        with pytest.warns(DeprecationWarning, match="job_id"):
-            assert section.job_id == "6710a3f2c1d2e3f4a5b6c7d8"
+        assert section.revision.startswith("9f2c")
         assert section.updated_at == 1760000000000
         assert section.data["tls"]["protocol"] == "TLS 1.3"
 
@@ -3297,14 +3280,12 @@ class TestUrlAnalysisReportFields:
         assert report.score_state is None
         assert report.browser_snapshot is None
         assert report.threat_analysis is not None
-        assert report.threat_analysis.url_results == []
+        assert [node.via for node in report.threat_analysis.url_results] == ["submitted"]
 
     def test_new_fields(self, sample_url_analysis_response: dict[str, Any]) -> None:
         sample_url_analysis_response["downloadedFiles"] = [_DOWNLOADED_FILE]
         sample_url_analysis_response["scoreState"] = "failed"
         sample_url_analysis_response["browserSnapshot"] = {
-            "jobId": "68b0000000000000000000ee",
-            "revision": "46f965b0",
             "sections": ["overview", "tls", "future-section"],
         }
         sample_url_analysis_response["completeness"] = {
@@ -3318,14 +3299,13 @@ class TestUrlAnalysisReportFields:
         assert report.downloaded_files[0].filename == "invoice.exe"
         assert report.score_state == "failed"
         assert isinstance(report.browser_snapshot, UrlAnalysisBrowserSnapshot)
-        assert report.browser_snapshot.job_id == "68b0000000000000000000ee"
         assert report.browser_snapshot.sections[-1] == "future-section"
         assert report.completeness is not None
         assert report.completeness.browser_collection_note == "The browser step did not run."
         dumped = report.model_dump(by_alias=True)
         assert dumped["downloadedFiles"][0]["artifactId"] == "66f0a1b2c3d4e5f6a7b8c9d0"
         assert dumped["scoreState"] == "failed"
-        assert dumped["browserSnapshot"]["jobId"] == "68b0000000000000000000ee"
+        assert dumped["browserSnapshot"] == {"sections": ["overview", "tls", "future-section"]}
 
     def test_url_result_tree(self) -> None:
         node = UrlAnalysisUrlResult.model_validate(
@@ -3346,8 +3326,8 @@ class TestUrlAnalysisReportFields:
                     "sslCertificate": {
                         "subject": "CN=phish.example.com",
                         "issuer": "CN=Example CA",
-                        "expiresAt": "2027-01-15T08:00:00.000Z",
-                        "renewedAt": None,
+                        "validTo": "2027-01-15T08:00:00.000Z",
+                        "validFrom": None,
                         "fingerprint": None,
                     },
                 },
@@ -3357,7 +3337,9 @@ class TestUrlAnalysisReportFields:
         assert node.navigation_context is not None
         assert node.navigation_context.dns_records[0].records == ["203.0.113.42"]
         assert node.navigation_context.ssl_certificate is not None
-        assert node.navigation_context.ssl_certificate.expires_at == "2027-01-15T08:00:00.000Z"
+        assert node.navigation_context.ssl_certificate.valid_to == datetime(
+            2027, 1, 15, 8, tzinfo=timezone.utc
+        )
 
     def test_score_indicator_checked_url(
         self, url_analysis_indicators_payload: dict[str, Any]
@@ -3486,7 +3468,6 @@ class TestUrlDetectionBreadthFields:
         self, url_analysis_indicators_payload: dict[str, Any]
     ) -> None:
         snapshot = url_analysis_indicators_payload["snapshot"]
-        snapshot["schemaVersion"] = 2
         indicator = snapshot["indicators"][0]
         whois_ref = {"kind": "report", "id": "whois", "available": True, "label": "WHOIS record"}
         indicator["evidenceRefs"] = [whois_ref]
@@ -3502,7 +3483,6 @@ class TestUrlDetectionBreadthFields:
         indicator["evidenceTotal"] = 11
         result = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload)
         assert result.snapshot is not None
-        assert result.snapshot.schema_version == 2
         parsed = result.snapshot.indicators[0]
         assert parsed.evidence_refs[0].label == "WHOIS record"
         assert parsed.evidence is not None

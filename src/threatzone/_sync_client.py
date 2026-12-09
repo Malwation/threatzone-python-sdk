@@ -46,6 +46,7 @@ from ._params import (
     page_params,
     submission_list_params,
     syscall_search_params,
+    url_indicator_params,
     warn_removed_annotation_route,
     warn_singular_behaviour_filters,
 )
@@ -142,6 +143,7 @@ from .types import (
     UrlAnalysisSessionStop,
     UrlDownloadFile,
     UrlDownloadSubmission,
+    UrlScoreIndicatorDispositionFilter,
     UserInfo,
     Verdict,
     YaraRule,
@@ -2274,15 +2276,22 @@ class ThreatZone:
         response = self._http.post(f"/submissions/{uuid}/restart/url_analysis")
         return Message.model_validate(response.json())
 
-    def get_url_analysis_indicators(self, uuid: str) -> UrlAnalysisIndicators:
+    def get_url_analysis_indicators(
+        self,
+        uuid: str,
+        *,
+        disposition: Sequence[UrlScoreIndicatorDispositionFilter] | None = None,
+    ) -> UrlAnalysisIndicators:
         """
         Get the stored explanation of the URL threat score.
 
-        Every plan can use this call. Each indicator lists its points and its
+        Every plan can use this call. Each indicator lists its disposition and its
         evidence references.
 
         Args:
             uuid: Submission UUID (must be a URL submission).
+            disposition: Only the indicators with these dispositions, for example
+                ``["contributing"]``.
 
         Returns:
             UrlAnalysisIndicators. ``snapshot`` is set when ``state`` is
@@ -2296,7 +2305,10 @@ class ThreatZone:
             NotFoundError: When the submission does not exist or is private to
                 another workspace.
         """
-        response = self._http.get(f"/submissions/{uuid}/url-analysis/indicators")
+        response = self._http.get(
+            f"/submissions/{uuid}/url-analysis/indicators",
+            params=url_indicator_params(disposition=disposition),
+        )
         return UrlAnalysisIndicators.model_validate(response.json())
 
     def get_url_analysis_indicator_evidence(
@@ -2305,13 +2317,13 @@ class ThreatZone:
         indicator_id: str,
         reference_id: str,
         *,
-        job_id: str | None = None,
+        revision: str | None = None,
         scored_at: str | None = None,
     ) -> UrlAnalysisIndicatorEvidence:
         """
         Get one evidence item of an indicator in the URL score explanation.
 
-        The API needs the ``job_id`` and ``scored_at`` of the snapshot that holds
+        The API needs the ``revision`` and ``scored_at`` of the snapshot that holds
         the indicator. When one of them is None, the SDK reads
         get_url_analysis_indicators() first and uses the snapshot values. Pass
         both to skip that extra request. When the explanation has no snapshot
@@ -2322,13 +2334,13 @@ class ThreatZone:
             uuid: Submission UUID (must be a URL submission).
             indicator_id: ``UrlScoreIndicator.id`` of the snapshot.
             reference_id: ``UrlScoreEvidenceRef.id`` of the indicator.
-            job_id: ``UrlScoreExplanation.job_id`` of the snapshot.
+            revision: ``UrlScoreExplanation.revision`` of the snapshot.
             scored_at: ``UrlScoreExplanation.scored_at`` of the snapshot, as the
                 API sent it.
 
         Returns:
             UrlAnalysisIndicatorEvidence. ``state`` is ``"unavailable"`` when the
-            evidence is not stored, or when ``job_id`` and ``scored_at`` are not
+            evidence is not stored, or when ``revision`` and ``scored_at`` are not
             the values of the current snapshot. ``text`` is pretty-printed JSON
             of 8192 characters or fewer.
 
@@ -2339,15 +2351,15 @@ class ThreatZone:
             ReportUnavailableError: When the URL analysis report is not complete
                 (HTTP 409).
         """
-        if job_id is None or scored_at is None:
+        if revision is None or scored_at is None:
             snapshot = self.get_url_analysis_indicators(uuid).snapshot
             if snapshot is not None:
-                job_id = snapshot.job_id if job_id is None else job_id
+                revision = snapshot.revision if revision is None else revision
                 scored_at = snapshot.scored_at if scored_at is None else scored_at
         response = self._http.get(
             f"/submissions/{uuid}/url-analysis/indicators/{quote(indicator_id, safe='')}"
             f"/evidence/{quote(reference_id, safe='')}",
-            params={"jobId": job_id, "scoredAt": scored_at},
+            params={"revision": revision, "scoredAt": scored_at},
         )
         return UrlAnalysisIndicatorEvidence.model_validate(response.json())
 

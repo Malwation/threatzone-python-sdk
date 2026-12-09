@@ -103,14 +103,14 @@ def test_artifacts_example_parses_the_writer_and_paging() -> None:
     assert any(item.writer is not None for item in artifacts.items)
 
 
-def test_browser_examples_without_the_deprecated_job_id_parse() -> None:
+def test_browser_examples_parse_without_a_job_id() -> None:
     section = UrlAnalysisBrowserSection.model_validate(_example("url_analysis_browser_section"))
     indicators = UrlAnalysisIndicators.model_validate(_example("url_analysis_indicators"))
 
     assert section.revision
     assert indicators.snapshot is not None
     assert indicators.snapshot.browser_snapshot is not None
-    assert "job_id" not in indicators.snapshot.browser_snapshot.model_fields_set
+    assert indicators.snapshot.aggregation.high_score == 20
 
 
 def test_dynamic_session_example_parses_the_live_view() -> None:

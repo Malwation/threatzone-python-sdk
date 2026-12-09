@@ -66,12 +66,13 @@ def test_url_analysis_report_carries_the_scoring_fields(
     created = sync_client.create_url_submission(target)
     report = sync_client.get_url_analysis(created.uuid)
     assert report.threat_score is not None
-    assert report.risk_level == "Critical"
-    assert report.verdict_provenance is not None
-    assert report.verdict_provenance.raw_verdict == "malicious"
+    assert report.risk_band == "high"
+    assert report.privacy_risk_band == "medium"
+    assert report.sitemap_urls == [target]
     assert report.impersonation_target is not None
     assert report.completeness is not None
     assert report.intel_detections[0].source == "urlhaus"
+    assert report.intel_detections[0].level == "malicious"
     assert report.scored_at is not None
 
 
@@ -90,13 +91,14 @@ def test_url_submission_records_the_session_options(
     assert session.state == "running"
     assert session.vnc_available is True
     assert session.link is not None
-    assert session.session_config is not None
-    assert session.session_config.device_preset_name == "iPhone 15 Pro"
-    assert session.session_config.session_duration_seconds == 240
-    assert session.session_config.network_config_id == "68b0000000000000000000bb"
+    assert session.metafields["device_preset"].label == "iPhone 15 Pro"
+    assert session.metafields["timeout"].value == 240
+    assert session.metafields["network_config"].value == "68b0000000000000000000bb"
+    assert session.metafields["network_config"].source == "submit"
 
     report = sync_client.get_url_analysis(created.uuid)
-    assert report.metafields == {"timeout": 240, "device_preset": "68b0000000000000000000a1"}
+    assert report.metafields == session.metafields
+    assert report.metafields["device_preset"].value == "68b0000000000000000000a1"
 
 
 def test_url_session_is_unavailable_before_it_starts(
@@ -169,8 +171,7 @@ def test_seeded_interactive_session_is_running(
     created = sync_client.create_url_submission(target, safe_browsing=True)
     session = sync_client.get_url_analysis_session(created.uuid)
     assert session.state == "running"
-    assert session.session_config is not None
-    assert session.session_config.device_preset_name == "iPhone 15 Pro"
+    assert session.metafields["device_preset"].label == "iPhone 15 Pro"
 
 
 def test_session_endpoints_reject_a_file_submission(

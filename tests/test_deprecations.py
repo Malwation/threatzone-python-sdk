@@ -18,8 +18,6 @@ from threatzone.types import (
     IoC,
     RunNote,
     SubmissionOverviewJobs,
-    UrlAnalysisIpInfo,
-    UrlAnalysisResponse,
     VerdictDecisive,
 )
 
@@ -97,37 +95,6 @@ def _field_docstring(model: type, field_name: str) -> str | None:
     return None
 
 
-@pytest.mark.parametrize(
-    ("model", "field_name", "expected_start"),
-    [
-        (
-            UrlAnalysisResponse,
-            "extracted_file",
-            "Deprecated: never populated; always None. Use downloaded_files.",
-        ),
-        (UrlAnalysisIpInfo, "threat_status", "Deprecated: no source writes it."),
-    ],
-)
-def test_deprecated_report_fields_say_so(model: type, field_name: str, expected_start: str) -> None:
-    docstring = _field_docstring(model, field_name)
-    assert docstring is not None
-    assert docstring.startswith(expected_start)
-
-
-def test_deprecated_report_fields_still_parse() -> None:
-    info = UrlAnalysisIpInfo.model_validate(
-        {
-            "ip": "203.0.113.42",
-            "threatStatus": {"verdict": "unknown", "title": "", "description": ""},
-        }
-    )
-    with pytest.warns(DeprecationWarning, match="threat_status"):
-        status = info.threat_status
-    assert status is not None
-    assert status.verdict == "unknown"
-    assert UrlAnalysisResponse.model_fields["extracted_file"].default is None
-
-
 def _deprecated_fields() -> list[tuple[type[BaseModel], str]]:
     found = []
     for name in dir(types):
@@ -166,17 +133,9 @@ def test_api_deprecations_are_marked() -> None:
         "KillchainProcess.tid",
         "Process.tid",
         "NetworkEndpoint.max_alert_severity",
-        "UrlAnalysisResponse.job_id",
-        "UrlAnalysisResponse.verdict_provenance",
-        "UrlAnalysisResponse.extracted_file",
-        "UrlAnalysisIpInfo.threat_status",
-        "UrlScoreIndicator.weighted_points",
-        "UrlScoreExplanation.scoring_version",
         "ModuleInfo.module_id",
         "AiReport.job_id",
         "AiReportPending.job_id",
-        "UrlScoreBrowserSnapshot.job_id",
-        "UrlAnalysisBrowserSection.job_id",
     } <= marked
 
 

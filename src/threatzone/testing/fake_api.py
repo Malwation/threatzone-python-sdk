@@ -2845,7 +2845,7 @@ class FakeThreatZoneAPI:
         return _json(_responses.build_url_analysis_session(state))
 
     def _handle_get_url_analysis_indicators(
-        self, _request: httpx.Request, match: RouteMatch
+        self, request: httpx.Request, match: RouteMatch
     ) -> httpx.Response:
         state, err = self._require_state(match.params["uuid"])
         if err is not None or state is None:
@@ -2854,7 +2854,9 @@ class FakeThreatZoneAPI:
         guard = self._require_url_analysis(state)
         if guard is not None:
             return guard
-        return _json(_responses.build_url_analysis_indicators(state))
+        disposition = self._first(self._query(request), "disposition")
+        dispositions = frozenset(disposition.split(",")) if disposition else None
+        return _json(_responses.build_url_analysis_indicators(state, dispositions))
 
     def _handle_get_url_analysis_indicator_evidence(
         self, request: httpx.Request, match: RouteMatch
@@ -2869,9 +2871,9 @@ class FakeThreatZoneAPI:
         indicator_id = match.params["indicator_id"]
         reference_id = match.params["reference_id"]
         query = self._query(request)
-        job_id = self._first(query, "jobId")
+        revision = self._first(query, "revision")
         scored_at = self._first(query, "scoredAt")
-        invalid_param = _invalid_url_evidence_param(indicator_id, reference_id, job_id, scored_at)
+        invalid_param = _invalid_url_evidence_param(indicator_id, reference_id, revision, scored_at)
         if invalid_param is not None:
             return _error(
                 400,
@@ -2894,7 +2896,7 @@ class FakeThreatZoneAPI:
                 "explanation of this submission.",
                 "URL_SCORE_EVIDENCE_NOT_FOUND",
             )
-        if not ref_available or (job_id, scored_at) != (snapshot.job_id, snapshot.scored_at):
+        if not ref_available or (revision, scored_at) != (snapshot.revision, snapshot.scored_at):
             return _json_payload({"state": "unavailable", "text": None, "truncated": False})
         return _json(
             _responses.build_url_analysis_indicator_evidence(state, indicator_id, reference_id)
@@ -3082,6 +3084,7 @@ class FakeThreatZoneAPI:
 _URL_EVIDENCE_ID_MAX_LENGTH = 256
 _URL_SCORED_AT_MAX_LENGTH = 40
 _MONGO_ID = re.compile(r"^[0-9a-fA-F]{24}$")
+_URL_SCORE_REVISION = re.compile(r"^[0-9a-f]{32}$")
 _ISO_8601 = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$")
 
 
@@ -3101,15 +3104,15 @@ def _in_search_scope(state: SubmissionState, scope: str) -> bool:
 
 
 def _invalid_url_evidence_param(
-    indicator_id: str, reference_id: str, job_id: str | None, scored_at: str | None
+    indicator_id: str, reference_id: str, revision: str | None, scored_at: str | None
 ) -> str | None:
     """Return the first parameter that the evidence route rejects, or None."""
     if not indicator_id or len(indicator_id) > _URL_EVIDENCE_ID_MAX_LENGTH:
         return "indicatorId"
     if not reference_id or len(reference_id) > _URL_EVIDENCE_ID_MAX_LENGTH:
         return "referenceId"
-    if job_id is None or not _MONGO_ID.match(job_id):
-        return "jobId"
+    if revision is None or not _URL_SCORE_REVISION.match(revision):
+        return "revision"
     if (
         scored_at is None
         or len(scored_at) > _URL_SCORED_AT_MAX_LENGTH

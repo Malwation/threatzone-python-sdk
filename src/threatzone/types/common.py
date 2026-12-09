@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 ReportType = Literal["dynamic", "static", "cdr", "url_analysis", "open_in_browser"] | str
 ReportStatusValue = (
@@ -41,6 +41,46 @@ TagOrigin = (
 TagAuthor = Literal["system", "user"] | str
 MetafieldValue = bool | int | float | str
 """A stored analysis option value with its type."""
+SessionStateValue = (
+    Literal[
+        "running", "unavailable", "starting", "queued", "finished", "error", "capacity", "stopped"
+    ]
+    | str
+)
+"""State of a live sandbox view or an interactive browser session. ``stopped`` follows a stop
+request. A newer server can send another value."""
+UrlAnalysisNetworkConfigSource = Literal["submit", "admin_default"] | str
+"""Where a ``network_config`` value came from: ``submit`` (the create request) or
+``admin_default`` (the workspace default)."""
+
+
+class MetafieldEntry(BaseModel):
+    """One analysis option of a run: the stored value and its display label."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    value: bool | int | float | str | None = None
+    """The option value. A choice option holds its option slug."""
+    label: str | None = None
+    """Display text of the value. ``None`` when the option has no label."""
+    source: UrlAnalysisNetworkConfigSource | None = None
+    """Where the value came from: ``submit`` (the create request) or ``admin_default`` (the
+    workspace default). Set only on ``network_config``."""
+
+
+MetafieldMap = dict[str, MetafieldEntry]
+"""Analysis options of a run, keyed by the create-request option key (for example
+``timeout``, ``device_preset`` or ``network_config``)."""
+
+
+def _empty_map_for_null(value: object) -> object:
+    return {} if value is None else value
+
+
+NullableMetafieldMap = Annotated[MetafieldMap, BeforeValidator(_empty_map_for_null)]
+"""Field type of a ``MetafieldMap`` that the server can send as ``null``. A ``null`` reads as
+``{}``."""
+
 DeclineReasonCode = (
     Literal[
         "vpn_credentials_missing",

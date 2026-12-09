@@ -5,14 +5,9 @@ Mirrors the ``dynamic-session.response.dto.ts`` DTO in the Threat.Zone Public AP
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
 
-DynamicSessionState = Literal["running", "unavailable"] | str
-"""``running`` while the dynamic report is ``in_progress`` and the sandbox VM of the run is
-live, ``unavailable`` before the VM starts and after the run ends. A newer server can send
-another value."""
+from .common import SessionStateValue
 
 
 class DynamicSession(BaseModel):
@@ -20,7 +15,9 @@ class DynamicSession(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    state: DynamicSessionState
+    state: SessionStateValue
+    """``running`` while the dynamic report is ``in_progress`` and the sandbox VM of the run is
+    live, ``unavailable`` before the VM starts and after the run ends."""
     vnc_available: bool = Field(alias="vncAvailable")
     """``True`` when the live view of the VM is up. It does not depend on the caller: a caller
     without access to the view gets ``True`` with ``link`` ``None``."""
