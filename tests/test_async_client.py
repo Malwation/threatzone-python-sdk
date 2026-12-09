@@ -28,7 +28,7 @@ from threatzone._exceptions import (
     ArtifactNotAnalyzableError,
     AuthenticationError,
     BadRequestError,
-    BehaviourIndexingError,
+    BehaviourIndexBuildingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
     ConnectionError,
@@ -50,7 +50,6 @@ from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactJob,
@@ -1555,20 +1554,20 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
                 await client.get_behaviours("sub-789", page=1)
         assert _call_params(mock) == {"page": 1}
 
-    async def test_get_behaviours_indexing_409(self, api_key: str) -> None:
+    async def test_get_behaviours_index_building_503(self, api_key: str) -> None:
         body = {
-            "statusCode": 409,
-            "error": "Conflict",
-            "message": "The behaviour index of this submission is not ready.",
-            "code": "BEHAVIOUR_INDEXING",
-            "details": {"retryAfterSeconds": 60},
+            "statusCode": 503,
+            "error": "Service Unavailable",
+            "message": "The behaviour index of this submission is being built.",
+            "code": "BEHAVIOUR_INDEX_BUILDING",
+            "details": {"retryAfterSeconds": 90},
         }
-        ctx, _ = _patched_async_client(_make_response(409, body))
+        ctx, _ = _patched_async_client(_make_response(503, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(BehaviourIndexingError) as exc_info:
+                with pytest.raises(BehaviourIndexBuildingError) as exc_info:
                     await client.get_behaviours("sub-789", pids=[1508])
-        assert exc_info.value.retry_after == 60.0
+        assert exc_info.value.retry_after == 90.0
 
     async def test_get_behaviours_too_large_413(self, api_key: str) -> None:
         body = {
@@ -2965,64 +2964,6 @@ class TestAsyncVerdictAndRun:
         assert notes.java_output is not None
         assert notes.java_output.text == sample_run_notes["javaOutput"]["text"]
         assert _call_url(mock).endswith("/submissions/sub-789/run")
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-class TestAsyncAnnotations:
-    async def test_get_annotations(self, api_key: str, sample_annotations: dict[str, Any]) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                annotations = await client.get_annotations("sub-789")
-        assert isinstance(annotations, Annotations)
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations")
-
-    async def test_pin_evidence_posts_the_body(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.pin_evidence(
-                    "sub-789", kind="technique", ref="technique:T1055", label="T1055"
-                )
-        assert _call_method(mock) == "POST"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/pins")
-        assert _call_json(mock) == {"kind": "technique", "ref": "technique:T1055", "label": "T1055"}
-
-    async def test_unpin_evidence_sends_delete(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-        assert _call_method(mock) == "DELETE"
-        assert _call_url(mock).endswith(
-            "/submissions/sub-789/annotations/pins/c1c2c3c4-e5f6-4789-abcd-ef1234567892"
-        )
-        assert _call_json(mock) is None
-
-    async def test_unpin_unknown_pin_404(self, api_key: str) -> None:
-        body = {"statusCode": 404, "message": "No pin", "code": "ANNOTATION_PIN_NOT_FOUND"}
-        ctx, _ = _patched_async_client(_make_response(404, body))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(NotFoundError):
-                    await client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-
-    async def test_set_note_puts_the_text(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.set_note("sub-789", "Second stage.")
-        assert _call_method(mock) == "PUT"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/note")
-        assert _call_json(mock) == {"text": "Second stage."}
 
 
 class TestAsyncIocExport:

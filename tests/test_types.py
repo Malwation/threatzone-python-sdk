@@ -12,20 +12,20 @@ Recursive `ProcessTreeNode.children` and the new error envelope are also covered
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import Any
+from types import UnionType
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from threatzone import AsyncThreatZone, ThreatZone
 from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    AnnotationNote,
-    AnnotationPin,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactHashes,
@@ -72,12 +72,15 @@ from threatzone.types import (
     LimitsCount,
     ListEnvelope,
     MediaFile,
+    MediaSource,
     Message,
     MetafieldOption,
     Metafields,
     MitreResponse,
     MitreTechniqueUsage,
     ModuleInfo,
+    NetworkAttribution,
+    NetworkAttributionFilter,
     NetworkAvailability,
     NetworkConfigListItem,
     NetworkConfigListResponse,
@@ -98,15 +101,18 @@ from threatzone.types import (
     PlanPermissions,
     Process,
     ProcessesResponse,
+    ProcessEventItem,
     ProcessTreeNode,
     ProcessTreeResponse,
     ReportStatus,
+    ReportType,
     RunJavaOutput,
     RunNote,
     RunNotes,
     ScoreBreakdown,
     SignatureCheckResponse,
     SignatureCheckResult,
+    SortOrder,
     StaticScanOneNoteEmbeddedFile,
     StaticScanResponse,
     StringFact,
@@ -119,9 +125,12 @@ from threatzone.types import (
     SubmissionListItem,
     SubmissionOverview,
     SubmissionOverviewJobs,
+    SubmissionSort,
+    SubmissionTypeFilter,
     SyscallSearchResult,
     SyscallsResponse,
     Tag,
+    ThreatLevel,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSnapshot,
     UrlAnalysisDownloadedFile,
@@ -3078,52 +3087,6 @@ class TestRunNotesTypes:
         assert notes.analysis_cut_short.transfer is None
 
 
-class TestAnnotationTypes:
-    def test_annotations(self, sample_annotations: dict[str, Any]) -> None:
-        annotations = Annotations.model_validate(sample_annotations)
-        assert annotations.submission_uuid == "a1b2c3d4-e5f6-4789-abcd-ef1234567890"
-        pin = annotations.pins[0]
-        assert isinstance(pin, AnnotationPin)
-        assert (pin.kind, pin.ref, pin.label) == ("process", "process:pid-4120", "payload.exe")
-        assert pin.created_by == "64a000000000000000000001"
-        assert pin.created_at.year == 2026
-        note = annotations.note
-        assert isinstance(note, AnnotationNote)
-        assert note.text == "The sample drops a second stage."
-
-    def test_empty_annotations(self) -> None:
-        annotations = Annotations.model_validate(
-            {"submissionUuid": "a1b2c3d4-e5f6-4789-abcd-ef1234567890", "pins": [], "note": None}
-        )
-        assert annotations.pins == []
-        assert annotations.note is None
-
-    def test_unknown_pin_kind_is_kept(self, sample_annotations: dict[str, Any]) -> None:
-        payload = dict(sample_annotations)
-        payload["pins"] = [{**payload["pins"][0], "kind": "screenshot"}]
-        annotations = Annotations.model_validate(payload)
-        assert annotations.pins[0].kind == "screenshot"
-
-    def test_round_trip_uses_api_names(self, sample_annotations: dict[str, Any]) -> None:
-        dumped = Annotations.model_validate(sample_annotations).model_dump(
-            mode="json", by_alias=True
-        )
-        assert set(dumped) == {"submissionUuid", "pins", "note"}
-        assert set(dumped["pins"][0]) == {"id", "kind", "ref", "label", "createdBy", "createdAt"}
-
-
-class TestAnnotationErrorCodes:
-    @pytest.mark.parametrize(
-        "code",
-        ["ANNOTATION_PIN_LIMIT_REACHED", "ANNOTATION_PIN_NOT_FOUND", "NOT_FOUND", "FORBIDDEN"],
-    )
-    def test_codes_are_known(self, code: str) -> None:
-        err = ApiError.model_validate(
-            {"status_code": 400, "error": "Bad Request", "message": "m", "code": code}
-        )
-        assert err.code == code
-
-
 _DOWNLOADED_FILE: dict[str, Any] = {
     "id": "8b1d6f0e-3c2a-4f5e-9a7b-1c2d3e4f5a6b",
     "artifactId": "66f0a1b2c3d4e5f6a7b8c9d0",
@@ -3781,3 +3744,73 @@ class TestPublicApi396Fields:
             }
         )
         assert reason.code == "ended_without_behaviour"
+
+
+class TestRequestAndResponseLiterals:
+    def test_report_type_has_no_open_in_browser(self) -> None:
+        assert "open_in_browser" not in get_args(get_args(ReportType)[0])
+
+    def test_list_submissions_request_types(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            for method in ("list_submissions", "iter_submissions"):
+                hints = get_type_hints(getattr(client, method))
+                assert hints["order"] == SortOrder | None
+                assert hints["sort"] == SubmissionSort | None
+                assert hints["type"] == SubmissionTypeFilter | None
+                assert hints["level"] == Sequence[ThreatLevel] | None
+
+    def test_request_literals_are_closed(self) -> None:
+        assert get_args(MediaSource) == ("dynamic", "url_analysis")
+        assert get_args(SubmissionSort) == ("createdAt",)
+        assert get_args(SortOrder) == ("asc", "desc")
+        assert get_args(SubmissionTypeFilter) == ("file", "url")
+        assert get_args(NetworkAttributionFilter) == get_args(get_args(NetworkAttribution)[0])
+
+    def test_media_routes_take_the_media_source(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            for method in ("list_media_files", "get_media_file", "stream_media_file"):
+                assert get_type_hints(getattr(client, method))["source"] == MediaSource | None
+
+    def test_network_routes_take_the_closed_attribution(self) -> None:
+        hints = get_type_hints(ThreatZone.get_tcp_connections)
+        assert hints["attribution"] == Sequence[NetworkAttributionFilter] | None
+
+    @pytest.mark.parametrize(
+        ("model", "field", "values"),
+        [
+            (NetworkConfigListItem, "type", {"proxy", "openvpn", "wireguard"}),
+            (NetworkConfigListItem, "protocol", {"socks5", "http", "https"}),
+            (
+                ProcessEventItem,
+                "type",
+                {"file", "api_calls", "sysctl", "kernel", "memory", "registry", "mutex"},
+            ),
+            (
+                ProcessEventItem,
+                "mode",
+                {"create", "delete", "set", "read", "write", "execve", "fork", "sysctl", "other"},
+            ),
+            (PlanInfo, "subs_time", {"monthly", "annual", "infinite", "custom"}),
+            (ModuleInfo, "module_name", {"sandbox", "static", "cdr", "url_analysis"}),
+            (Tag, "type", {"unknown", "informative", "benign", "suspicious", "malicious"}),
+            (
+                StaticScanResponse,
+                "level",
+                {"unknown", "informative", "benign", "suspicious", "malicious"},
+            ),
+        ],
+    )
+    def test_response_str_fields_carry_the_api_values(
+        self, model: type[BaseModel], field: str, values: set[str]
+    ) -> None:
+        annotation = model.model_fields[field].annotation
+        literal_values: set[str] = set()
+        for arm in get_args(annotation):
+            if get_origin(arm) is Literal:
+                literal_values |= set(get_args(arm))
+            elif get_origin(arm) in (Union, UnionType):
+                for inner in get_args(arm):
+                    if get_origin(inner) is Literal:
+                        literal_values |= set(get_args(inner))
+        assert values <= literal_values
+        assert str in get_args(annotation)

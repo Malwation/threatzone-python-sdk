@@ -32,6 +32,8 @@ FAMILIES_DESCRIPTION = (
     "counts configurations, not families."
 )
 SubmissionType = Literal["file", "url"] | str
+SubmissionTypeFilter = Literal["file", "url"]
+"""Closed ``type`` filter of ``list_submissions()``."""
 SubmissionLifecycle = Literal["queued", "running", "finalizing", "done", "failed"] | str
 """Where the submission is: ``queued``, ``running``, ``finalizing`` (every report is done and
 the final score is not stamped yet), ``done`` or ``failed``. A newer server can send another

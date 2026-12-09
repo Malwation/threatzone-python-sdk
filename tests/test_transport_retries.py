@@ -167,22 +167,10 @@ class TestIdempotentRetries:
         assert len(seen) == 1
         assert sleeps == []
 
-    @pytest.mark.filterwarnings(
-        "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-    )
     def test_put_is_retried(self, sleeps: list[float]) -> None:
-        annotations = {
-            "submissionUuid": UUID,
-            "pins": [],
-            "note": {
-                "text": "x",
-                "updatedBy": "analyst@example.com",
-                "updatedAt": "2026-10-19T10:30:00.000Z",
-            },
-        }
-        handler, seen = _sequence(_busy(503, "1"), _json(200, annotations))
+        handler, seen = _sequence(_busy(503, "1"), _json(200, {}))
         with _sync(handler) as client:
-            assert client.set_note(UUID, "x").note is not None
+            client._http.put(f"/submissions/{UUID}/note", json={"text": "x"})
         assert len(seen) == 2
         assert sleeps == [1.0]
 

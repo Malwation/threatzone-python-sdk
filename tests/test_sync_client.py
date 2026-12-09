@@ -32,7 +32,7 @@ from threatzone._exceptions import (
     ArtifactNotAnalyzableError,
     AuthenticationError,
     BadRequestError,
-    BehaviourIndexingError,
+    BehaviourIndexBuildingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
     ConnectionError,
@@ -55,7 +55,6 @@ from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactJob,
@@ -1485,22 +1484,22 @@ class TestBehaviourIndexAndSyscallSearch:
             client.get_behaviours("sub-789", page=1)
         assert _call_params(mock) == {"page": 1}
 
-    def test_get_behaviours_indexing_409(self, api_key: str) -> None:
+    def test_get_behaviours_index_building_503(self, api_key: str) -> None:
         body = {
-            "statusCode": 409,
-            "error": "Conflict",
-            "message": "The behaviour index of this submission is not ready.",
-            "code": "BEHAVIOUR_INDEXING",
-            "details": {"retryAfterSeconds": 60},
+            "statusCode": 503,
+            "error": "Service Unavailable",
+            "message": "The behaviour index of this submission is being built.",
+            "code": "BEHAVIOUR_INDEX_BUILDING",
+            "details": {"retryAfterSeconds": 90},
         }
-        ctx, _ = _patched_client(_make_response(409, body))
+        ctx, _ = _patched_client(_make_response(503, body))
         with (
             ctx,
             ThreatZone(api_key=api_key) as client,
-            pytest.raises(BehaviourIndexingError) as exc_info,
+            pytest.raises(BehaviourIndexBuildingError) as exc_info,
         ):
             client.get_behaviours("sub-789", pids=[1508])
-        assert exc_info.value.retry_after == 60.0
+        assert exc_info.value.retry_after == 90.0
 
     def test_get_behaviours_too_large_413(self, api_key: str) -> None:
         body = {
@@ -3016,97 +3015,6 @@ class TestVerdictAndRun:
         ctx, _ = _patched_client(_make_response(409, _409_body()))
         with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(ReportUnavailableError):
             client.get_run("sub-789")
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-class TestAnnotations:
-    def test_get_annotations(self, api_key: str, sample_annotations: dict[str, Any]) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_annotations))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            annotations = client.get_annotations("sub-789")
-        assert isinstance(annotations, Annotations)
-        assert annotations.pins[0].ref == "process:pid-4120"
-        assert _call_method(mock) == "GET"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations")
-
-    def test_pin_evidence_posts_the_body(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_annotations))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            annotations = client.pin_evidence(
-                "sub-789", kind="process", ref="process:pid-4120", label="payload.exe"
-            )
-        assert isinstance(annotations, Annotations)
-        assert _call_method(mock) == "POST"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/pins")
-        assert _call_json(mock) == {
-            "kind": "process",
-            "ref": "process:pid-4120",
-            "label": "payload.exe",
-        }
-
-    def test_pin_limit_400(self, api_key: str) -> None:
-        body = {
-            "statusCode": 400,
-            "message": "Pin limit",
-            "code": "ANNOTATION_PIN_LIMIT_REACHED",
-            "details": {"limit": 200},
-        }
-        ctx, _ = _patched_client(_make_response(400, body))
-        with (
-            ctx,
-            ThreatZone(api_key=api_key) as client,
-            pytest.raises(BadRequestError) as exc_info,
-        ):
-            client.pin_evidence("sub-789", kind="technique", ref="technique:T1055", label="T1055")
-        assert exc_info.value.body is not None
-        assert exc_info.value.body["code"] == "ANNOTATION_PIN_LIMIT_REACHED"
-
-    def test_unpin_evidence_sends_delete_without_body(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_client(_make_response(200, {**sample_annotations, "pins": []}))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            annotations = client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-        assert annotations.pins == []
-        assert _call_method(mock) == "DELETE"
-        assert _call_url(mock).endswith(
-            "/submissions/sub-789/annotations/pins/c1c2c3c4-e5f6-4789-abcd-ef1234567892"
-        )
-        assert _call_json(mock) is None
-
-    def test_unpin_unknown_pin_404(self, api_key: str) -> None:
-        body = {"statusCode": 404, "message": "No pin", "code": "ANNOTATION_PIN_NOT_FOUND"}
-        ctx, _ = _patched_client(_make_response(404, body))
-        with (
-            ctx,
-            ThreatZone(api_key=api_key) as client,
-            pytest.raises(NotFoundError) as exc_info,
-        ):
-            client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-        assert exc_info.value.body is not None
-        assert exc_info.value.body["code"] == "ANNOTATION_PIN_NOT_FOUND"
-
-    def test_set_note_puts_the_text(self, api_key: str, sample_annotations: dict[str, Any]) -> None:
-        ctx, mock = _patched_client(_make_response(200, sample_annotations))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            annotations = client.set_note("sub-789", "The sample drops a second stage.")
-        assert annotations.note is not None
-        assert _call_method(mock) == "PUT"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/note")
-        assert _call_json(mock) == {"text": "The sample drops a second stage."}
-
-    def test_set_empty_note_removes_it(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_client(_make_response(200, {**sample_annotations, "note": None}))
-        with ctx, ThreatZone(api_key=api_key) as client:
-            annotations = client.set_note("sub-789", "")
-        assert annotations.note is None
-        assert _call_json(mock) == {"text": ""}
 
 
 class TestIocExport:

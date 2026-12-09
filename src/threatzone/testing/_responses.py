@@ -27,7 +27,6 @@ from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactJob,
@@ -3142,17 +3141,6 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                 }
             ],
             "dumpCollectorEnabled": bool(state.metafields.get("dump_collector", False)),
-        }
-    )
-
-
-def build_annotations(state: SubmissionState) -> Annotations:
-    """Build the annotations view of the caller workspace."""
-    return Annotations.model_validate(
-        {
-            "submissionUuid": state.uuid,
-            "pins": [dict(pin) for pin in state.annotation_pins],
-            "note": dict(state.annotation_note) if state.annotation_note is not None else None,
         }
     )
 

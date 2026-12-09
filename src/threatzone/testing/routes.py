@@ -156,7 +156,6 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ("get_ai_report", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/ai-report$")),
     ("get_verdict", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/verdict$")),
     ("get_run", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/run$")),
-    ("get_annotations", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations$")),
     (
         "download_iocs",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/iocs$"),
@@ -324,24 +323,13 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
         "regenerate_ai_report",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/ai-report/regenerate$"),
     ),
-    (
-        "pin_evidence",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/pins$"),
-    ),
 ]
 
 
-_ROUTES_PUT: list[tuple[str, re.Pattern[str]]] = [
-    ("set_note", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/note$")),
-]
+_ROUTES_PUT: list[tuple[str, re.Pattern[str]]] = []
 
 
-_ROUTES_DELETE: list[tuple[str, re.Pattern[str]]] = [
-    (
-        "unpin_evidence",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/pins/(?P<pin_id>[^/]+)$"),
-    ),
-]
+_ROUTES_DELETE: list[tuple[str, re.Pattern[str]]] = []
 
 _ROUTES_BY_METHOD: dict[str, list[tuple[str, re.Pattern[str]]]] = {
     "GET": _ROUTES_GET,

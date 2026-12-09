@@ -2259,29 +2259,6 @@ def sample_run_notes_legacy() -> dict[str, Any]:
     }
 
 
-@pytest.fixture
-def sample_annotations() -> dict[str, Any]:
-    """The annotations view of the caller workspace, as in the public API docs."""
-    return {
-        "submissionUuid": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
-        "pins": [
-            {
-                "id": "c1c2c3c4-e5f6-4789-abcd-ef1234567892",
-                "kind": "process",
-                "ref": "process:pid-4120",
-                "label": "payload.exe",
-                "createdBy": "64a000000000000000000001",
-                "createdAt": "2026-10-14T08:00:00.000Z",
-            }
-        ],
-        "note": {
-            "text": "The sample drops a second stage.",
-            "updatedBy": "64a000000000000000000001",
-            "updatedAt": "2026-10-14T08:05:00.000Z",
-        },
-    }
-
-
 def _completed_fake_payload(path: str) -> Any:
     fake = FakeThreatZoneAPI()
     sha256 = scenarios.seed_malicious_pe(fake)

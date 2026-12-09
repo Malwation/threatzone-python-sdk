@@ -8,7 +8,7 @@ from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-ReportType = Literal["dynamic", "static", "cdr", "url_analysis", "open_in_browser"] | str
+ReportType = Literal["dynamic", "static", "cdr", "url_analysis"] | str
 ReportStatusValue = (
     Literal["error", "not_started", "accepted", "in_progress", "clean_up", "completed"] | str
 )
@@ -48,6 +48,12 @@ SessionStateValue = (
 )
 """State of a live sandbox view or an interactive browser session. ``stopped`` follows a stop
 request. A newer server can send another value."""
+MediaSource = Literal["dynamic", "url_analysis"]
+"""Report family of the ``source`` parameter of the media routes."""
+SubmissionSort = Literal["createdAt"]
+"""Sort field of ``list_submissions()``."""
+SortOrder = Literal["asc", "desc"]
+"""Sort direction of a list route."""
 UrlAnalysisNetworkConfigSource = Literal["submit", "admin_default"] | str
 """Where a ``network_config`` value came from: ``submit`` (the create request) or
 ``admin_default`` (the workspace default)."""
@@ -216,7 +222,7 @@ class Tag(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    type: str
+    type: ThreatLevel | str
     value: str
     origins: list[TagOrigin] = Field(default_factory=list)
     """Engines that set the tag. Empty when no engine set it, for example a user tag."""

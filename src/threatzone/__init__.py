@@ -50,9 +50,6 @@ from .types import (
     AiReportError,
     AiReportPending,
     AiReportRegenerateResult,
-    AnnotationNote,
-    AnnotationPin,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactDumpOrigin,
@@ -127,6 +124,7 @@ from .types import (
     ModuleInfo,
     NetworkAttribution,
     NetworkAttributionCounts,
+    NetworkAttributionFilter,
     NetworkAvailability,
     NetworkConfigListItem,
     NetworkConfigListResponse,
@@ -331,6 +329,7 @@ __all__ = [
     "ModuleInfo",
     # Types - Network
     "NetworkAttribution",
+    "NetworkAttributionFilter",
     "NetworkAvailability",
     "NetworkRowSource",
     "NetworkSummary",
@@ -377,10 +376,6 @@ __all__ = [
     "RunJavaOutput",
     "RunAnalysisCutShort",
     "RunUnfinishedTransfer",
-    # Types - Annotations
-    "Annotations",
-    "AnnotationPin",
-    "AnnotationNote",
     # Types - Kill chain
     "Killchain",
     "KillchainDroppedFile",

@@ -49,15 +49,12 @@ from ._params import (
     submission_list_params,
     syscall_search_params,
     url_indicator_params,
-    warn_removed_annotation_route,
 )
 from ._streaming import DownloadResponse
 from .types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    AnnotationPinKind,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactAnalysisStatusFilter,
@@ -100,11 +97,13 @@ from .types import (
     ListEnvelope,
     ListEnvelopeFields,
     MediaFile,
+    MediaSource,
     Message,
     MetafieldOption,
     Metafields,
     MetafieldScanType,
     MitreResponse,
+    NetworkAttributionFilter,
     NetworkConfigListItem,
     NetworkConfigListResponse,
     NetworkEndpoint,
@@ -126,6 +125,7 @@ from .types import (
     ProcessTreeResponse,
     RunNotes,
     SignatureCheckResponse,
+    SortOrder,
     StaticScanResponse,
     StringFacts,
     StringsPage,
@@ -133,6 +133,8 @@ from .types import (
     SubmissionCreated,
     SubmissionListItem,
     SubmissionSearchScope,
+    SubmissionSort,
+    SubmissionTypeFilter,
     SyscallSearchResult,
     SyscallsResponse,
     ThreatLevel,
@@ -878,15 +880,15 @@ class ThreatZone:
         page: int = 1,
         page_size: int = 20,
         level: Sequence[ThreatLevel] | None = None,
-        type: str | None = None,
+        type: SubmissionTypeFilter | None = None,
         sha256: str | None = None,
         filename: str | None = None,
         start_date: datetime | str | None = None,
         end_date: datetime | str | None = None,
         private: bool | None = None,
         tags: list[str] | None = None,
-        sort: str | None = None,
-        order: str | None = None,
+        sort: SubmissionSort | None = None,
+        order: SortOrder | None = None,
         family: Sequence[str] | None = None,
         config_extracted: bool | None = None,
     ) -> PaginatedSubmissions:
@@ -904,7 +906,7 @@ class ThreatZone:
             end_date: Filter submissions created before this date.
             private: Filter by privacy status.
             tags: Filter by tags.
-            sort: Sort field (e.g. "createdAt").
+            sort: Sort field. Only "createdAt" exists.
             order: Sort order ("asc" or "desc").
             family: Filter by malware family names. The SDK sends one ``family`` parameter
                 for each name.
@@ -937,15 +939,15 @@ class ThreatZone:
         *,
         page_size: int = 100,
         level: Sequence[ThreatLevel] | None = None,
-        type: str | None = None,
+        type: SubmissionTypeFilter | None = None,
         sha256: str | None = None,
         filename: str | None = None,
         start_date: datetime | str | None = None,
         end_date: datetime | str | None = None,
         private: bool | None = None,
         tags: list[str] | None = None,
-        sort: str | None = None,
-        order: str | None = None,
+        sort: SubmissionSort | None = None,
+        order: SortOrder | None = None,
         family: Sequence[str] | None = None,
         config_extracted: bool | None = None,
     ) -> Iterator[SubmissionListItem]:
@@ -2438,7 +2440,7 @@ class ThreatZone:
         return UrlAnalysisBrowserSection.model_validate(response.json())
 
     # =========================================================================
-    # Verdict, run notes and annotations
+    # Verdict and run notes
     # =========================================================================
 
     def get_verdict(self, uuid: str) -> Verdict:
@@ -2489,143 +2491,6 @@ class ThreatZone:
         """
         response = self._http.get(f"/submissions/{uuid}/run")
         return RunNotes.model_validate(response.json())
-
-    def get_annotations(self, uuid: str) -> Annotations:
-        """
-        Get the evidence pins and the note of your workspace on a submission.
-
-        Deprecated: the Threat.Zone API removed this route on 2026-10-19, so the
-        call fails with ``NotFoundError``. The method is removed in SDK 2.0.
-
-        Pins and the note belong to the workspace of the API token. Each
-        workspace that can see the submission keeps its own pins and note.
-        You never read the annotations of another workspace.
-
-        Args:
-            uuid: Submission UUID.
-
-        Returns:
-            Annotations of your workspace. ``pins`` is empty and ``note`` is
-            ``None`` when your workspace has none.
-
-        Raises:
-            NotFoundError: When the submission does not exist, or is private
-                and belongs to another workspace.
-        """
-        warn_removed_annotation_route("get_annotations")
-        response = self._http.get(f"/submissions/{uuid}/annotations")
-        return Annotations.model_validate(response.json())
-
-    def pin_evidence(
-        self,
-        uuid: str,
-        *,
-        kind: AnnotationPinKind,
-        ref: str,
-        label: str,
-    ) -> Annotations:
-        """
-        Add an evidence pin for your workspace.
-
-        Deprecated: the Threat.Zone API removed this route on 2026-10-19, so the
-        call fails with ``NotFoundError``. The method is removed in SDK 2.0.
-
-        Your workspace can pin a submission that it can see: its own
-        submissions and public submissions of other workspaces. The pin stays
-        in your workspace. A second pin with the same ``kind`` and ``ref``
-        changes nothing. The web UI and the HTML and PDF reports of your
-        workspace show the pin.
-
-        Args:
-            uuid: Submission UUID.
-            kind: Kind of the evidence, for example ``"process"`` or
-                ``"technique"``.
-            ref: The value that identifies the evidence (1 to 512
-                characters). The web UI opens the evidence only when ``ref``
-                uses the web UI format, for example ``"technique:T1055"``.
-            label: Short text that names the evidence (1 to 200 characters
-                after the server trims it).
-
-        Returns:
-            Annotations of your workspace after the change.
-
-        Raises:
-            BadRequestError: When the body is not valid
-                (``INVALID_QUERY_PARAM``), or your workspace has 200 pins on
-                the submission (``ANNOTATION_PIN_LIMIT_REACHED``).
-            NotFoundError: When the submission does not exist, or is private
-                and belongs to another workspace.
-        """
-        warn_removed_annotation_route("pin_evidence")
-        response = self._http.post(
-            f"/submissions/{uuid}/annotations/pins",
-            json={"kind": kind, "ref": ref, "label": label},
-        )
-        return Annotations.model_validate(response.json())
-
-    def unpin_evidence(self, uuid: str, pin_id: str) -> Annotations:
-        """
-        Remove one evidence pin of your workspace.
-
-        Deprecated: the Threat.Zone API removed this route on 2026-10-19, so the
-        call fails with ``NotFoundError``. The method is removed in SDK 2.0.
-
-        Args:
-            uuid: Submission UUID.
-            pin_id: Pin ID from ``AnnotationPin.id``.
-
-        Returns:
-            Annotations of your workspace after the change.
-
-        Raises:
-            BadRequestError: When ``uuid`` or ``pin_id`` is not a UUID
-                (``INVALID_QUERY_PARAM``).
-            NotFoundError: When the submission does not exist, or is private
-                and belongs to another workspace (``NOT_FOUND``), or your
-                workspace has no pin with this ID on the submission
-                (``ANNOTATION_PIN_NOT_FOUND``).
-
-        Note:
-            The SDK sends a request again after a timeout or a connection
-            error. When the first DELETE reached the server, the second one
-            raises ``NotFoundError`` with ``ANNOTATION_PIN_NOT_FOUND``, but the
-            pin is removed. ``pin_evidence()`` and ``set_note()`` are safe to
-            send again.
-        """
-        warn_removed_annotation_route("unpin_evidence")
-        response = self._http.delete(
-            f"/submissions/{uuid}/annotations/pins/{quote(pin_id, safe='')}"
-        )
-        return Annotations.model_validate(response.json())
-
-    def set_note(self, uuid: str, text: str) -> Annotations:
-        """
-        Replace the note of your workspace on a submission.
-
-        Deprecated: the Threat.Zone API removed this route on 2026-10-19, so the
-        call fails with ``NotFoundError``. The method is removed in SDK 2.0.
-
-        The request replaces the full note text. An empty text, or a text with
-        only spaces, removes the note. Your workspace can write a note on a
-        submission that it can see; the note stays in your workspace.
-
-        Args:
-            uuid: Submission UUID.
-            text: The full note text (0 to 10000 characters).
-
-        Returns:
-            Annotations of your workspace after the change. ``note`` is
-            ``None`` after an empty text.
-
-        Raises:
-            BadRequestError: When the body is not valid
-                (``INVALID_QUERY_PARAM``).
-            NotFoundError: When the submission does not exist, or is private
-                and belongs to another workspace.
-        """
-        warn_removed_annotation_route("set_note")
-        response = self._http.put(f"/submissions/{uuid}/annotations/note", json={"text": text})
-        return Annotations.model_validate(response.json())
 
     # =========================================================================
     # AI Report
@@ -2717,7 +2582,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[DnsQuery]:
         """
         Get DNS queries captured during dynamic analysis.
@@ -2743,7 +2608,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[DnsQuery]:
         """Yield every DNS query row of the dynamic analysis. ``attribution`` is the filter of get_dns_queries().
@@ -2761,7 +2626,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[HttpRequest]:
         """
         Get HTTP requests observed during dynamic analysis.
@@ -2791,7 +2656,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[HttpRequest]:
         """Yield every HTTP request row of the dynamic analysis. ``attribution`` is the filter of get_http_requests().
@@ -2809,7 +2674,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[Connection]:
         """
         Get TCP connections captured during dynamic analysis.
@@ -2835,7 +2700,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[Connection]:
         """Yield every TCP connection row of the dynamic analysis. ``attribution`` is the filter of get_tcp_connections().
@@ -2853,7 +2718,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[Connection]:
         """
         Get UDP connections captured during dynamic analysis.
@@ -2879,7 +2744,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[Connection]:
         """Yield every UDP connection row of the dynamic analysis. ``attribution`` is the filter of get_udp_connections().
@@ -2897,7 +2762,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[NetworkThreat]:
         """
         Get Suricata network threats detected during dynamic analysis.
@@ -2925,7 +2790,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[NetworkThreat]:
         """Yield every network alert row of the dynamic analysis. ``attribution`` is the filter of get_network_threats().
@@ -2943,7 +2808,7 @@ class ThreatZone:
         *,
         page_size: int | None = None,
         skip: int | None = None,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
     ) -> ListEnvelope[NetworkExfilRequest]:
         """
         Get chat bot and webhook requests read from the decrypted HTTPS capture.
@@ -2976,7 +2841,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[NetworkExfilRequest]:
         """Yield every chat bot and webhook request row of the dynamic analysis. ``attribution`` is the filter of get_network_exfil_requests().
@@ -3076,7 +2941,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         sort: NetworkEndpointSort | None = None,
         group: Sequence[NetworkHostGroup] | None = None,
         page_size: int | None = None,
@@ -3123,7 +2988,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         sort: NetworkEndpointSort | None = None,
         group: Sequence[NetworkHostGroup] | None = None,
         page_size: int = 100,
@@ -3144,7 +3009,7 @@ class ThreatZone:
         uuid: str,
         host: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         first: int | None = None,
     ) -> NetworkHostFlows:
         """
@@ -3180,7 +3045,7 @@ class ThreatZone:
         uuid: str,
         host: str,
         *,
-        attribution: Sequence[str] | None = None,
+        attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> Iterator[NetworkHostFlow]:
         """Yield every flow of one network endpoint. ``page_size`` is sent as ``first``
@@ -3672,12 +3537,13 @@ class ThreatZone:
             uuid: Submission UUID (must be a URL submission).
 
         Returns:
-            Screenshot image as bytes.
+            Screenshot image as bytes. The whole file loads into memory: use
+            stream_media_file() for a large file.
         """
         response = self._http.get(f"/submissions/{uuid}/screenshot")
         return response.content
 
-    def list_media_files(self, uuid: str, *, source: str | None = None) -> list[MediaFile]:
+    def list_media_files(self, uuid: str, *, source: MediaSource | None = None) -> list[MediaFile]:
         """
         List available media files (screenshots, videos) for a submission.
 
@@ -3694,7 +3560,9 @@ class ThreatZone:
         response = self._http.get(f"/submissions/{uuid}/media", params={"source": source})
         return [MediaFile.model_validate(item) for item in envelope_page(response)["items"]]
 
-    def get_media_file(self, uuid: str, file_id: str, *, source: str | None = None) -> bytes:
+    def get_media_file(
+        self, uuid: str, file_id: str, *, source: MediaSource | None = None
+    ) -> bytes:
         """
         Get a specific media file.
 
@@ -3705,7 +3573,27 @@ class ThreatZone:
                 Defaults server-side as described on list_media_files().
 
         Returns:
-            Media file content as bytes.
+            Media file content as bytes. The whole file loads into memory: use
+            stream_media_file() for a large video.
         """
         response = self._http.get(f"/submissions/{uuid}/media/{file_id}", params={"source": source})
         return response.content
+
+    def stream_media_file(
+        self, uuid: str, file_id: str, *, source: MediaSource | None = None
+    ) -> DownloadResponse:
+        """
+        Stream a media file without loading it into memory.
+
+        Args:
+            uuid: Submission UUID.
+            file_id: Media file ID from list_media_files().
+            source: Report family to read from: "dynamic" or "url_analysis".
+                Defaults server-side as described on list_media_files().
+
+        Returns:
+            DownloadResponse for streaming or saving the file.
+        """
+        return self._http.get_stream(
+            f"/submissions/{uuid}/media/{file_id}", params={"source": source}
+        )

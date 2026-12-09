@@ -9,7 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
+from threatzone import AsyncThreatZone, ThreatZone
 from threatzone._streaming import AsyncDownloadResponse, DownloadResponse
+from threatzone.testing import FakeThreatZoneAPI, scenarios
 
 
 class TestDownloadResponse:
@@ -354,3 +356,49 @@ class TestAsyncDownloadResponse:
             assert download is not None
 
         response.aclose.assert_called_once()
+
+
+class TestStreamMediaFile:
+    def test_streams_the_media_file(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone):
+        target = scenarios.seed_phishing_url(fake_api)
+        created = sync_client.create_url_submission(target)
+        media = sync_client.list_media_files(created.uuid, source="url_analysis")
+        expected = sync_client.get_media_file(created.uuid, media[0].id, source="url_analysis")
+
+        with sync_client.stream_media_file(
+            created.uuid, media[0].id, source="url_analysis"
+        ) as stream:
+            streamed = b"".join(stream.iter_bytes(chunk_size=16))
+
+        assert streamed == expected
+        assert len(expected) > 16
+
+    def test_sends_the_source_parameter(self):
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return httpx.Response(200, content=b"\x00", headers={"content-type": "video/mp4"})
+
+        client = ThreatZone(
+            api_key="key", http_client=httpx.Client(transport=httpx.MockTransport(handler))
+        )
+        with client.stream_media_file("sub-1", "vid-1", source="dynamic") as stream:
+            assert stream.read() == b"\x00"
+            assert stream.content_type == "video/mp4"
+        assert seen[0].url.path.endswith("/submissions/sub-1/media/vid-1")
+        assert seen[0].url.params["source"] == "dynamic"
+
+    async def test_async_streams_the_media_file(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, async_client: AsyncThreatZone
+    ):
+        target = scenarios.seed_phishing_url(fake_api)
+        created = sync_client.create_url_submission(target)
+        media = await async_client.list_media_files(created.uuid)
+        expected = await async_client.get_media_file(created.uuid, media[0].id)
+
+        stream = await async_client.stream_media_file(created.uuid, media[0].id)
+        async with stream:
+            chunks = [chunk async for chunk in stream.iter_bytes(chunk_size=16)]
+
+        assert b"".join(chunks) == expected

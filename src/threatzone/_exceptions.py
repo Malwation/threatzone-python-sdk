@@ -287,13 +287,12 @@ class IdempotencyKeyReusedError(UnprocessableEntityError):
 
 
 class BehaviourIndexingError(ReportUnavailableError):
-    """Raised when the behaviour index of a submission is not ready.
+    """Base class of the errors for a behaviour index that is not ready.
 
-    The routes that read the behaviour index raise it: ``get_behaviours()`` with an
-    index parameter, ``get_behaviour_summary()``, ``get_behaviour_facets()`` and
-    ``get_behaviour_matches()``. Current servers return ``503 BEHAVIOUR_INDEX_BUILDING``,
-    which raises the subclass ``BehaviourIndexBuildingError``. Older servers return
-    ``409 BEHAVIOUR_INDEXING``. Retry after ``retry_after`` seconds, or call
+    The routes that read the behaviour index raise ``BehaviourIndexBuildingError``
+    (``503 BEHAVIOUR_INDEX_BUILDING``): ``get_behaviours()`` with an index parameter,
+    ``get_behaviour_summary()``, ``get_behaviour_facets()`` and ``get_behaviour_matches()``.
+    The SDK does not raise this class itself. Retry after ``retry_after`` seconds, or call
     ``get_behaviours()`` without the index parameters.
 
     Attributes:
@@ -304,10 +303,10 @@ class BehaviourIndexingError(ReportUnavailableError):
         self,
         message: str,
         *,
-        status_code: int = 409,
+        status_code: int = 503,
         response: httpx.Response | None = None,
         body: dict[str, Any] | None = None,
-        code: str | None = "BEHAVIOUR_INDEXING",
+        code: str | None = "BEHAVIOUR_INDEX_BUILDING",
         retry_after: float | None = None,
     ) -> None:
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
@@ -448,8 +447,7 @@ class BehaviourIndexBuildingError(BehaviourIndexingError, ServiceUnavailableErro
 
     The behaviour index routes ask the platform to build a missing index and answer from a
     direct read of the behaviour file. When that read cannot answer the request, they return
-    this error. Retry after ``retry_after`` seconds. It is a ``BehaviourIndexingError``, so
-    code that handles the older ``409 BEHAVIOUR_INDEXING`` also handles it.
+    this error. Retry after ``retry_after`` seconds. It is a ``BehaviourIndexingError``.
     """
 
     def __init__(
@@ -679,15 +677,6 @@ def raise_for_status(response: httpx.Response) -> None:
         if code == "IDEMPOTENCY_IN_PROGRESS":
             raise SubmissionInProgressError(
                 message, status_code=status_code, response=response, body=body, code=code
-            )
-        if code == "BEHAVIOUR_INDEXING":
-            raise BehaviourIndexingError(
-                message,
-                status_code=status_code,
-                response=response,
-                body=body,
-                code=code,
-                retry_after=_detail_number(body, "retryAfterSeconds"),
             )
         raise ReportUnavailableError(
             message,

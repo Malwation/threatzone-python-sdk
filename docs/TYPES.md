@@ -54,7 +54,7 @@ A request parameter takes the closed `ThreatLevel`. A response field is `ThreatL
   file submissions of other workspaces. `public` reads only public submissions of all
   workspaces, also URL submissions whose downloaded payload has the SHA256.
 - `Submission.reports[].status` is `ReportStatusValue` (`error`, `not_started`, `accepted`, `in_progress`, `clean_up`, `completed`, or a new value).
-- `Submission.reports[].type` is `ReportType` (`dynamic`, `static`, `cdr`, `url_analysis`, `open_in_browser`, or a new value).
+- `Submission.reports[].type` is `ReportType` (`dynamic`, `static`, `cdr`, `url_analysis`, or a new value).
 - `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count: a submission with no reports, or with every report done and no final score, is not complete. A `lifecycle` value that the SDK does not know is not complete while `finalized` is `False`.
 - `requested_analysis_seconds(submission)` returns the requested analysis time of the `dynamic` report in seconds (the `timeout` entry of `metafields`), or `None`. `wait_for_completion()` uses it for its default deadline.
 - `DeclineReason.code` is `DeclineReasonCode` (`vpn_credentials_missing`, `vpn_auth_rejected`, `vpn_profile_invalid`, `vpn_unreachable`, `sample_too_large`, `sample_unsupported`, `archive_unreadable`, `timeout_out_of_range`, `start_arguments_rejected`, `ended_without_behaviour`, or a new value). Treat an unknown code as no reason.
@@ -391,32 +391,6 @@ field. The text can change between releases: show it, do not parse it.
 
 ---
 
-## Annotations
-
-Deprecated. The evidence pins and the note that your workspace kept on a submission. Returned
-by `get_annotations()`, `pin_evidence()`, `unpin_evidence()` and `set_note()`. The Threat.Zone
-API removed these routes on 2026-10-19, so every call fails with `NotFoundError` and raises a
-`DeprecationWarning`. The methods and these types are removed in SDK 2.0.
-
-| Type | Purpose | Endpoint |
-|------|---------|----------|
-| `Annotations` | `{submission_uuid, pins, note}`. `pins` are in the order they were added. `note` is `None` when your workspace has no note. | `GET /submissions/:uuid/annotations`, `POST .../annotations/pins`, `DELETE .../annotations/pins/:pinId`, `PUT .../annotations/note` |
-| `AnnotationPin` | `{id, kind, ref, label, created_by, created_at}`. Pass `id` to `unpin_evidence()`. `created_by` is a user ID. | nested in `Annotations.pins` |
-| `AnnotationNote` | `{text, updated_by, updated_at}`. | nested in `Annotations.note` |
-
-- Pins and the note belong to the workspace of the API token. Each workspace that can see the
-  submission keeps its own pins and note, also on a public submission of another workspace. A
-  caller never reads or changes the annotations of another workspace.
-- `AnnotationPin.kind` is `AnnotationPinKind` (`finding`, `finding-group`, `process`,
-  `endpoint`, `technique`, `tactic`, `events`, `moment`, `syscalls`, `file`, `indicator`,
-  `artifacts`, `mail-attachment`, `mail-link`, `view`, `preview`, `family`, or a new value).
-  The web UI opens the evidence only when `ref` uses the web UI format, for example
-  `technique:T1055`.
-- A second pin with the same `kind` and `ref` changes nothing. A workspace can keep 200 pins on
-  one submission. An empty note text removes the note.
-
----
-
 ## Account
 
 User, workspace, plan, and quota types. Returned by `get_user_info()`.
@@ -462,7 +436,7 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `FileTooLargeError` (413) | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. | `code`, `max_bytes` |
 | `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
 | `ReportUnavailableError` (409) | Required report not yet available. | `code`, `submission_uuid`, `required_report`, `current_status`, `available_reports` |
-| `BehaviourIndexingError` (409) | `BEHAVIOUR_INDEXING` from an older server: the behaviour index is not ready. Subclass of `ReportUnavailableError`. | `code`, `retry_after` |
+| `BehaviourIndexingError` | Base class of `BehaviourIndexBuildingError`. The SDK does not raise it. Subclass of `ReportUnavailableError`. | `code`, `retry_after` |
 | `BehaviourIndexBuildingError` (503) | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index and the direct read cannot answer. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. | `code`, `retry_after` |
 | `BehaviourTooLargeError` (413) | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. Use `download_behaviour()`. | `code`, `size_bytes`, `max_bytes`, `download_route` |
 | `BehaviourUnreadableError` (502) | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not a valid JSON array. Subclass of `InternalServerError`. | `code` |
@@ -529,7 +503,7 @@ Types shared across multiple surfaces.
 | `ReportOperatingSystem` | `{name, platform}`. `platform` is `OperatingSystemPlatform` (`windows`/`linux`/`android`/`macos`) or another string. The API can send `""` when it does not know the platform. |
 | `ThreatLevel` | Literal union in priority order: `unknown` / `informative` / `benign` / `suspicious` / `malicious`. |
 | `LEVEL_PRIORITY` | Mapping from level to sort position (`unknown` 0 to `malicious` 4). |
-| `ReportType` | Literal union: `dynamic` / `static` / `cdr` / `url_analysis` / `open_in_browser`. |
+| `ReportType` | Literal union: `dynamic` / `static` / `cdr` / `url_analysis`. |
 | `ReportStatusValue` | Literal union: `error` / `not_started` / `accepted` / `in_progress` / `clean_up` / `completed`. |
 | `OperatingSystemPlatform` | Literal union: `windows` / `linux` / `android` / `macos`. |
 

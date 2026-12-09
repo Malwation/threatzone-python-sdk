@@ -119,7 +119,7 @@ def test_behaviour_index_not_ready(fake_api: FakeThreatZoneAPI, sync_client: Thr
     fake_api.mark_behaviour_index_missing(uuid)
     with pytest.raises(BehaviourIndexingError) as exc_info:
         sync_client.get_behaviour_summary(uuid)
-    assert exc_info.value.retry_after == 60.0
+    assert exc_info.value.retry_after == 90.0
     with pytest.raises(BehaviourIndexingError):
         sync_client.get_behaviours(uuid, pids=[1508])
     assert sync_client.get_behaviours(uuid, event_ids=[2]).total == 1

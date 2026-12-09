@@ -82,6 +82,15 @@ NetworkAttribution = (
     | str
 )
 
+NetworkAttributionFilter = Literal[
+    "sample",
+    "sample_child",
+    "sensor_only",
+    "windows_background",
+    "host_app_background",
+]
+"""Closed ``attribution`` filter of the network routes."""
+
 NetworkSourceScope = (
     Literal[
         "sample_attributed",

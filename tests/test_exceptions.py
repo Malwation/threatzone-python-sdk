@@ -393,7 +393,7 @@ class TestReportUnavailableError:
 class TestBehaviourErrors:
     """Typed errors of the behaviour routes and the heavy-route limit."""
 
-    def test_409_behaviour_indexing_raises_behaviour_indexing_error(self):
+    def test_409_behaviour_indexing_code_raises_plain_report_unavailable_error(self):
         body = {
             "statusCode": 409,
             "error": "Conflict",
@@ -401,19 +401,10 @@ class TestBehaviourErrors:
             "code": "BEHAVIOUR_INDEXING",
             "details": {"retryAfterSeconds": 60},
         }
-        with pytest.raises(BehaviourIndexingError) as exc_info:
+        with pytest.raises(ReportUnavailableError) as exc_info:
             raise_for_status(httpx.Response(409, json=body))
-        err = exc_info.value
-        assert isinstance(err, ReportUnavailableError)
-        assert err.code == "BEHAVIOUR_INDEXING"
-        assert err.retry_after == 60.0
-        assert "retry_after=60.0s" in str(err)
-
-    def test_409_behaviour_indexing_without_details(self):
-        body = {"statusCode": 409, "message": "not ready", "code": "BEHAVIOUR_INDEXING"}
-        with pytest.raises(BehaviourIndexingError) as exc_info:
-            raise_for_status(httpx.Response(409, json=body))
-        assert exc_info.value.retry_after is None
+        assert type(exc_info.value) is ReportUnavailableError
+        assert exc_info.value.code == "BEHAVIOUR_INDEXING"
 
     def test_409_other_code_keeps_report_unavailable_error(self):
         body = {"statusCode": 409, "message": "no", "code": "DYNAMIC_REPORT_UNAVAILABLE"}

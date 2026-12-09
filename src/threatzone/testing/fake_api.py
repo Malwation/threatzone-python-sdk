@@ -69,32 +69,6 @@ _BEHAVIOUR_INDEX_KEYS: frozenset[str] = frozenset(
 )
 
 _CALLER_WORKSPACE = "test-workspace"
-_CALLER_USER_ID = "64a000000000000000000001"
-_ANNOTATION_PIN_KINDS: frozenset[str] = frozenset(
-    {
-        "finding",
-        "finding-group",
-        "process",
-        "endpoint",
-        "technique",
-        "tactic",
-        "events",
-        "moment",
-        "syscalls",
-        "file",
-        "indicator",
-        "artifacts",
-        "mail-attachment",
-        "mail-link",
-        "view",
-        "preview",
-        "family",
-    }
-)
-_ANNOTATION_PIN_LIMIT = 200
-_ANNOTATION_REF_MAX_LENGTH = 512
-_ANNOTATION_LABEL_MAX_LENGTH = 200
-_ANNOTATION_NOTE_MAX_LENGTH = 10000
 
 _QUOTA_CHECKED_ROUTES: frozenset[str] = frozenset(
     {
@@ -677,7 +651,7 @@ class FakeThreatZoneAPI:
             state.has_url_analysis_report = False
 
     def mark_behaviour_index_missing(self, submission_uuid: str) -> None:
-        """Answer the behaviour index routes with 409 ``BEHAVIOUR_INDEXING``."""
+        """Answer the behaviour index routes with 503 ``BEHAVIOUR_INDEX_BUILDING``."""
         state = self._states.get(submission_uuid)
         if state is None:
             raise KeyError(f"Unknown submission uuid: {submission_uuid}")
@@ -994,10 +968,6 @@ class FakeThreatZoneAPI:
             "regenerate_ai_report": self._handle_regenerate_ai_report,
             "get_verdict": self._handle_get_verdict,
             "get_run": self._handle_get_run,
-            "get_annotations": self._handle_get_annotations,
-            "pin_evidence": self._handle_pin_evidence,
-            "unpin_evidence": self._handle_unpin_evidence,
-            "set_note": self._handle_set_note,
             "download_iocs": self._handle_download_iocs,
             "download_pcap": self._handle_download_pcap,
             "download_https_pcap": self._handle_download_https_pcap,
@@ -1144,11 +1114,11 @@ class FakeThreatZoneAPI:
     @staticmethod
     def _behaviour_indexing_error() -> httpx.Response:
         return _error(
-            409,
-            "Conflict",
-            "The behaviour index of this submission is not ready. Retry after 60 seconds.",
-            "BEHAVIOUR_INDEXING",
-            {"retryAfterSeconds": 60},
+            503,
+            "Service Unavailable",
+            "The behaviour index of this submission is being built. Retry after 90 seconds.",
+            "BEHAVIOUR_INDEX_BUILDING",
+            {"retryAfterSeconds": 90},
         )
 
     @staticmethod
@@ -2497,6 +2467,14 @@ class FakeThreatZoneAPI:
             )
         )
 
+    @staticmethod
+    def _json_body(request: httpx.Request) -> dict[str, Any] | None:
+        try:
+            body = json.loads(request.content.decode("utf-8") or "null")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        return body if isinstance(body, dict) else None
+
     def _handle_get_ai_report(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
         state, err = self._require_state(match.params["uuid"])
         if err is not None or state is None:
@@ -2545,105 +2523,6 @@ class FakeThreatZoneAPI:
         if guard is not None:
             return guard
         return _json(_responses.build_run_notes(state))
-
-    def _handle_get_annotations(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
-        state, err = self._require_state(match.params["uuid"])
-        if err is not None or state is None:
-            assert err is not None
-            return err
-        return _json(_responses.build_annotations(state))
-
-    @staticmethod
-    def _json_body(request: httpx.Request) -> dict[str, Any] | None:
-        try:
-            body = json.loads(request.content.decode("utf-8") or "null")
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return None
-        return body if isinstance(body, dict) else None
-
-    @staticmethod
-    def _invalid_body(message: str) -> httpx.Response:
-        return _error(400, "Bad Request", message, "INVALID_QUERY_PARAM")
-
-    def _handle_pin_evidence(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
-        state, err = self._require_state(match.params["uuid"])
-        if err is not None or state is None:
-            assert err is not None
-            return err
-        body = self._json_body(request)
-        if body is None or set(body) - {"kind", "ref", "label"}:
-            return self._invalid_body("The body must have only kind, ref and label.")
-        kind, ref, label = body.get("kind"), body.get("ref"), body.get("label")
-        if not isinstance(kind, str) or kind not in _ANNOTATION_PIN_KINDS:
-            return self._invalid_body("kind must be a known pin kind.")
-        if not isinstance(ref, str) or not 1 <= len(ref) <= _ANNOTATION_REF_MAX_LENGTH:
-            return self._invalid_body("ref must have 1 to 512 characters.")
-        if not isinstance(label, str):
-            return self._invalid_body("label must be a string.")
-        label = label.strip()
-        if not 1 <= len(label) <= _ANNOTATION_LABEL_MAX_LENGTH:
-            return self._invalid_body("label must have 1 to 200 characters.")
-        if any(pin["kind"] == kind and pin["ref"] == ref for pin in state.annotation_pins):
-            return _json(_responses.build_annotations(state))
-        if len(state.annotation_pins) >= _ANNOTATION_PIN_LIMIT:
-            return _error(
-                400,
-                "Bad Request",
-                "The workspace has the maximum number of pins on this submission.",
-                "ANNOTATION_PIN_LIMIT_REACHED",
-                {"limit": _ANNOTATION_PIN_LIMIT},
-            )
-        state.annotation_pins.append(
-            {
-                "id": str(uuid.uuid4()),
-                "kind": kind,
-                "ref": ref,
-                "label": label,
-                "createdBy": _CALLER_USER_ID,
-                "createdAt": _now_iso(),
-            }
-        )
-        return _json(_responses.build_annotations(state))
-
-    def _handle_unpin_evidence(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
-        state, err = self._require_state(match.params["uuid"])
-        if err is not None or state is None:
-            assert err is not None
-            return err
-        pin_id = match.params["pin_id"]
-        if not _is_uuid_v4(pin_id):
-            return self._bad_query_param("pinId", "pinId must be a version 4 UUID.")
-        remaining = [pin for pin in state.annotation_pins if pin["id"] != pin_id]
-        if len(remaining) == len(state.annotation_pins):
-            return _error(
-                404,
-                "Not Found",
-                "The workspace has no pin with this ID on this submission.",
-                "ANNOTATION_PIN_NOT_FOUND",
-            )
-        state.annotation_pins = remaining
-        return _json(_responses.build_annotations(state))
-
-    def _handle_set_note(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
-        state, err = self._require_state(match.params["uuid"])
-        if err is not None or state is None:
-            assert err is not None
-            return err
-        body = self._json_body(request)
-        if body is None or set(body) != {"text"}:
-            return self._invalid_body("The body must have only text.")
-        text = body["text"]
-        if not isinstance(text, str) or len(text) > _ANNOTATION_NOTE_MAX_LENGTH:
-            return self._invalid_body("text must be a string of 10000 characters or fewer.")
-        if not text.strip():
-            state.annotation_note = None
-        else:
-            state.annotation_note = {
-                "text": text,
-                "updatedBy": _CALLER_USER_ID,
-                "updatedAt": _now_iso(),
-            }
-        return _json(_responses.build_annotations(state))
 
     def _handle_download_iocs(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         state, err = self._require_state(match.params["uuid"])

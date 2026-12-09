@@ -7,6 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+PlanSubsTime = Literal["monthly", "annual", "infinite", "custom"]
+ModuleName = Literal["sandbox", "static", "cdr", "url_analysis"]
+
 
 class WorkspaceBasicInfo(BaseModel):
     """Basic workspace information from userInfo response."""
@@ -99,7 +102,7 @@ class PlanInfo(BaseModel):
     """Start of the plan. ``None`` when the plan stores no start time."""
     ends_at: datetime | None = Field(default=None, alias="endsAt")
     """End of the plan. ``None`` when the plan does not end."""
-    subs_time: str = Field(alias="subsTime")
+    subs_time: PlanSubsTime | str = Field(alias="subsTime")
     file_limits: FileLimits = Field(alias="fileLimits")
     submission_limits: SubmissionLimits = Field(alias="submissionLimits")
     permissions: PlanPermissions | None = None
@@ -110,7 +113,7 @@ class ModuleInfo(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    module_name: str = Field(alias="moduleName")
+    module_name: ModuleName | str = Field(alias="moduleName")
     starts_at: datetime | None = Field(default=None, alias="startsAt")
     """Start of the module. ``None`` when the module stores no start time."""
     ends_at: datetime | None = Field(default=None, alias="endsAt")

@@ -41,7 +41,6 @@ from .ai_report import (
     AiTechniqueOrigin,
     AiVerdict,
 )
-from .annotations import AnnotationNote, AnnotationPin, AnnotationPinKind, Annotations
 from .behaviours import (
     BehaviourEvent,
     BehaviourEventSort,
@@ -71,6 +70,7 @@ from .common import (
     Hashes,
     ListEnvelope,
     ListEnvelopeFields,
+    MediaSource,
     Message,
     MetafieldEntry,
     MetafieldMap,
@@ -81,6 +81,8 @@ from .common import (
     ReportStatusValue,
     ReportType,
     SessionStateValue,
+    SortOrder,
+    SubmissionSort,
     Tag,
     TagAuthor,
     TagOrigin,
@@ -216,6 +218,7 @@ from .network import (
     HttpRequest,
     NetworkAttribution,
     NetworkAttributionCounts,
+    NetworkAttributionFilter,
     NetworkAvailability,
     NetworkAvailabilityState,
     NetworkCoverage,
@@ -312,6 +315,7 @@ from .submissions import (
     SubmissionReportStatus,
     SubmissionSearchScope,
     SubmissionType,
+    SubmissionTypeFilter,
     UrlDownloadSubmission,
     requested_analysis_seconds,
 )
@@ -414,6 +418,9 @@ __all__ = [
     "ReportStatusValue",
     "ReportType",
     "SessionStateValue",
+    "SortOrder",
+    "SubmissionSort",
+    "MediaSource",
     "Tag",
     "ListEnvelope",
     "ListEnvelopeFields",
@@ -581,11 +588,6 @@ __all__ = [
     "VerdictStoryPartType",
     "VerdictStoryProcess",
     "VerdictStoryStep",
-    # Annotations
-    "AnnotationNote",
-    "AnnotationPin",
-    "AnnotationPinKind",
-    "Annotations",
     # Kill chain
     "Killchain",
     "KillchainAnalysisStatus",
@@ -611,6 +613,7 @@ __all__ = [
     "DnsRecordType",
     "HttpRequest",
     "NetworkAttribution",
+    "NetworkAttributionFilter",
     "NetworkAttributionCounts",
     "NetworkAvailability",
     "NetworkAvailabilityState",
@@ -792,6 +795,7 @@ __all__ = [
     "SubmissionReportStatus",
     "SubmissionSearchScope",
     "SubmissionType",
+    "SubmissionTypeFilter",
     "UrlDownloadSubmission",
     "requested_analysis_seconds",
 ]

@@ -139,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The behaviour `details` keys `api`, `function`, `Method`, `semanticOperation`, `args` and `processImage`. They repeated `subject`, `operation` and the process image.
 - `create_url_submission()` keyword `safe_browsing`. The server ignores `safeBrowsing`: every URL analysis starts the interactive browser session. Poll `get_url_analysis_session(uuid)` for the viewer link.
 - `create_open_in_browser_submission()` keyword `auto_select_environment`. The server ignores `autoSelectEnvironment` on this route; it uses the `open_in_browser` OS of the plan unless you pass `environment`.
+- `get_annotations()`, `pin_evidence()`, `unpin_evidence()` and `set_note()` on both clients, and the `Annotations`, `AnnotationPin`, `AnnotationNote` and `AnnotationPinKind` types. The API removed the `/submissions/{uuid}/annotations` routes. The fake API no longer serves them.
+- The `409 BEHAVIOUR_INDEXING` branch of the error mapper. A `409` with this code raises `ReportUnavailableError`. `BehaviourIndexingError` stays as the base class of `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`). The fake behaviour index routes answer `503 BEHAVIOUR_INDEX_BUILDING` with `retryAfterSeconds` 90, not `409 BEHAVIOUR_INDEXING`.
+- `open_in_browser` from the closed part of `ReportType`.
 
 ### Added
 
@@ -190,6 +193,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `create_url_submission(metafields=...)` accepts a list of `{"key": ..., "value": ...}` objects, as the other create methods do.
 - `FakeThreatZoneAPI` starts the browser session on every URL create. `register_url_analysis(safe_browsing=...)` is now `session_started=...`.
 - `FakeThreatZoneAPI` serves the canonical paths and keeps the old paths as aliases. It stores the first response of each `Idempotency-Key` on the url-analysis, open-in-browser, url-download (submit mode) and artifact analyze routes, returns it for the same request and answers `422 IDEMPOTENCY_KEY_REUSED` for a different one.
+- `stream_media_file(uuid, file_id, *, source=None)` on both clients returns a `DownloadResponse` (`AsyncDownloadResponse` on the async client). Use it for a large video. `get_media_file()` and `get_screenshot()` still return `bytes`.
+- Closed request types: `MediaSource` (`source` of the media routes), `SubmissionSort` and `SortOrder` (`sort` and `order` of `list_submissions()` and `iter_submissions()`), `SubmissionTypeFilter` (`type` of the same methods) and `NetworkAttributionFilter` (`attribution` of the network routes).
+- `NetworkConfigListItem.type` and `protocol`, `ProcessEventItem.type` and `mode`, `PlanInfo.subs_time`, `ModuleInfo.module_name`, `Tag.type` and `StaticScanResponse.level` are typed as `Literal[...] | str`.
 
 ### Changed
 

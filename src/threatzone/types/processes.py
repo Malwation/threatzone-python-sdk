@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
 
+ProcessEventType = Literal["file", "api_calls", "sysctl", "kernel", "memory", "registry", "mutex"]
+ProcessEventMode = Literal[
+    "create", "delete", "set", "read", "write", "execve", "fork", "sysctl", "other"
+]
+
 ProcessOrigin = Literal["sample", "shell"] | str
 """Who started a process: ``sample`` (the submitted sample tree) or ``shell`` (the analyst on
 the guest desktop). A newer server can send another value."""
@@ -64,9 +69,9 @@ class ProcessEventItem(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    type: str
+    type: ProcessEventType | str
     path: str
-    mode: str
+    mode: ProcessEventMode | str
 
 
 class ProcessEvents(BaseModel):

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
+
+from .types import NetworkAttributionFilter, SortOrder, SubmissionSort, SubmissionTypeFilter
 
 
 def _join(name: str, values: Sequence[int | str] | None) -> str | None:
@@ -187,7 +188,7 @@ def ioc_export_params(
 
 def network_endpoint_params(
     *,
-    attribution: Sequence[str] | None,
+    attribution: Sequence[NetworkAttributionFilter] | None,
     sort: str | None,
     group: Sequence[str] | None,
     page_size: int | None,
@@ -244,15 +245,15 @@ def submission_list_params(
     page: int | None,
     page_size: int | None,
     level: Sequence[str] | None,
-    type: str | None,
+    type: SubmissionTypeFilter | None,
     sha256: str | None,
     filename: str | None,
     start_date: datetime | str | None,
     end_date: datetime | str | None,
     private: bool | None,
     tags: list[str] | None,
-    sort: str | None,
-    order: str | None,
+    sort: SubmissionSort | None,
+    order: SortOrder | None,
     family: Sequence[str] | None,
     config_extracted: bool | None,
 ) -> dict[str, Any]:
@@ -317,12 +318,15 @@ def behaviour_page_params(
     return {**params, **_drop_unset({"search": search, "sort": sort})}
 
 
-def _attribution(attribution: Sequence[str] | None) -> str | None:
+def _attribution(attribution: Sequence[NetworkAttributionFilter] | None) -> str | None:
     return ",".join(attribution) if attribution is not None else None
 
 
 def network_list_params(
-    *, page_size: int | None, skip: int | None, attribution: Sequence[str] | None
+    *,
+    page_size: int | None,
+    skip: int | None,
+    attribution: Sequence[NetworkAttributionFilter] | None,
 ) -> dict[str, Any]:
     """Build the parameters of the network row lists. Unset parameters are left out."""
     return _drop_unset(
@@ -330,16 +334,8 @@ def network_list_params(
     )
 
 
-def host_flow_params(*, attribution: Sequence[str] | None, first: int | None) -> dict[str, Any]:
+def host_flow_params(
+    *, attribution: Sequence[NetworkAttributionFilter] | None, first: int | None
+) -> dict[str, Any]:
     """Build the ``/network/endpoints/{host}/flows`` parameters of the first page."""
     return _drop_unset({"attribution": _attribution(attribution), "first": first})
-
-
-def warn_removed_annotation_route(method: str) -> None:
-    """Warn that an annotations method calls a route the Threat.Zone API removed."""
-    warnings.warn(
-        f"{method}() is deprecated: the Threat.Zone API removed its route on 2026-10-19, so "
-        "the call fails with NotFoundError. It is removed in SDK 2.0.",
-        DeprecationWarning,
-        stacklevel=3,
-    )

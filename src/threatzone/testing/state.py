@@ -117,8 +117,6 @@ class SubmissionState:
     dropped_files: list[tuple[str, str | None]] = field(
         default_factory=lambda: [("C:\\Users\\test\\dropped.exe", f"{0:064x}")]
     )
-    annotation_pins: list[dict[str, Any]] = field(default_factory=list)
-    annotation_note: dict[str, Any] | None = None
     family: str | None = None
     families: list[FamilySeed] = field(default_factory=list)
     config_count: int = 0

@@ -326,7 +326,8 @@ for item in media:
 data = client.get_media_file(created.uuid, media[0].id, source="url_analysis")
 ```
 
-`source` accepts `"dynamic"` or `"url_analysis"`. When omitted, the server picks
+For a large video, `stream_media_file(uuid, file_id, source=...)` returns a download that
+streams the bytes without loading the file into memory. `source` accepts `"dynamic"` or `"url_analysis"`. When omitted, the server picks
 `dynamic` if the submission has a dynamic report, otherwise `url_analysis`. A submission
 with neither report returns 409.
 
@@ -645,8 +646,7 @@ The index parameters (`pids` to `sort`) and the summary, facet and match routes 
 behaviour index. When no index exists, the server starts the index build and answers from a
 direct read of the behaviour file. When that read cannot answer, these calls raise
 `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`, a subclass of
-`BehaviourIndexingError`) after the SDK retries; `retry_after` gives the seconds to wait. Older
-servers raise `BehaviourIndexingError` with `409 BEHAVIOUR_INDEXING`.
+`BehaviourIndexingError`) after the SDK retries; `retry_after` gives the seconds to wait.
 `get_behaviours()` without the index parameters (`event_ids` is allowed) reads the behaviour
 file and does not need the index. `get_behaviours()` with an index parameter,
 `get_behaviour_summary()`, `get_behaviour_facets()`, `get_behaviour_matches()`,
@@ -787,15 +787,6 @@ for note in run.run_notes:
 `ReportUnavailableError`. The framework writes the verdict, story and note text. The text can
 change between releases: show it, do not parse it.
 
-### Annotations (deprecated)
-
-`get_annotations()`, `pin_evidence()`, `unpin_evidence()` and `set_note()` are deprecated, on
-the sync and the async client. The Threat.Zone API removed their routes
-(`/submissions/{uuid}/annotations`) on 2026-10-19, so every call fails with `NotFoundError`.
-Each call raises a `DeprecationWarning`. The methods, and the `Annotations`, `AnnotationPin`,
-`AnnotationNote` and `AnnotationPinKind` types, are removed in SDK 2.0. Remove the calls from
-your code.
-
 ## Core concepts
 
 - **Submissions** — one analysis target (file or URL) with a stable `uuid`, a workspace
@@ -851,7 +842,6 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 403 | `PermissionDeniedError` | `FORBIDDEN` (plan permission or module missing), `PLAN_API_ACCESS_DENIED` (the plan has no API access; a retry does not help), `LICENSE_INVALID`. |
 | 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND` and other route codes. |
 | 409 | `ReportUnavailableError` | Required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
-| 409 | `BehaviourIndexingError` | `BEHAVIOUR_INDEXING` from an older server: the behaviour index is not ready. Subclass of `ReportUnavailableError`. Has `.retry_after`. |
 | 413 | `BehaviourTooLargeError` | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. `.size_bytes`, `.max_bytes`, `.download_route`. |
 | 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
 | 502 | `BehaviourUnreadableError` | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not valid. Subclass of `InternalServerError`. |
