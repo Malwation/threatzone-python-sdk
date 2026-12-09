@@ -42,15 +42,6 @@ class IndicatorLevels(BaseModel):
     informative: int = 0
 
 
-class IndicatorRelatedActor(BaseModel):
-    """Process that caused a related behaviour event."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    image: str
-    pid: int | None = None
-
-
 class IndicatorRelated(BaseModel):
     """A behaviour event related to an indicator row."""
 
@@ -66,9 +57,6 @@ class IndicatorRelated(BaseModel):
     """Deprecated: removed from the API in its next release. ``event_id`` is the key of the
     evidence. ``None`` when the server leaves it out."""
     text: str
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
-    """Seconds from the sample start. ``None`` on rows stored before the time was recorded."""
-    actor: IndicatorRelatedActor | None = None
 
 
 class IndicatorActor(BaseModel):
@@ -128,8 +116,6 @@ class Indicator(BaseModel):
     one and on older servers."""
     name: str
     description: str
-    summary: str | None = None
-    why_matched: str | None = Field(default=None, alias="whyMatched")
     in_verdict_chain: bool | None = Field(default=None, alias="inVerdictChain")
     """On a dynamic row, ``True`` when the row is part of the finding that set the dynamic
     verdict. On an overview row, ``True`` when the row is one of the findings that set the
@@ -164,9 +150,7 @@ class Indicator(BaseModel):
         deprecated="rule_source is removed from the API in its next release. Join rows by id.",
     )
     """Deprecated: removed from the API in its next release. Join rows by ``id``."""
-    what_happened: str | None = Field(default=None, alias="whatHappened")
-    why_it_matters: str | None = Field(default=None, alias="whyItMatters")
-    why_this_tier: str | None = Field(default=None, alias="whyThisTier")
+    why_this_level: str | None = Field(default=None, alias="whyThisLevel")
     not_observed: list[str] | None = Field(default=None, alias="notObserved")
     outcome: str | None = None
     score_note: str | None = Field(default=None, alias="scoreNote")
@@ -192,8 +176,8 @@ class Indicator(BaseModel):
     related: list[IndicatorRelated] | None = None
     actor: IndicatorActor | None = None
     target: IndicatorTarget | None = None
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
-    span_s: float | None = Field(default=None, alias="spanS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
+    span_seconds: float | None = Field(default=None, alias="spanSeconds")
     occurrences: int | None = None
     finding_source: str | None = Field(
         default=None,
@@ -233,7 +217,7 @@ class CompactIndicator(BaseModel):
     in_verdict_chain: bool | None = Field(default=None, alias="inVerdictChain")
     actor: IndicatorActor | None = None
     target: IndicatorTarget | None = None
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     event_ids: list[int] = Field(default_factory=list, alias="eventIds")
     artifacts: list[str] | None = None
 

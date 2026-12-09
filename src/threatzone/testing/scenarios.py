@@ -45,28 +45,22 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
         "dynamic": {"Work Path": "Desktop", "Enable Memory Dumps": "Enabled"},
     }
     pending.score_breakdown = {
-        "decidingLayer": "indicator_mean",
-        "verdict": "Malicious",
+        "level": "malicious",
         "score": 92.0,
         "cap": 95.0,
         "contributors": [
             {
                 "source": "dynamic_scan",
-                "indicatorId": "process-injection",
                 "title": "Injects code into another process",
-                "points": 95.0,
+                "score": 95.0,
                 "level": "malicious",
             },
             {
                 "source": "static_scan",
-                "indicatorId": None,
                 "title": "Packed executable",
-                "points": 60.0,
+                "score": 60.0,
                 "level": "suspicious",
             },
-        ],
-        "whatWouldChange": [
-            "Removing the malicious findings lowers the mean score.",
         ],
     }
     return target_sha

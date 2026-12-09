@@ -1,14 +1,12 @@
 {
- "format": "android-v2-worker-1",
  "score": 0,
- "tier": "Benign",
+ "level": "benign",
  "summary": "redacted",
  "narrative": {
-  "headline": "redacted",
   "sequence": [
    {
     "seq": 0,
-    "tOffsetS": -0.6,
+    "tOffsetSeconds": -0.6,
     "pid": 6415,
     "image": "redacted",
     "text": "redacted"
@@ -20,7 +18,6 @@
     "text": "redacted"
    }
   ],
-  "tierReason": "redacted",
   "notObserved": [
    "redacted",
    "redacted",
@@ -30,8 +27,7 @@
   ],
   "wouldRaise": [],
   "wouldLower": [],
-  "coverageNote": null,
-  "text": "redacted"
+  "coverageNote": null
  },
  "story": {
   "summary": [
@@ -41,7 +37,7 @@
   "truncated": false,
   "steps": [
    {
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "process": {
      "image": "redacted",
      "pid": 6415
@@ -52,7 +48,7 @@
     "evidenceSeqs": []
    },
    {
-    "tOffsetS": 1.2,
+    "tOffsetSeconds": 1.2,
     "process": {
      "image": "redacted",
      "pid": 6415

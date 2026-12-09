@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 from threatzone import AsyncThreatZone, ThreatZone
-from threatzone.testing import FakeThreatZoneAPI
+from threatzone.testing import FakeThreatZoneAPI, scenarios
 
 # ---------------------------------------------------------------------------
 # Core fixtures
@@ -392,28 +392,22 @@ def sample_submission(
 @pytest.fixture
 def sample_score_breakdown() -> dict[str, Any]:
     return {
-        "decidingLayer": "indicator_mean",
-        "verdict": "Malicious",
+        "level": "malicious",
         "score": 78.5,
         "cap": 95,
         "contributors": [
             {
                 "source": "dynamic_scan",
-                "indicatorId": "ransomware-shadow-copy-delete",
                 "title": "Deletes volume shadow copies",
-                "points": 95,
+                "score": 95,
                 "level": "malicious",
             },
             {
                 "source": "static_scan",
-                "indicatorId": None,
                 "title": "Packed executable",
-                "points": 62.5,
+                "score": 62.5,
                 "level": "suspicious",
             },
-        ],
-        "whatWouldChange": [
-            "One malicious finding removes the benign findings from the mean score.",
         ],
     }
 
@@ -476,13 +470,10 @@ def sample_indicator() -> dict[str, Any]:
 def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
     return {
         **sample_indicator,
-        "summary": "word.exe hollowed svchost.exe and resumed it.",
         "scoreMaximum": 100,
         "pidGens": [1, 2],
         "ruleSource": "behavior:process_hollowing",
-        "whatHappened": "word.exe started svchost.exe suspended and replaced its memory.",
-        "whyItMatters": "Malware uses process hollowing to run code in a trusted process.",
-        "whyThisTier": "The write and the resume came from the same process.",
+        "whyThisLevel": "The write and the resume came from the same process.",
         "notObserved": ["No network connection from svchost.exe"],
         "outcome": "svchost.exe ran the injected code.",
         "scoreNote": "Score: base 90 x confidence 1.05 = 95 (cap 95).",
@@ -494,15 +485,11 @@ def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
                 "eventId": 1024,
                 "signalId": "sig-0012",
                 "text": "word.exe wrote C:\\Users\\analyst\\AppData\\Local\\Temp\\a.dll",
-                "tOffsetS": 4.2,
-                "actor": {"image": "word.exe", "pid": 3448},
             },
             {
                 "eventId": None,
                 "signalId": "sig-0013",
                 "text": "svchost.exe resumed",
-                "tOffsetS": None,
-                "actor": None,
             },
         ],
         "actor": {
@@ -512,8 +499,8 @@ def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
             "lineage": "explorer.exe > word.exe",
         },
         "target": {"kind": "process", "value": "svchost.exe"},
-        "tOffsetS": 4.2,
-        "spanS": 1.5,
+        "tOffsetSeconds": 4.2,
+        "spanSeconds": 1.5,
         "occurrences": 3,
     }
 
@@ -2101,16 +2088,14 @@ def sample_ai_report_regenerate() -> dict[str, Any]:
 def sample_verdict() -> dict[str, Any]:
     """A Windows V2 schema 2.1 verdict, as in the public API docs."""
     return {
-        "format": "windows-v2-worker-1",
         "score": 45,
-        "tier": "Suspicious",
+        "level": "suspicious",
         "summary": "Suspicious (45/100): the sample read the clipboard.",
         "narrative": {
-            "headline": "Suspicious (45/100): the sample read the clipboard.",
             "sequence": [
                 {
                     "seq": 3,
-                    "tOffsetS": 1.2,
+                    "tOffsetSeconds": 1.2,
                     "pid": 1924,
                     "image": "invoice.exe",
                     "text": "Read the clipboard.",
@@ -2119,12 +2104,10 @@ def sample_verdict() -> dict[str, Any]:
             "decisive": [
                 {"source": "policy:win.collect.clipboard_policy", "text": "Clipboard read."}
             ],
-            "tierReason": "Owner policy floor. Malicious needs an upload of the data.",
             "notObserved": ["no persistence request"],
             "wouldRaise": ["an upload of the clipboard data"],
             "wouldLower": [],
             "coverageNote": None,
-            "text": "Suspicious (45/100): the sample read the clipboard.",
         },
         "story": {
             "summary": ["invoice.exe connected to 203.0.113.7:5552 41 times."],
@@ -2135,7 +2118,7 @@ def sample_verdict() -> dict[str, Any]:
             },
             "steps": [
                 {
-                    "tOffsetS": 1.5,
+                    "tOffsetSeconds": 1.5,
                     "process": {"image": "invoice.exe", "pid": 1924},
                     "category": "network",
                     "text": "Connected to 203.0.113.7:5552.",
@@ -2157,9 +2140,8 @@ def sample_verdict() -> dict[str, Any]:
 def sample_verdict_legacy() -> dict[str, Any]:
     """The verdict of a legacy report: every field is null."""
     return {
-        "format": None,
         "score": None,
-        "tier": None,
+        "level": None,
         "summary": None,
         "narrative": None,
         "story": None,
@@ -2183,8 +2165,8 @@ def sample_run_notes() -> dict[str, Any]:
         },
         "analysisCutShort": {
             "basis": "unfinished_download",
-            "endedAtS": 540,
-            "requestedWindowS": 540,
+            "endedAtSeconds": 540,
+            "requestedWindowSeconds": 540,
             "text": "The analysis window ended while the sample was still downloading.",
             "transfer": {
                 "url": "cdn.example.com/payload.bin",
@@ -2192,7 +2174,12 @@ def sample_run_notes() -> dict[str, Any]:
                 "declaredBytes": 4194304,
             },
         },
-        "networkNotes": ["The sandbox network refused 3 outgoing mail connections."],
+        "networkNotes": [
+            {
+                "code": "outgoing_mail_refused",
+                "text": "The sandbox network refused 3 outgoing mail connections.",
+            }
+        ],
         "submissionHints": [],
         "runNotes": [
             {
@@ -2238,3 +2225,32 @@ def sample_annotations() -> dict[str, Any]:
             "updatedAt": "2026-10-14T08:05:00.000Z",
         },
     }
+
+
+def _completed_fake_payload(path: str) -> Any:
+    fake = FakeThreatZoneAPI()
+    sha256 = scenarios.seed_malicious_pe(fake)
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    uuid = client.get(f"/submissions/search/sha256/{sha256}").json()["items"][0]["uuid"]
+    for _ in range(4):
+        client.get(f"/submissions/{uuid}")
+    return client.get(f"/submissions/{uuid}{path}").json()
+
+
+def dynamic_verdict_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``Submission.dynamic_verdict``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")["dynamicVerdict"]
+    return {**payload, **overrides}
+
+
+def verdict_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/verdict``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/verdict")
+    return {**payload, **overrides}
+
+
+def run_notes_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/run``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/run")
+    return {**payload, **overrides}

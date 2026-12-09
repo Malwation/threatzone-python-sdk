@@ -23,18 +23,6 @@ SubmissionType = Literal["file", "url"] | str
 SubmissionReportStatus = ReportStatusValue
 SubmissionSearchScope = Literal["workspace", "public"]
 """Rows that ``search_by_sha256()`` reads: ``workspace`` (the default) or ``public``."""
-ScoreLayer = (
-    Literal[
-        "indicator_mean",
-        "dynamic_verdict",
-        "config_floor",
-        "url_analysis",
-        "submission_level",
-        "none",
-    ]
-    | str
-)
-
 DynamicSkippedReason = Literal["no_environment_in_plan"] | str
 """Why the dynamic analysis did not run. A newer server can send another value."""
 DynamicSkippedPlatform = Literal["linux", "android", "macos", "windows"] | str
@@ -195,38 +183,30 @@ class ScoreContributor(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     source: str
-    indicator_id: str | None = Field(default=None, alias="indicatorId")
-    """``Indicator.id`` of the ``get_indicators()`` row of the finding, also for findings of
-    other engines (YARA, signature check, configuration). ``None`` when no row stands for the
-    finding, and for overview findings on servers before Threat.Zone v3.9.0."""
     title: str
-    """Finding title. The text can change between releases; match on ``indicator_id``."""
-    points: float
+    """Finding title. The text can change between releases; show it, do not parse it."""
+    score: float
     level: ThreatLevel | str
 
 
 class ScoreBreakdown(BaseModel):
     """Explanation of the submission score.
 
-    ``contributors[].title`` and ``what_would_change`` are display text. The text
-    can change between releases, so do not parse or match on it.
+    ``contributors[].title`` is display text. The text can change between releases, so do not
+    parse or match on it.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
-    deciding_layer: ScoreLayer | None = Field(
-        default=None,
-        alias="decidingLayer",
-        deprecated="deciding_layer is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    verdict: str
+    level: ThreatLevel | str
+    """Level that the score rule gives to ``score``. It can differ from ``Submission.level``,
+    which also counts analysis results that are not in the score, for example a
+    ``dynamic_verdict`` of another level."""
     score: float
     cap: float | None = None
-    """Highest finding score in the indicator mean. Set only for ``indicator_mean``."""
+    """Highest finding score in the indicator mean."""
     contributors: list[ScoreContributor] = Field(default_factory=list)
     """Findings with the largest effect on the score, largest effect first (at most ten)."""
-    what_would_change: list[str] = Field(default_factory=list, alias="whatWouldChange")
 
 
 class Submission(BaseModel):

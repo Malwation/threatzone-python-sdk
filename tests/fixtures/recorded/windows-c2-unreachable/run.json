@@ -2,8 +2,8 @@
  "javaOutput": null,
  "analysisCutShort": {
   "basis": "manual_stop",
-  "endedAtS": 110.5,
-  "requestedWindowS": 180,
+  "endedAtSeconds": 110.5,
+  "requestedWindowSeconds": 180,
   "text": "redacted",
   "transfer": null
  },

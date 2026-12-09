@@ -94,52 +94,40 @@
  "updatedAt": "2026-11-18T15:29:02.026Z",
  "url": "redacted",
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
  "finalized": true

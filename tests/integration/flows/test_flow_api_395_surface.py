@@ -24,7 +24,7 @@ def test_detail_and_summary_carry_the_run_verdict(
     verdict = sync_client.get_verdict(uuid)
 
     assert submission.dynamic_verdict is not None
-    assert submission.dynamic_verdict.tier == verdict.tier
+    assert submission.dynamic_verdict.level == verdict.level
     assert submission.dynamic_verdict.score == verdict.score
     assert summary.dynamic_verdict == submission.dynamic_verdict
     assert submission.reports[0].decline_reason is None

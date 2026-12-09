@@ -808,7 +808,7 @@ class TestAsyncQuerySubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 sub = await client.get_submission("sub-789")
         assert sub.score_breakdown is not None
-        assert sub.score_breakdown.deciding_layer == "indicator_mean"
+        assert sub.score_breakdown.level == "malicious"
         assert sub.overview.duration == 42.7
         assert sub.file is not None
         assert sub.file.history is not None

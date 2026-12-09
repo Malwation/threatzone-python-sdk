@@ -159,8 +159,6 @@ def test_api_deprecations_are_marked() -> None:
         "SubmissionOverviewJobs.completed",
         "IndicatorRelated.signal_id",
         "VerdictDecisive.source",
-        "Verdict.format",
-        "ScoreBreakdown.deciding_layer",
         "IoC.raw_type",
         "KillchainDroppedFile.raw_path",
         "KillchainDroppedFile.path_authority",

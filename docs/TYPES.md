@@ -26,7 +26,6 @@ them. Move off them now.
 | `Indicator.author`, `Indicator.score_maximum`, `MitreTechniqueUsage.score_maximum` | nothing (`system` and `100` on every row) |
 | `IndicatorRelated.signal_id` | `IndicatorRelated.event_id` |
 | `VerdictDecisive.source` | `VerdictDecisive.text` |
-| `Verdict.format`, `ScoreBreakdown.deciding_layer` | nothing |
 | `IoC.raw_type` | `IoC.type` |
 | `KillchainDroppedFile.raw_path` | `KillchainDroppedFile.path` |
 | `KillchainDroppedFile.path_authority`, `path_authority_reason`, `source_actor_bound`, `capture_closed` | `retention` and `retention_detail` |
@@ -66,9 +65,9 @@ Top-level submission types. Returned by `create_*_submission()`, `list_submissio
 | `SubmissionOverview` | Aggregated analysis status + job progress (`status`, optional `jobs`, `duration`). `jobs` is `SubmissionOverviewJobs` (`total`, `succeeded`, `failed`, `skipped`, `finished`, `completed`); `completed` is deprecated and always equals `finished`. `duration` is the longest report run time in seconds; only `get_submission()` sends it. | Nested in `Submission` and `SubmissionListItem` |
 | `SubmissionIndicatorsRollup` | Severity rollup attached to a submission (`levels`, `artifact_count`). | Nested in `Submission` and `SubmissionListItem` |
 | `ReportStatus` | Per-report state (`type`, `status`, `level`, `score`, `duration`, `format`, `operating_system`, `metafields`, `metafield_values`, `metafield_value_labels`, `execution_duration_seconds`, `decline_reason`). `decline_reason` (`DeclineReason`: `code`, `text`) is set on a `dynamic` report with `status` `error` when the run did not start for a cause the submitter can fix, or with `code` `ended_without_behaviour` when the run ended without recording any behaviour; show `text`. `metafield_value_labels` names the options whose stored value is a database id (`trace_profile`, `region_preset`, `device_preset`); show it to people and send `metafield_values` back. `score` is a `float` or `None`. `metafields` is a `dict[str, str]` of the analysis options as the web UI shows them (option name to selected value); only `get_submission()` sends it. `metafield_values` is the typed form keyed by the metafield key (`dict[str, MetafieldValue]`, for example `{"timeout": 120}`), and `execution_duration_seconds` is the `timeout` option of a dynamic report. Read these two in code. | Nested `reports[]` on `Submission` |
-| `ScoreBreakdown` | Explanation of `Submission.score`: `deciding_layer` (deprecated), `verdict`, `score`, `cap`, `contributors`, `what_would_change`. Only `get_submission()` sends it. `None` for a pure URL submission, before the overview exists, and when the stored score does not come from the current score rule. | `GET /submissions/:uuid` |
-| `ScoreContributor` | One finding with a large effect on the score: `source`, `indicator_id`, `title`, `points`, `level`. At most ten, largest effect first. `indicator_id` joins the contributor to its `get_indicators()` row, also for overview findings since Threat.Zone v3.9.0. | Nested in `ScoreBreakdown.contributors` |
-| `DynamicVerdictBrief` | `{tier, score, summary, headline, tier_reason, run_notes, comparison}`. The verdict of the behaviour run alone: `tier` and `score` equal `get_verdict()`, `run_notes` equals `get_run().run_notes`. `comparison` is a sentence set only when the submission `level` and the run `tier` are different scored tiers. | `Submission.dynamic_verdict`, `OverviewSummary.dynamic_verdict` |
+| `ScoreBreakdown` | Explanation of `Submission.score`: `level`, `score`, `cap`, `contributors`. Only `get_submission()` sends it. `None` for a pure URL submission, before the overview exists, and when the stored score does not come from the current score rule. | `GET /submissions/:uuid` |
+| `ScoreContributor` | One finding with a large effect on the score: `source`, `title`, `score`, `level`. At most ten, largest effect first. | Nested in `ScoreBreakdown.contributors` |
+| `DynamicVerdictBrief` | `{level, score, summary, run_notes}`. The verdict of the behaviour run alone: `level` and `score` equal `get_verdict()`, `run_notes` equals `get_run().run_notes`. `level` can differ from `Submission.level`. | `Submission.dynamic_verdict`, `OverviewSummary.dynamic_verdict` |
 
 **Levels.** `ThreatLevel` lists the levels in priority order. `LEVEL_PRIORITY` maps each level to its sort position. A level that is not in the map is new to this SDK version.
 
@@ -95,9 +94,8 @@ A request parameter takes the closed `ThreatLevel`. A response field is `ThreatL
 - `Submission.is_complete()` returns `True` when every report is in `completed` or `error`.
 - `DeclineReason.code` is `DeclineReasonCode` (`vpn_credentials_missing`, `vpn_auth_rejected`, `vpn_profile_invalid`, `vpn_unreachable`, `sample_too_large`, `sample_unsupported`, `archive_unreadable`, `timeout_out_of_range`, `start_arguments_rejected`, `ended_without_behaviour`, or a new value). Treat an unknown code as no reason.
 - `DynamicSkipped.reason` is `no_environment_in_plan` or a new value; `platform` is `linux`, `android`, `macos` or `windows`; `architecture` is `x64`, `arm64` or `None`.
-- `ScoreBreakdown.deciding_layer` is `ScoreLayer` (`indicator_mean`, `dynamic_verdict`, `config_floor`, `url_analysis`, `submission_level`, `none`, or a new value). `cap` is set only for `indicator_mean`.
-- `ScoreContributor.level` is a `ThreatLevel` or a new value. `ScoreBreakdown.verdict` is a display label such as `Malicious`.
-- `ScoreContributor.title` and `ScoreBreakdown.what_would_change` are display text. The text can change between releases. Do not parse it; match on `indicator_id`.
+- `ScoreContributor.level` and `ScoreBreakdown.level` are a `ThreatLevel` or a new value. `ScoreBreakdown.level` is the level of the score rule; it can differ from `Submission.level`.
+- `ScoreContributor.title` is display text. The text can change between releases. Do not parse it.
 - Every detail-only field (`score_breakdown`, `overview.duration`, `file.history`, `reports[].metafields`) is `None` on `search_by_sha256()` rows, on `list_submissions()` rows, and on older servers.
 
 Related: `Tag`, `FileInfo`, `Hashes` (in `threatzone.types.common`).
@@ -111,13 +109,13 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 
 | Type | Purpose | Endpoint |
 |------|---------|----------|
-| `Indicator` | A single rule hit with cross-reference IDs. Fields: `id`, `source`, `name`, `description`, `summary`, `why_matched`, `in_verdict_chain`, `category`, `level`, `score`, `score_maximum`, `pids`, `pid_gens`, `attack_codes`, `attempted_attack_codes`, `event_ids`, `syscall_line_numbers`, `author`, `rule_source`, `what_happened`, `why_it_matters`, `why_this_tier`, `not_observed`, `outcome`, `score_note`, `score_factors`, `score_result`, `score_cap`, `related`, `actor`, `target`, `t_offset_s`, `span_s`, `occurrences`, `finding_source`, `artifacts`, `dynamic_indicator_id`, `url_analysis`. `rule_source`, `score_factors`, `score_result`, `score_cap`, `finding_source`, `author` and `score_maximum` are deprecated. | `GET /submissions/:uuid/indicators` |
-| `IndicatorRelated` | A behaviour event related to the row: `event_id`, `signal_id` (deprecated), `text`, `t_offset_s`, `actor` (`IndicatorRelatedActor`: `image`, `pid`). | nested in `Indicator.related` |
+| `Indicator` | A single rule hit with cross-reference IDs. Fields: `id`, `source`, `name`, `description`, `in_verdict_chain`, `category`, `level`, `score`, `score_maximum`, `pids`, `pid_gens`, `attack_codes`, `attempted_attack_codes`, `event_ids`, `syscall_line_numbers`, `author`, `rule_source`, `why_this_level`, `not_observed`, `outcome`, `score_note`, `score_factors`, `score_result`, `score_cap`, `related`, `actor`, `target`, `t_offset_seconds`, `span_seconds`, `occurrences`, `finding_source`, `artifacts`, `dynamic_indicator_id`, `url_analysis`. `rule_source`, `score_factors`, `score_result`, `score_cap`, `finding_source`, `author` and `score_maximum` are deprecated. | `GET /submissions/:uuid/indicators` |
+| `IndicatorRelated` | A behaviour event related to the row: `event_id`, `signal_id` (deprecated), `text`. | nested in `Indicator.related` |
 | `IndicatorUrlAnalysis` | `{indicator_id, rule_id, family, checked_url, confidence, evidence_paths}`. Set only on URL analysis overview rows. `indicator_id` is the `UrlScoreIndicator.id` of the row. | nested in `Indicator.url_analysis` |
 | `IndicatorActor` | The process that did the behaviour: `image`, `pid`, `pid_gen`, `lineage`. | nested in `Indicator.actor` |
 | `IndicatorTarget` | The object that the behaviour acted on: `kind`, `value`. | nested in `Indicator.target` |
 | `IndicatorsResponse` | `{items, total, page, page_size, next, levels}` envelope. `levels` is a `{malicious, suspicious, benign, informative}` severity rollup. `get_indicators(uuid, in_verdict_chain=True)` returns only the rows of the finding that set the dynamic verdict and the overview rows that set the submission level. | same |
-| `CompactIndicator` / `CompactIndicatorsResponse` | `get_compact_indicators()` (`view=compact`): rows with only `id`, `name`, `description`, `level`, `score`, `attack_codes`, `attempted_attack_codes`, `in_verdict_chain`, `actor`, `target`, `t_offset_s`, `event_ids`, `artifacts`, in the same envelope. | `GET /submissions/:uuid/indicators?view=compact` |
+| `CompactIndicator` / `CompactIndicatorsResponse` | `get_compact_indicators()` (`view=compact`): rows with only `id`, `name`, `description`, `level`, `score`, `attack_codes`, `attempted_attack_codes`, `in_verdict_chain`, `actor`, `target`, `t_offset_seconds`, `event_ids`, `artifacts`, in the same envelope. | `GET /submissions/:uuid/indicators?view=compact` |
 | `IndicatorLevels` | Severity counts: `malicious`, `suspicious`, `benign`, `informative`. | nested |
 | `IoC` | `{type, value, artifacts, raw_type, tier, ports}` and the fields of its IoC row: `id`, `source`, `sources`, `state`, `binding`, `description`, `recorded_value`, `grade`, `reasons` (`IoCReason`: `code`, `text`, `effect`), `label`, `label_detail`, `exported`, `not_exported_reason`, `first_seen`, `process` (`IoCProcess`), `found_in` (`IoCFoundIn`), `file` (`IoCFile`), `resolved_ips`, `family`. The row fields are `None` or empty on older servers and when the server cannot read the IoC rows. `raw_type` is deprecated. | `GET /submissions/:uuid/iocs` |
 | `IoCsResponse` | Paginated IoC envelope. | same |
@@ -153,14 +151,14 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 - `Indicator.score` is `float`. The API can send a fractional score. An integer score keeps its value.
 - `Indicator.score_maximum` is `int | None` and deprecated: every score is on the 0-100 scale. See [Deprecated fields](#deprecated-fields).
 - `Indicator.summary` is `str | None`: a one-sentence plain-language summary, sent for Windows V2 schema 2.1 rows only. `None` on legacy rows and when the API does not send it. On rows with a summary, `description` holds the long analyst text.
-- `Indicator.why_matched` is `str | None`: why the indicator matched, in one sentence (Windows V2 reports). `Indicator.in_verdict_chain` is `bool | None`: `True` when the indicator is part of the finding that set the verdict. Both are `None` on legacy rows and when an older server omits them.
+- `Indicator.in_verdict_chain` is `bool | None`: `True` when the indicator is part of the finding that set the verdict. It is `None` on legacy rows.
 - The Windows V2 fields of `Indicator` are `None` on legacy rows, on rows that do not carry them, and when an older server omits them:
   - `pid_gens` is `list[int] | None`: the PID generation of each entry in `pids`, in the same order. Use `pids[i]` and `pid_gens[i]` together to identify one process.
-  - `what_happened`, `why_it_matters`, `why_this_tier`, `outcome` are `str | None`, and `not_observed` is `list[str] | None` (schema 2.1 rows).
+  - `why_this_level` and `outcome` are `str | None`, and `not_observed` is `list[str] | None` (schema 2.1 rows).
   - `score_note` is `str | None`: the score note as stored. The text can change between analysis versions. For machine use, read `score`.
-  - `related` is `list[IndicatorRelated] | None`. The list is not cut. `IndicatorRelated.event_id` is `None` when the event has no behaviour event; `t_offset_s` is `None` on rows stored before the analysis recorded the time of each event.
+  - `related` is `list[IndicatorRelated] | None`. The list is not cut. `IndicatorRelated.event_id` is `None` when the event has no behaviour event.
   - `actor` is `IndicatorActor | None`, `target` is `IndicatorTarget | None`. Their nullable fields are `None` when the analysis did not record them.
-  - `t_offset_s` and `span_s` are `float | None` (seconds). `occurrences` is `int | None`.
+  - `t_offset_seconds` and `span_seconds` are `float | None` (seconds). `occurrences` is `int | None`.
 - Rows from the submission overview have a stable `id` since Threat.Zone v3.9.0 (the id of the dynamic row they link to, or a 24-character hex id); older servers send `""`. Every row whose `source` is not `dynamic_scan` is an overview row. On these rows, `source` (`str | None`, for example `static_scan`, `config_extractor`, `ioc_extractor` or `dynamic_scan`) is the engine that produced the row. `artifacts` (`list[str] | None`) lists the related `Artifact.id` values. `dynamic_indicator_id` (`str | None`) is the `id` of the dynamic row that a `dynamic_scan` overview row describes.
 - `Artifact.process_attribution` is deprecated: `ArtifactProcessAttribution` (`unknown`, or a new value) or `None`.
 - `Artifact.source` is `ArtifactSource` (`dynamic_report`, `static_report`, `url_report`, `unpacker`, `config_extractor`, `yara_generator`, `user_upload`, `manual`, or a new value). `get_artifacts(uuid, source=...)` returns only the artifacts with that value. An unknown value raises `BadRequestError`.
@@ -407,22 +405,20 @@ field. The text can change between releases: show it, do not parse it.
 | Type | Purpose | Endpoint |
 |------|---------|----------|
 | `Verdict` | `{format, score, tier, summary, narrative, story}`. `format` is deprecated. `score` is from 0 to 100. Every field is `None` for a legacy report, and for a stored verdict that does not belong to the committed analysis attempt. `summary` and `narrative` are `None` on reports older than schema 2.1. `story` is `None` on older reports and on runs that were not measured. | `GET /submissions/:uuid/verdict` |
-| `VerdictNarrative` | `{headline, sequence, decisive, tier_reason, not_observed, would_raise, would_lower, coverage_note, text}`. | nested in `Verdict.narrative` |
-| `VerdictSequenceEntry` | `{seq, t_offset_s, pid, image, text}`. An observed action that led to the verdict, in order. | nested in `VerdictNarrative.sequence` |
+| `VerdictNarrative` | `{sequence, decisive, not_observed, would_raise, would_lower, coverage_note}`. | nested in `Verdict.narrative` |
+| `VerdictSequenceEntry` | `{seq, t_offset_seconds, pid, image, text}`. An observed action that led to the verdict, in order. | nested in `VerdictNarrative.sequence` |
 | `VerdictDecisive` | `{source, indicator_id, text}`. An indicator row that decided the tier. `indicator_id` is the `Indicator.id` of the row, or `None` when no single row stands for it. `source` is deprecated and optional; show `text`. | nested in `VerdictNarrative.decisive` |
 | `VerdictStory` | `{summary, truncated, steps, headline}`. `truncated` is `True` when the framework shortened the story. `headline` is `None` on stories from before the typed segments. | nested in `Verdict.story` |
 | `VerdictStoryHeadline` | `{text, parts, detail}`. | nested in `VerdictStory.headline` |
-| `VerdictStoryStep` | `{t_offset_s, process, category, text, count, evidence_seqs, key, parts, command, reason, caveat}`. `key`, `parts`, `command`, `reason` and `caveat` are `None` when the framework did not write them. `command` is the full command line. | nested in `VerdictStory.steps` |
+| `VerdictStoryStep` | `{t_offset_seconds, process, category, text, count, evidence_seqs, key, parts, command, reason, caveat}`. `key`, `parts`, `command`, `reason` and `caveat` are `None` when the framework did not write them. `command` is the full command line. | nested in `VerdictStory.steps` |
 | `VerdictStoryProcess` / `VerdictStoryPart` | `{image, pid}` / `{type, value}`. | nested in `VerdictStoryStep` |
-| `RunNotes` | `{java_output, analysis_cut_short, network_notes, submission_hints, run_notes, is_dump_collector_activated}`. For a legacy report, `java_output` and `analysis_cut_short` are `None` and the lists are empty. | `GET /submissions/:uuid/run` |
+| `RunNotes` | `{java_output, analysis_cut_short, network_notes, submission_hints, run_notes, is_dump_collector_activated}`. For a legacy report, `java_output` and `analysis_cut_short` are `None` and the lists are empty. `network_notes` holds `RunNote` rows; the codes are `outgoing_mail_refused` and `internet_connection_failed`. | `GET /submissions/:uuid/run` |
 | `RunJavaOutput` | `{summary, error, cause, text, size, truncated}`. `text` is the full stored Java console text. The sandbox worker stores only the start of a long output; `truncated` tells if it did. `size` is the number of bytes the program wrote. The API does not mask secrets in the text. | nested in `RunNotes.java_output` |
-| `RunAnalysisCutShort` | `{basis, ended_at_s, requested_window_s, text, transfer}`. Set only when the framework is certain that the analysis did not see the sample finish. `transfer` (`RunUnfinishedTransfer`: `url`, `received_bytes`, `declared_bytes`) is set only for the `unfinished_download` basis. | nested in `RunNotes.analysis_cut_short` |
+| `RunAnalysisCutShort` | `{basis, ended_at_seconds, requested_window_seconds, text, transfer}`. Set only when the framework is certain that the analysis did not see the sample finish. `transfer` (`RunUnfinishedTransfer`: `url`, `received_bytes`, `declared_bytes`) is set only for the `unfinished_download` basis. | nested in `RunNotes.analysis_cut_short` |
 | `RunNote` | `{code, text}`. `code` is a stable snake_case code, or `None` when the server leaves it out; new codes can appear. Show `text`, never the code. | nested in `RunNotes.submission_hints` and `RunNotes.run_notes` |
 
-- `Verdict.tier` is `VerdictTier` (`Malicious`, `Suspicious`, `Benign`, `Unknown`, or a
-  new value). `Unknown` is a run that rated nothing, for example a program that crashed at
-  start; servers before Threat.Zone v3.9.5 sent `Not Measured` for it, so accept both. Older
-  reports stored `Informative`; the API returns `Benign` for them.
+- `Verdict.level` is a `ThreatLevel` or a new value. `unknown` is a run that rated nothing,
+  for example a program that crashed at start. It can differ from `Submission.level`.
 - `VerdictStoryStep.category` is `VerdictStoryCategory` (`execution`, `persistence`,
   `network`, `credential`, `evasion`, `injection`, `file`, `registry`, `discovery`, `other`,
   or a new value). `VerdictStoryPart.type` is `VerdictStoryPartType` (`text`, `process`,

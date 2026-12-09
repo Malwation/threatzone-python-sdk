@@ -255,22 +255,18 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
 def _dynamic_verdict_brief(state: SubmissionState) -> dict[str, Any] | None:
     if not state.has_dynamic_report or state.report_status_for("dynamic") != "completed":
         return None
-    tier = _TIER_BY_LEVEL[state.level]
-    score = _SCORE_BY_LEVEL[state.level]
-    headline = f"{tier} ({score}/100): the sample connected to a remote host."
+    level = state.level
+    score = _SCORE_BY_LEVEL[level]
     return {
-        "tier": tier,
+        "level": level,
         "score": score,
-        "summary": headline,
-        "headline": headline,
-        "tierReason": "Owner policy floor.",
+        "summary": _verdict_summary(level, score),
         "runNotes": [
             {
                 "code": "sample_exited_early",
                 "text": "The submitted program exited on its own 1.1 s after it started.",
             }
         ],
-        "comparison": None,
     }
 
 
@@ -430,19 +426,16 @@ def build_indicators_response(
                 "eventIds": [100 + idx],
                 "syscallLineNumbers": [200 + idx],
                 "author": "system",
-                "whyMatched": f"The sample used MITRE technique {seed.attack_code}.",
                 "inVerdictChain": seed.level == "malicious",
                 "pidGens": [1 for _ in seed.pids],
                 "ruleSource": f"behavior:{seed.attack_code}",
-                "tOffsetS": 1.5 + idx,
+                "tOffsetSeconds": 1.5 + idx,
                 "occurrences": 1,
                 "related": [
                     {
                         "eventId": 100 + idx,
                         "signalId": f"sig-{idx:04d}",
                         "text": f"Process {seed.pids[0]} used {seed.attack_code}",
-                        "tOffsetS": 1.5 + idx,
-                        "actor": {"image": "malware.exe", "pid": seed.pids[0]},
                     }
                 ]
                 if seed.pids
@@ -479,7 +472,7 @@ COMPACT_INDICATOR_FIELDS: tuple[str, ...] = (
     "inVerdictChain",
     "actor",
     "target",
-    "tOffsetS",
+    "tOffsetSeconds",
     "eventIds",
     "artifacts",
 )
@@ -2972,32 +2965,27 @@ def build_network_configs() -> NetworkConfigListResponse:
     )
 
 
-_TIER_BY_LEVEL: dict[str, str] = {
-    "malicious": "Malicious",
-    "suspicious": "Suspicious",
-    "benign": "Benign",
-    "unknown": "Unknown",
-}
 _SCORE_BY_LEVEL: dict[str, int] = {"malicious": 92, "suspicious": 45, "benign": 5, "unknown": 0}
+
+
+def _verdict_summary(level: str, score: int) -> str:
+    return f"Rated {level} ({score}/100): the sample connected to a remote host."
 
 
 def build_verdict(state: SubmissionState) -> Verdict:
     """Build the Windows V2 verdict narrative and story of a dynamic report."""
-    tier = _TIER_BY_LEVEL[state.level]
-    score = _SCORE_BY_LEVEL[state.level]
-    headline = f"{tier} ({score}/100): the sample connected to a remote host."
+    level = state.level
+    score = _SCORE_BY_LEVEL[level]
     return Verdict.model_validate(
         {
-            "format": "windows-v2-worker-1",
             "score": score,
-            "tier": tier,
-            "summary": headline,
+            "level": level,
+            "summary": _verdict_summary(level, score),
             "narrative": {
-                "headline": headline,
                 "sequence": [
                     {
                         "seq": 3,
-                        "tOffsetS": 1.2,
+                        "tOffsetSeconds": 1.2,
                         "pid": 1508,
                         "image": "malware.exe",
                         "text": "Connected to 192.0.2.10:443.",
@@ -3010,12 +2998,10 @@ def build_verdict(state: SubmissionState) -> Verdict:
                         "text": "Remote connection.",
                     }
                 ],
-                "tierReason": "Owner policy floor.",
                 "notObserved": ["no persistence request"],
                 "wouldRaise": ["an upload of collected data"],
                 "wouldLower": [],
                 "coverageNote": None,
-                "text": headline,
             },
             "story": {
                 "summary": ["malware.exe connected to 192.0.2.10:443."],
@@ -3026,7 +3012,7 @@ def build_verdict(state: SubmissionState) -> Verdict:
                 },
                 "steps": [
                     {
-                        "tOffsetS": 1.5,
+                        "tOffsetSeconds": 1.5,
                         "process": {"image": "malware.exe", "pid": 1508},
                         "category": "network",
                         "text": "Connected to 192.0.2.10:443.",
@@ -3062,8 +3048,8 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
             },
             "analysisCutShort": {
                 "basis": "unfinished_download",
-                "endedAtS": 540,
-                "requestedWindowS": 540,
+                "endedAtSeconds": 540,
+                "requestedWindowSeconds": 540,
                 "text": "The analysis window ended while the sample was still downloading.",
                 "transfer": {
                     "url": "cdn.example.com/payload.bin",
@@ -3071,7 +3057,12 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                     "declaredBytes": 4194304,
                 },
             },
-            "networkNotes": ["The sandbox network refused 3 outgoing mail connections."],
+            "networkNotes": [
+                {
+                    "code": "outgoing_mail_refused",
+                    "text": "The sandbox network refused 3 outgoing mail connections.",
+                }
+            ],
             "submissionHints": [],
             "runNotes": [
                 {

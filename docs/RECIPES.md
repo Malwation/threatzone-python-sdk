@@ -87,7 +87,7 @@ def submit_and_wait(sample: Path) -> None:
         except ReportUnavailableError:
             print("No dynamic report for this submission.")
         else:
-            print(f"Behaviour verdict: {verdict.tier} ({verdict.score}/100)")
+            print(f"Behaviour verdict: {verdict.level} ({verdict.score}/100)")
             print(verdict.summary)
             for note in run.run_notes:
                 print(f"Run note: {note.text}")

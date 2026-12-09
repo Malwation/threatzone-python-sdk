@@ -103,23 +103,16 @@
   "history": null
  },
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
  "finalized": true

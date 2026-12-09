@@ -118,52 +118,40 @@
   "history": null
  },
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000014",
     "title": "redacted",
-    "points": 55,
+    "score": 55,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000002",
     "title": "redacted",
-    "points": 45,
+    "score": 45,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
  "finalized": true

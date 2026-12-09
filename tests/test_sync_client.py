@@ -756,7 +756,7 @@ class TestQuerySubmissions:
         with ctx, ThreatZone(api_key=api_key) as client:
             sub = client.get_submission("sub-789")
         assert sub.score_breakdown is not None
-        assert sub.score_breakdown.deciding_layer == "indicator_mean"
+        assert sub.score_breakdown.level == "malicious"
         assert sub.overview.duration == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
@@ -3004,7 +3004,7 @@ class TestVerdictAndRun:
         with ctx, ThreatZone(api_key=api_key) as client:
             verdict = client.get_verdict("sub-789")
         assert isinstance(verdict, Verdict)
-        assert verdict.tier == "Suspicious"
+        assert verdict.level == "suspicious"
         assert _call_method(mock) == "GET"
         assert _call_url(mock).endswith("/submissions/sub-789/verdict")
 
@@ -3506,7 +3506,7 @@ class TestPublicApi395Parameters:
                     "inVerdictChain": True,
                     "actor": {"image": "malware.exe", "pid": 1508},
                     "target": None,
-                    "tOffsetS": 1.5,
+                    "tOffsetSeconds": 1.5,
                     "eventIds": [12],
                     "artifacts": [],
                 }

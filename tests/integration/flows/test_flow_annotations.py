@@ -30,7 +30,7 @@ def test_verdict_and_run_notes(fake_api: FakeThreatZoneAPI, sync_client: ThreatZ
     uuid = _submit(fake_api, sync_client)
     verdict = sync_client.get_verdict(uuid)
     assert isinstance(verdict, Verdict)
-    assert verdict.tier == "Malicious"
+    assert verdict.level == "malicious"
     assert verdict.story is not None
     assert verdict.story.steps[0].category == "network"
     notes = sync_client.get_run(uuid)

@@ -74,7 +74,7 @@ def test_submission_example_parses_the_run_verdict() -> None:
     submission = Submission.model_validate(_example("submission"))
 
     assert submission.dynamic_verdict is not None
-    assert submission.dynamic_verdict.tier == "Suspicious"
+    assert submission.dynamic_verdict.level == "suspicious"
     assert submission.dynamic_verdict.run_notes[0].code == "sample_exited_early"
     assert submission.reports[0].decline_reason is None
 

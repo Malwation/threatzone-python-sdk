@@ -5,7 +5,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "injection"
    ],
@@ -37,16 +36,13 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": true,
    "pidGens": [
     90,
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "",
    "scoreNote": "redacted",
@@ -62,23 +58,17 @@
     {
      "eventId": 23857,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 23870,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 28100,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -91,8 +81,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 80.3,
-   "spanS": 0.9,
+   "tOffsetSeconds": 80.3,
+   "spanSeconds": 0.9,
    "occurrences": 1
   },
   {
@@ -100,7 +90,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "stealer"
    ],
@@ -135,15 +124,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
@@ -159,37 +145,27 @@
     {
      "eventId": 31358,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 33498,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 34461,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 35210,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 37753,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -202,8 +178,8 @@
     "kind": "other",
     "value": "redacted"
    },
-   "tOffsetS": 84.5,
-   "spanS": 4.1,
+   "tOffsetSeconds": 84.5,
+   "spanSeconds": 4.1,
    "occurrences": 1
   },
   {
@@ -211,7 +187,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "injection"
    ],
@@ -242,7 +217,6 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91,
@@ -250,9 +224,7 @@
     101
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
     "redacted",
@@ -268,23 +240,17 @@
     {
      "eventId": 32022,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 42254,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 44206,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -297,8 +263,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 81.2,
-   "spanS": 48,
+   "tOffsetSeconds": 81.2,
+   "spanSeconds": 48,
    "occurrences": 6
   },
   {
@@ -306,7 +272,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "rat_c2"
    ],
@@ -331,15 +296,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
     "redacted",
@@ -361,8 +323,8 @@
     "kind": "domain",
     "value": "redacted"
    },
-   "tOffsetS": 88.6,
-   "spanS": null,
+   "tOffsetSeconds": 88.6,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -370,7 +332,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "stealer"
    ],
@@ -391,15 +352,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
     "redacted",
@@ -414,9 +372,7 @@
     {
      "eventId": 22388,
      "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -429,8 +385,8 @@
     "kind": "api",
     "value": "redacted"
    },
-   "tOffsetS": 78.9,
-   "spanS": null,
+   "tOffsetSeconds": 78.9,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {

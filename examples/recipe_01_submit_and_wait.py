@@ -63,7 +63,7 @@ def print_findings(client: ThreatZone, uuid: str) -> None:
     except ReportUnavailableError:
         print("No dynamic report for this submission.")
     else:
-        print(f"Behaviour verdict: {verdict.tier} ({verdict.score}/100)")
+        print(f"Behaviour verdict: {verdict.level} ({verdict.score}/100)")
         if verdict.summary:
             print(verdict.summary)
         for note in run.run_notes:
@@ -75,7 +75,7 @@ def print_findings(client: ThreatZone, uuid: str) -> None:
     )[:5]
     for row in key_rows:
         print(f"[{row.level} {row.score:g}] {row.name} {', '.join(row.attack_codes)}")
-        print(f"  {row.summary or row.description}")
+        print(f"  {row.description}")
 
     for ioc in get_indicator_iocs(client, uuid):
         print(f"IoC {ioc.type}: {ioc.value}")

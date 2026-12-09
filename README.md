@@ -144,18 +144,19 @@ print(detail.score)  # 78.5
 print(detail.finalized)  # False while later analysis jobs can still change the score
 if detail.score_breakdown is not None:
     for contributor in detail.score_breakdown.contributors:
-        print(contributor.points, contributor.indicator_id, contributor.title)
+        print(contributor.score, contributor.level, contributor.title)
 ```
 
 - A pure URL submission has `score=None` and `score_breakdown=None` until the final URL
   verdict.
-- `contributors[].title` and `what_would_change` are display text. The text can change
-  between releases. Match on `indicator_id`, not on the title.
+- `contributors[].title` is display text. The text can change between releases. Show it,
+  do not parse it.
+- `score_breakdown.level` is the level of the score rule. It can differ from `level` of the
+  submission.
 - `score` and `level` are the submission verdict: static analysis, YARA and the behaviour
   run together. `get_verdict()` describes the behaviour run alone.
 - `dynamic_verdict` (also on `get_overview_summary()`) is the verdict of the behaviour run
-  alone: `tier`, `score`, `tier_reason`, `run_notes` and, when the two verdicts differ,
-  a `comparison` sentence. It is `None` until the run is published.
+  alone: `level`, `score`, `summary` and `run_notes`. It is `None` until the run is published.
 - The detail response also carries `overview.duration`, `file.history` (other names of the
   same sample), `reports[].metafields` (the analysis options), `reports[].metafield_value_labels`
   (the names of options stored as database ids, such as `trace_profile`), `tags[].author` and
@@ -421,13 +422,13 @@ from threatzone import BadRequestError
 uuid = completed.uuid
 
 for row in client.get_indicators(uuid).items:
-    # Windows V2 rows carry the analyst text, the acting process and the related events.
+    # Windows V2 rows carry the acting process and the related events.
     # These fields are None on legacy rows.
-    print(row.name, row.level, row.score, row.attack_codes, row.what_happened)
+    print(row.name, row.level, row.score, row.attack_codes, row.why_this_level)
     if row.actor is not None:
         print(row.actor.image, row.actor.pid, row.actor.pid_gen)
     for event in row.related or []:
-        print(event.event_id, event.t_offset_s, event.text)
+        print(event.event_id, event.text)
     # Overview rows (YARA, signature check, configuration, URL analysis) have a stable id.
     # source names the engine: every row whose source is not dynamic_scan is an overview row.
     if row.source != "dynamic_scan":
@@ -728,10 +729,10 @@ public_matches = client.search_by_sha256("<sha256>", scope="public")
 ```python
 # The Windows V2 verdict with its narrative and story, as the web report shows it.
 verdict = client.get_verdict(uuid)  # every field is None for a legacy report
-print(verdict.tier, verdict.score, verdict.summary)
+print(verdict.level, verdict.score, verdict.summary)
 if verdict.story is not None:
     for step in verdict.story.steps:
-        print(step.t_offset_s, step.process.image, step.text)
+        print(step.t_offset_seconds, step.process.image, step.text)
 
 # How the run went: Java console output (full stored text), cut-short facts and notes.
 run = client.get_run(uuid)

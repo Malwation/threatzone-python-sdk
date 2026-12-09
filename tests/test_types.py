@@ -61,7 +61,6 @@ from threatzone.types import (
     IndicatorActor,
     IndicatorLevels,
     IndicatorRelated,
-    IndicatorRelatedActor,
     IndicatorsResponse,
     IndicatorTarget,
     IoC,
@@ -434,27 +433,19 @@ class TestSubmissionTypes:
         sub = Submission.model_validate(sample_submission_detail)
         breakdown = sub.score_breakdown
         assert breakdown is not None
-        assert breakdown.deciding_layer == "indicator_mean"
-        assert breakdown.verdict == "Malicious"
+        assert breakdown.level == "malicious"
         assert breakdown.score == sub.score
         assert breakdown.cap == 95
-        assert [c.indicator_id for c in breakdown.contributors] == [
-            "ransomware-shadow-copy-delete",
-            None,
-        ]
-        assert breakdown.contributors[1].points == 62.5
+        assert [c.score for c in breakdown.contributors] == [95, 62.5]
         assert breakdown.contributors[1].level == "suspicious"
-        assert breakdown.what_would_change == [
-            "One malicious finding removes the benign findings from the mean score."
-        ]
 
-    def test_score_breakdown_keeps_unknown_layer_and_level(
+    def test_score_breakdown_keeps_unknown_level(
         self, sample_score_breakdown: dict[str, Any]
     ) -> None:
-        payload = {**sample_score_breakdown, "decidingLayer": "ml_model", "cap": None}
+        payload = {**sample_score_breakdown, "level": "ml_model", "cap": None}
         payload["contributors"] = [{**payload["contributors"][0], "level": "informative"}]
         breakdown = ScoreBreakdown.model_validate(payload)
-        assert breakdown.deciding_layer == "ml_model"
+        assert breakdown.level == "ml_model"
         assert breakdown.cap is None
         assert breakdown.contributors[0].level == "informative"
 
@@ -522,16 +513,9 @@ class TestIndicatorsSurfaceTypes:
         assert ind.score_maximum is None
         assert ind.score == sample_indicator["score"]
 
-    def test_indicator_summary(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(
-            {**sample_indicator, "summary": "word.exe hollowed svchost.exe.", "scoreMaximum": 100}
-        )
-        assert ind.summary == "word.exe hollowed svchost.exe."
+    def test_indicator_keeps_one_description(self, sample_indicator: dict[str, Any]) -> None:
+        ind = Indicator.model_validate({**sample_indicator, "scoreMaximum": 100})
         assert ind.description == sample_indicator["description"]
-
-    def test_indicator_without_summary(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(sample_indicator)
-        assert ind.summary is None
 
     def test_indicator_accepts_a_fractional_score(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate({**sample_indicator, "score": 7.5})
@@ -561,9 +545,7 @@ class TestIndicatorsSurfaceTypes:
         ind = Indicator.model_validate(sample_indicator)
         assert ind.pid_gens is None
         assert ind.rule_source is None
-        assert ind.what_happened is None
-        assert ind.why_it_matters is None
-        assert ind.why_this_tier is None
+        assert ind.why_this_level is None
         assert ind.not_observed is None
         assert ind.outcome is None
         assert ind.score_note is None
@@ -573,8 +555,8 @@ class TestIndicatorsSurfaceTypes:
         assert ind.related is None
         assert ind.actor is None
         assert ind.target is None
-        assert ind.t_offset_s is None
-        assert ind.span_s is None
+        assert ind.t_offset_seconds is None
+        assert ind.span_seconds is None
         assert ind.occurrences is None
         assert ind.finding_source is None
         assert ind.artifacts is None
@@ -584,17 +566,15 @@ class TestIndicatorsSurfaceTypes:
         ind = Indicator.model_validate(sample_indicator_v2)
         assert ind.pid_gens == [1, 2]
         assert ind.rule_source == "behavior:process_hollowing"
-        assert ind.what_happened is not None
-        assert ind.why_it_matters is not None
-        assert ind.why_this_tier is not None
+        assert ind.why_this_level is not None
         assert ind.not_observed == ["No network connection from svchost.exe"]
         assert ind.outcome == "svchost.exe ran the injected code."
         assert ind.score_note == "Score: base 90 x confidence 1.05 = 95 (cap 95)."
         assert ind.score_factors == ["base 90", "confidence 1.05"]
         assert ind.score_result == 95
         assert ind.score_cap == 95
-        assert ind.t_offset_s == 4.2
-        assert ind.span_s == 1.5
+        assert ind.t_offset_seconds == 4.2
+        assert ind.span_seconds == 1.5
         assert ind.occurrences == 3
         assert ind.actor == IndicatorActor(
             image="word.exe", pid=3448, pid_gen=1, lineage="explorer.exe > word.exe"
@@ -605,11 +585,7 @@ class TestIndicatorsSurfaceTypes:
         assert isinstance(first, IndicatorRelated)
         assert first.event_id == 1024
         assert first.signal_id == "sig-0012"
-        assert first.t_offset_s == 4.2
-        assert first.actor == IndicatorRelatedActor(image="word.exe", pid=3448)
         assert second.event_id is None
-        assert second.t_offset_s is None
-        assert second.actor is None
 
     def test_indicator_score_note_without_known_form(
         self, sample_indicator_v2: dict[str, Any]
@@ -2326,21 +2302,23 @@ class TestSubmissionFileAndTagFields:
 class TestIndicatorVerdictFields:
     def test_old_indicator_has_no_verdict_fields(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate(sample_indicator)
-        assert indicator.why_matched is None
+        assert indicator.why_this_level is None
         assert indicator.in_verdict_chain is None
 
     def test_indicator_reads_the_verdict_fields(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate(
             {
                 **sample_indicator,
-                "whyMatched": "The sample opened lsass.exe with PROCESS_VM_READ access.",
+                "whyThisLevel": "The sample opened lsass.exe with PROCESS_VM_READ access.",
                 "inVerdictChain": True,
             }
         )
-        assert indicator.why_matched == "The sample opened lsass.exe with PROCESS_VM_READ access."
+        assert (
+            indicator.why_this_level == "The sample opened lsass.exe with PROCESS_VM_READ access."
+        )
         assert indicator.in_verdict_chain is True
         dumped = indicator.model_dump(by_alias=True)
-        assert dumped["whyMatched"].startswith("The sample opened")
+        assert dumped["whyThisLevel"].startswith("The sample opened")
         assert dumped["inVerdictChain"] is True
 
 
@@ -3095,14 +3073,12 @@ class TestListEnvelope:
 class TestVerdictTypes:
     def test_verdict(self, sample_verdict: dict[str, Any]) -> None:
         verdict = Verdict.model_validate(sample_verdict)
-        assert verdict.format == "windows-v2-worker-1"
         assert verdict.score == 45
-        assert verdict.tier == "Suspicious"
+        assert verdict.level == "suspicious"
         narrative = verdict.narrative
         assert isinstance(narrative, VerdictNarrative)
-        assert narrative.sequence[0].t_offset_s == 1.2
+        assert narrative.sequence[0].t_offset_seconds == 1.2
         assert narrative.decisive[0].source == "policy:win.collect.clipboard_policy"
-        assert narrative.tier_reason.startswith("Owner policy floor")
         assert narrative.would_raise == ["an upload of the clipboard data"]
         assert narrative.coverage_note is None
         story = verdict.story
@@ -3121,9 +3097,8 @@ class TestVerdictTypes:
     def test_legacy_verdict_is_all_none(self, sample_verdict_legacy: dict[str, Any]) -> None:
         verdict = Verdict.model_validate(sample_verdict_legacy)
         assert verdict.model_dump() == {
-            "format": None,
             "score": None,
-            "tier": None,
+            "level": None,
             "summary": None,
             "narrative": None,
             "story": None,
@@ -3131,7 +3106,7 @@ class TestVerdictTypes:
 
     def test_older_server_without_fields(self) -> None:
         verdict = Verdict.model_validate({})
-        assert verdict.tier is None
+        assert verdict.level is None
 
     def test_step_without_optional_fields(self, sample_verdict: dict[str, Any]) -> None:
         step = dict(sample_verdict["story"]["steps"][0])
@@ -3144,7 +3119,7 @@ class TestVerdictTypes:
 
     def test_unknown_enum_values_are_kept(self, sample_verdict: dict[str, Any]) -> None:
         payload = dict(sample_verdict)
-        payload["tier"] = "Critical"
+        payload["level"] = "critical"
         story = dict(payload["story"])
         step = dict(story["steps"][0])
         step["category"] = "exfiltration"
@@ -3152,7 +3127,7 @@ class TestVerdictTypes:
         story["steps"] = [step]
         payload["story"] = story
         verdict = Verdict.model_validate(payload)
-        assert verdict.tier == "Critical"
+        assert verdict.level == "critical"
         assert verdict.story is not None
         assert verdict.story.steps[0].category == "exfiltration"
         parts = verdict.story.steps[0].parts
@@ -3171,10 +3146,15 @@ class TestRunNotesTypes:
         cut_short = notes.analysis_cut_short
         assert cut_short is not None
         assert cut_short.basis == "unfinished_download"
-        assert cut_short.ended_at_s == 540
+        assert cut_short.ended_at_seconds == 540
         assert cut_short.transfer is not None
         assert cut_short.transfer.declared_bytes == 4194304
-        assert notes.network_notes == ["The sandbox network refused 3 outgoing mail connections."]
+        assert notes.network_notes == [
+            RunNote(
+                code="outgoing_mail_refused",
+                text="The sandbox network refused 3 outgoing mail connections.",
+            )
+        ]
         assert notes.submission_hints == []
         assert isinstance(notes.run_notes[0], RunNote)
         assert notes.run_notes[0].code == "sample_exited_early"
@@ -3622,13 +3602,10 @@ class TestPublicApi395Fields:
             {
                 **sample_submission_detail,
                 "dynamicVerdict": {
-                    "tier": "Unknown",
+                    "level": "unknown",
                     "score": 0,
                     "summary": None,
-                    "headline": None,
-                    "tierReason": None,
                     "runNotes": [{"code": "sample_crashed", "text": "The sample crashed."}],
-                    "comparison": None,
                 },
                 "dynamicSkipped": {
                     "reason": "no_environment_in_plan",
@@ -3638,21 +3615,19 @@ class TestPublicApi395Fields:
             }
         )
         assert submission.dynamic_verdict is not None
-        assert submission.dynamic_verdict.tier == "Unknown"
+        assert submission.dynamic_verdict.level == "unknown"
         assert submission.dynamic_verdict.run_notes[0].code == "sample_crashed"
         assert submission.dynamic_skipped is not None
         assert submission.dynamic_skipped.architecture == "arm64"
 
-    def test_run_brief_needs_tier_and_score(self) -> None:
+    def test_run_brief_needs_level_and_score(self) -> None:
         with pytest.raises(ValidationError):
-            DynamicVerdictBrief.model_validate({"tier": "Suspicious"})
-        brief = DynamicVerdictBrief.model_validate({"tier": "Suspicious", "score": 45})
+            DynamicVerdictBrief.model_validate({"level": "suspicious"})
+        brief = DynamicVerdictBrief.model_validate({"level": "suspicious", "score": 45})
         assert brief.run_notes == []
-        assert brief.comparison is None
 
-    @pytest.mark.parametrize("tier", ["Unknown", "Not Measured"])
-    def test_verdict_tier_of_a_run_that_rated_nothing(self, tier: str) -> None:
-        assert Verdict.model_validate({"tier": tier, "score": 0}).tier == tier
+    def test_verdict_level_of_a_run_that_rated_nothing(self) -> None:
+        assert Verdict.model_validate({"level": "unknown", "score": 0}).level == "unknown"
 
     def test_decisive_row_indicator_id(self) -> None:
         decisive = VerdictDecisive.model_validate(
@@ -3809,10 +3784,10 @@ class TestPublicApi395Fields:
     def test_summary_run_verdict(self, sample_overview_summary: dict[str, Any]) -> None:
         assert OverviewSummary.model_validate(sample_overview_summary).dynamic_verdict is None
         summary = OverviewSummary.model_validate(
-            {**sample_overview_summary, "dynamicVerdict": {"tier": "Benign", "score": 5}}
+            {**sample_overview_summary, "dynamicVerdict": {"level": "benign", "score": 5}}
         )
         assert summary.dynamic_verdict is not None
-        assert summary.dynamic_verdict.tier == "Benign"
+        assert summary.dynamic_verdict.level == "benign"
 
 
 class TestPublicApi396Fields:

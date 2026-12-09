@@ -132,52 +132,40 @@
   "history": null
  },
  "scoreBreakdown": {
-  "decidingLayer": "dynamic_verdict",
-  "verdict": "Malicious",
+  "level": "Malicious",
   "score": 100,
   "cap": null,
   "contributors": [
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000005",
     "title": "redacted",
-    "points": 100,
+    "score": 100,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000006",
     "title": "redacted",
-    "points": 100,
+    "score": 100,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000007",
     "title": "redacted",
-    "points": 70,
+    "score": 70,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000009",
     "title": "redacted",
-    "points": 70,
+    "score": 70,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000008",
     "title": "redacted",
-    "points": 70,
+    "score": 70,
     "level": "malicious"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
  "finalized": true

@@ -1,21 +1,19 @@
 {
- "format": "windows-v2-worker-1",
  "score": 13,
- "tier": "Benign",
+ "level": "benign",
  "summary": "redacted",
  "narrative": {
-  "headline": "redacted",
   "sequence": [
    {
     "seq": 0,
-    "tOffsetS": -2.3,
+    "tOffsetSeconds": -2.3,
     "pid": 356,
     "image": "redacted",
     "text": "redacted"
    },
    {
     "seq": 107669,
-    "tOffsetS": 63.6,
+    "tOffsetSeconds": 63.6,
     "pid": 4164,
     "image": "redacted",
     "text": "redacted"
@@ -27,7 +25,6 @@
     "text": "redacted"
    }
   ],
-  "tierReason": "redacted",
   "notObserved": [
    "redacted",
    "redacted",
@@ -37,8 +34,7 @@
   ],
   "wouldRaise": [],
   "wouldLower": [],
-  "coverageNote": "redacted",
-  "text": "redacted"
+  "coverageNote": "redacted"
  },
  "story": {
   "summary": [
@@ -51,7 +47,7 @@
   "truncated": false,
   "steps": [
    {
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "process": {
      "image": "redacted",
      "pid": 356
@@ -62,7 +58,7 @@
     "evidenceSeqs": []
    },
    {
-    "tOffsetS": 63.6,
+    "tOffsetSeconds": 63.6,
     "process": {
      "image": "redacted",
      "pid": 4164
@@ -76,7 +72,7 @@
     ]
    },
    {
-    "tOffsetS": 85.2,
+    "tOffsetSeconds": 85.2,
     "process": {
      "image": "redacted",
      "pid": 4164
@@ -90,7 +86,7 @@
     ]
    },
    {
-    "tOffsetS": 85.2,
+    "tOffsetSeconds": 85.2,
     "process": {
      "image": "redacted",
      "pid": 4164
@@ -104,7 +100,7 @@
     ]
    },
    {
-    "tOffsetS": 85.3,
+    "tOffsetSeconds": 85.3,
     "process": {
      "image": "redacted",
      "pid": 4164

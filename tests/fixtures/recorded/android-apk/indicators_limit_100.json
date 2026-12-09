@@ -5,7 +5,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -24,15 +23,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     1
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
@@ -50,8 +46,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 1.2,
-   "spanS": null,
+   "tOffsetSeconds": 1.2,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {

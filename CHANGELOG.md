@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TotalCountList`. The SDK no longer reads the `X-Total-Count` header.
 - `limit` and `total_pages` on every list model. Use `page_size` and `next`.
 - `NetworkHostFlowsPageInfo`, `NetworkHostFlows.page_info` and the `after` parameter of `get_network_host_flows()`. Use `NetworkHostFlows.next` or `iter_network_host_flows()`.
+- `VerdictTier`. Use `level` (`ThreatLevel | str`).
+- `ScoreContributor.indicator_id`. There is no replacement.
+- `ScoreBreakdown.deciding_layer` and `ScoreLayer`. There is no replacement.
+- `ScoreBreakdown.what_would_change`. There is no replacement.
+- `DynamicVerdictBrief.headline`, `tier_reason` and `comparison`. Read `summary`.
+- `Verdict.format`. There is no replacement.
+- `VerdictNarrative.headline`, `tier_reason` and `text`. Read `Verdict.summary`.
+- `Indicator.summary`, `what_happened`, `why_it_matters` and `why_matched`. Read `description`.
+- `IndicatorRelated.t_offset_s` and `IndicatorRelated.actor`, and the `IndicatorRelatedActor` model. There is no replacement.
 
 ### Added
 
@@ -28,6 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ScoreContributor.points` is now `score`.
+- `ScoreBreakdown.verdict` is now `level` (`ThreatLevel | str`). It can differ from `Submission.level`.
+- `DynamicVerdictBrief.tier` is now `level` (`ThreatLevel | str`), a lower-case level instead of a title-case tier.
+- `Verdict.tier` is now `level` (`ThreatLevel | str`), a lower-case level instead of a title-case tier.
+- `t_offset_s` is now `t_offset_seconds` on `VerdictSequenceEntry`, `VerdictStoryStep`, `Indicator` and `CompactIndicator`.
+- `Indicator.span_s` is now `span_seconds`.
+- `Indicator.why_this_tier` is now `why_this_level`.
+- `RunAnalysisCutShort.ended_at_s` and `requested_window_s` are now `ended_at_seconds` and `requested_window_seconds`.
+- `RunNotes.network_notes` is now `list[RunNote]` with `code` and `text`. The codes are `outgoing_mail_refused` and `internet_connection_failed`.
 - The `level` parameter of `list_submissions()` and `iter_submissions()` is `Sequence[ThreatLevel]`. The `level` parameter of `get_indicators()` and `iter_indicators()` is `ThreatLevel`. `IndicatorLevel` includes `unknown` and `informative`.
 - Every response `Literal` is open (`Literal[...] | str`), so a value that the server adds later does not fail the parse. Request parameters keep closed types.
 - `verify_ssl` defaults to `True` and accepts a CA bundle path (breaking for on-premise servers with a private CA).

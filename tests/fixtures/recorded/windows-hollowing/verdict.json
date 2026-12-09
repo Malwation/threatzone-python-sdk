@@ -1,42 +1,40 @@
 {
- "format": "windows-v2-worker-1",
  "score": 100,
- "tier": "Malicious",
+ "level": "malicious",
  "summary": "redacted",
  "narrative": {
-  "headline": "redacted",
   "sequence": [
    {
     "seq": 3091,
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "pid": 2736,
     "image": "redacted",
     "text": "redacted"
    },
    {
     "seq": 12751,
-    "tOffsetS": 35.6,
+    "tOffsetSeconds": 35.6,
     "pid": 1624,
     "image": "redacted",
     "text": "redacted"
    },
    {
     "seq": 22388,
-    "tOffsetS": 78.9,
+    "tOffsetSeconds": 78.9,
     "pid": 1624,
     "image": "redacted",
     "text": "redacted"
    },
    {
     "seq": 22810,
-    "tOffsetS": 79,
+    "tOffsetSeconds": 79,
     "pid": 1624,
     "image": "redacted",
     "text": "redacted"
    },
    {
     "seq": 23857,
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "pid": 1624,
     "image": "redacted",
     "text": "redacted"
@@ -48,7 +46,6 @@
     "text": "redacted"
    }
   ],
-  "tierReason": "redacted",
   "notObserved": [
    "redacted",
    "redacted",
@@ -58,8 +55,7 @@
   ],
   "wouldRaise": [],
   "wouldLower": [],
-  "coverageNote": "redacted",
-  "text": "redacted"
+  "coverageNote": "redacted"
  },
  "story": {
   "summary": [
@@ -72,7 +68,7 @@
   "truncated": true,
   "steps": [
    {
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "process": {
      "image": "redacted",
      "pid": 2736
@@ -83,7 +79,7 @@
     "evidenceSeqs": []
    },
    {
-    "tOffsetS": 75.1,
+    "tOffsetSeconds": 75.1,
     "process": {
      "image": "redacted",
      "pid": 2736
@@ -97,7 +93,7 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
      "image": "redacted",
      "pid": 1624
@@ -114,7 +110,7 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
      "image": "redacted",
      "pid": 1624
@@ -131,7 +127,7 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
      "image": "redacted",
      "pid": 1624

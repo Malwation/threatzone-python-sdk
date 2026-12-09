@@ -5,7 +5,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "rat_c2"
    ],
@@ -35,15 +34,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted"
    ],
@@ -63,8 +59,8 @@
     "kind": "domain",
     "value": "redacted"
    },
-   "tOffsetS": 24.8,
-   "spanS": null,
+   "tOffsetSeconds": 24.8,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -72,7 +68,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -101,15 +96,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
@@ -130,8 +122,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 104.4,
-   "spanS": null,
+   "tOffsetSeconds": 104.4,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -139,7 +131,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -160,15 +151,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "",
    "scoreNote": "redacted",
@@ -189,8 +177,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 0.8,
-   "spanS": null,
+   "tOffsetSeconds": 0.8,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -198,7 +186,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -221,15 +208,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
@@ -250,8 +234,8 @@
     "kind": "api",
     "value": "redacted"
    },
-   "tOffsetS": 22.6,
-   "spanS": null,
+   "tOffsetSeconds": 22.6,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -259,7 +243,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -288,15 +271,12 @@
    ],
    "author": "system",
    "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
    "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
@@ -317,8 +297,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 24.7,
-   "spanS": null,
+   "tOffsetSeconds": 24.7,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {

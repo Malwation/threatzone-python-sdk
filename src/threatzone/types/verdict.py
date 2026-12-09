@@ -11,10 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-VerdictTier = Literal["Malicious", "Suspicious", "Benign", "Unknown", "Not Measured"] | str
-"""Tier of the Windows V2 verdict. ``Unknown`` is a run that could not rate the sample, for
-example a program that crashed at start. Servers before Threat.Zone v3.9.5 sent
-``Not Measured`` for it. A newer server can send another value."""
+from .common import ThreatLevel
 
 VerdictStoryCategory = (
     Literal[
@@ -47,7 +44,7 @@ class VerdictSequenceEntry(BaseModel):
 
     seq: int | None = None
     """Framework evidence sequence number of the action."""
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     """Seconds from the sample start."""
     pid: int | None = None
     image: str | None = None
@@ -77,19 +74,15 @@ class VerdictNarrative(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    headline: str
     sequence: list[VerdictSequenceEntry]
     """The observed actions that led to the verdict, in order."""
     decisive: list[VerdictDecisive]
-    tier_reason: str = Field(alias="tierReason")
     not_observed: list[str] = Field(alias="notObserved")
     """Behaviour the analysis looked for and did not see."""
     would_raise: list[str] = Field(alias="wouldRaise")
     would_lower: list[str] = Field(alias="wouldLower")
     coverage_note: str | None = Field(default=None, alias="coverageNote")
     """A note about what the sensors did not cover. ``None`` when coverage was complete."""
-    text: str
-    """The full narrative as one text."""
 
 
 class VerdictStoryPart(BaseModel):
@@ -126,7 +119,7 @@ class VerdictStoryStep(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    t_offset_s: float = Field(alias="tOffsetS")
+    t_offset_seconds: float = Field(alias="tOffsetSeconds")
     """Seconds from the sample start."""
     process: VerdictStoryProcess
     category: VerdictStoryCategory
@@ -168,16 +161,12 @@ class Verdict(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    format: str | None = Field(
-        default=None,
-        deprecated="format is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     score: float | None = None
     """Dynamic verdict score from 0 to 100."""
-    tier: VerdictTier | None = None
-    """Older reports stored ``Informative``; the API returns ``Benign`` for them. A run that
-    rated nothing is ``Unknown`` (``Not Measured`` on servers before Threat.Zone v3.9.5)."""
+    level: ThreatLevel | str | None = None
+    """Level of the behaviour run alone. It can differ from ``Submission.level``, which also
+    counts static analysis, YARA and extracted configurations. A run that rated nothing is
+    ``unknown``."""
     summary: str | None = None
     """Verdict summary. ``None`` on reports older than schema 2.1."""
     narrative: VerdictNarrative | None = None
@@ -222,9 +211,9 @@ class RunAnalysisCutShort(BaseModel):
 
     basis: RunCutShortBasis
     """Show ``text``, not this code."""
-    ended_at_s: float = Field(alias="endedAtS")
+    ended_at_seconds: float = Field(alias="endedAtSeconds")
     """Seconds into the run when observation ended."""
-    requested_window_s: float = Field(alias="requestedWindowS")
+    requested_window_seconds: float = Field(alias="requestedWindowSeconds")
     """The requested window in seconds, extensions included."""
     text: str
     transfer: RunUnfinishedTransfer | None = None
@@ -255,8 +244,9 @@ class RunNotes(BaseModel):
     java_output: RunJavaOutput | None = Field(default=None, alias="javaOutput")
     """``None`` when the run wrote no Java output."""
     analysis_cut_short: RunAnalysisCutShort | None = Field(default=None, alias="analysisCutShort")
-    network_notes: list[str] = Field(alias="networkNotes")
-    """The framework sentences about the sandbox network, for example refused outgoing mail."""
+    network_notes: list[RunNote] = Field(alias="networkNotes")
+    """The framework sentences about the sandbox network. The codes are
+    ``outgoing_mail_refused`` and ``internet_connection_failed``."""
     submission_hints: list[RunNote] = Field(alias="submissionHints")
     """Advice on what to submit instead when the sample did not run."""
     run_notes: list[RunNote] = Field(alias="runNotes")
@@ -276,21 +266,13 @@ class DynamicVerdictBrief(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    tier: VerdictTier
-    """The same value as ``get_verdict().tier``: ``Malicious``, ``Suspicious``, ``Benign`` or
-    ``Unknown``."""
+    level: ThreatLevel | str
+    """Level of the behaviour run alone, the same value as ``get_verdict().level``. It can
+    differ from ``Submission.level``, which also counts static analysis, YARA and extracted
+    configurations."""
     score: float
     """The same value as ``get_verdict().score`` (0-100)."""
     summary: str | None = None
     """``get_verdict().summary``. ``None`` for reports older than schema 2.1."""
-    headline: str | None = None
-    """``get_verdict().narrative.headline``. ``None`` for reports older than schema 2.1."""
-    tier_reason: str | None = Field(default=None, alias="tierReason")
-    """``get_verdict().narrative.tier_reason``. ``None`` for reports older than schema 2.1."""
     run_notes: list[RunNote] = Field(default_factory=list, alias="runNotes")
     """The same items as ``get_run().run_notes``. Empty for most runs."""
-    comparison: str | None = None
-    """One sentence that names the finding that rated the submission and the tier of the run
-    alone, for example "Rated Malicious (100/100) mainly because of Malware Detected: coinminer,
-    xmrig. The behaviour run on its own rated it Suspicious (45/100)." Set only when the
-    submission ``level`` and this ``tier`` are different scored tiers."""

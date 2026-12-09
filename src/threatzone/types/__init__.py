@@ -129,7 +129,6 @@ from .indicators import (
     IndicatorLevel,
     IndicatorLevels,
     IndicatorRelated,
-    IndicatorRelatedActor,
     IndicatorsResponse,
     IndicatorTarget,
     IndicatorUrlAnalysis,
@@ -284,7 +283,6 @@ from .submissions import (
     PaginatedSubmissions,
     ScoreBreakdown,
     ScoreContributor,
-    ScoreLayer,
     Submission,
     SubmissionCreated,
     SubmissionIndicatorLevels,
@@ -380,7 +378,6 @@ from .verdict import (
     VerdictStoryPartType,
     VerdictStoryProcess,
     VerdictStoryStep,
-    VerdictTier,
 )
 
 __all__ = [
@@ -486,7 +483,6 @@ __all__ = [
     "IndicatorLevel",
     "IndicatorLevels",
     "IndicatorRelated",
-    "IndicatorRelatedActor",
     "IndicatorTarget",
     "IndicatorUrlAnalysis",
     "IndicatorUrlAnalysisConfidence",
@@ -559,7 +555,6 @@ __all__ = [
     "VerdictStoryPartType",
     "VerdictStoryProcess",
     "VerdictStoryStep",
-    "VerdictTier",
     # Annotations
     "AnnotationNote",
     "AnnotationPin",
@@ -751,7 +746,6 @@ __all__ = [
     "PaginatedSubmissions",
     "ScoreBreakdown",
     "ScoreContributor",
-    "ScoreLayer",
     "Submission",
     "DynamicSkipped",
     "DynamicSkippedArchitecture",

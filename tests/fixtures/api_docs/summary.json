@@ -28,12 +28,9 @@
     "sourceScope": null
   },
   "dynamicVerdict": {
-    "tier": "Suspicious",
+    "level": "suspicious",
     "score": 45,
     "summary": "Suspicious (45/100): the sample read the clipboard.",
-    "headline": "Suspicious (45/100): the sample read the clipboard.",
-    "tierReason": "This action alone is enough for Suspicious; no multi-step attack pattern was seen. Malicious would have required another finding from the same process that confirms the activity, such as a payload, command-and-control traffic or persistence.",
-    "runNotes": [],
-    "comparison": "Rated Malicious (78.5/100) mainly because of Deletes volume shadow copies. The behaviour run on its own rated it Suspicious (45/100)."
+    "runNotes": []
   }
 }

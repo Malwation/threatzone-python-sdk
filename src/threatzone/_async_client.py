@@ -1122,7 +1122,7 @@ class AsyncThreatZone:
 
         Sends ``view=compact``: each row has only ``id``, ``name``, ``description``,
         ``level``, ``score``, ``attack_codes``, ``attempted_attack_codes``,
-        ``in_verdict_chain``, ``actor``, ``target``, ``t_offset_s``, ``event_ids`` and
+        ``in_verdict_chain``, ``actor``, ``target``, ``t_offset_seconds``, ``event_ids`` and
         ``artifacts``. Servers before Threat.Zone v3.9.0 reject it with ``BadRequestError``.
 
         Args:
