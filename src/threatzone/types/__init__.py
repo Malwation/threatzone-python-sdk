@@ -290,6 +290,7 @@ from .submissions import (
     SubmissionIndicatorLevels,
     SubmissionIndicatorsRollup,
     SubmissionLevel,
+    SubmissionLifecycle,
     SubmissionListItem,
     SubmissionOverview,
     SubmissionOverviewJobs,
@@ -297,6 +298,7 @@ from .submissions import (
     SubmissionSearchScope,
     SubmissionType,
     UrlDownloadSubmission,
+    requested_analysis_seconds,
 )
 from .syscalls import SyscallSearchLine, SyscallSearchResult, SyscallsResponse
 from .url_analysis import (
@@ -760,6 +762,7 @@ __all__ = [
     "SubmissionIndicatorLevels",
     "SubmissionIndicatorsRollup",
     "SubmissionLevel",
+    "SubmissionLifecycle",
     "SubmissionAiReportBrief",
     "SubmissionFamily",
     "SubmissionListItem",
@@ -769,4 +772,5 @@ __all__ = [
     "SubmissionSearchScope",
     "SubmissionType",
     "UrlDownloadSubmission",
+    "requested_analysis_seconds",
 ]

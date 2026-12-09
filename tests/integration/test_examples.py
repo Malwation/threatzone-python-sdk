@@ -48,6 +48,7 @@ def _seeded_uuid(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
     return created.uuid
 
 
+@pytest.mark.usefixtures("clock")
 def test_recipe_01_submits_malicious_pe(
     fake_api: FakeThreatZoneAPI,
     sync_client: ThreatZone,
@@ -187,6 +188,7 @@ def test_recipe_09_discriminate_errors_by_code(
     )
 
 
+@pytest.mark.usefixtures("clock")
 async def test_recipe_10_async_client(
     fake_api: FakeThreatZoneAPI,
     async_client: AsyncThreatZone,

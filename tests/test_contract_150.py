@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 import pytest
 from pydantic import ValidationError
 
@@ -14,6 +16,7 @@ from tests.conftest import (
     verdict_payload,
 )
 from threatzone import AsyncThreatZone, ThreatZone
+from threatzone._constants import DEFAULT_WAIT_TIMEOUT, WAIT_PADDING_SECONDS
 from threatzone.testing import FakeThreatZoneAPI
 from threatzone.types import (
     DynamicVerdictBrief,
@@ -186,3 +189,23 @@ class TestFamiliesAndRows:
         assert sha256 is not None
         found = (await async_client.search_by_sha256(sha256)).items[0]
         assert isinstance(found, SubmissionListItem)
+
+
+class TestLifecycle:
+    @pytest.mark.parametrize("model", [Submission, SubmissionListItem])
+    def test_detail_list_and_search_rows_carry_the_lifecycle_fields(
+        self, model: type[Submission] | type[SubmissionListItem]
+    ) -> None:
+        fields = model.model_fields
+        assert fields["finalized"].default is False
+        assert fields["finalized_at"].alias == "finalizedAt"
+        assert fields["lifecycle"].default is None
+
+    def test_wait_for_completion_takes_no_fixed_default_timeout(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            timeout = inspect.signature(client.wait_for_completion).parameters["timeout"]
+            assert timeout.default is None
+
+    def test_the_wait_padding_is_600_seconds(self) -> None:
+        assert WAIT_PADDING_SECONDS == 600.0
+        assert DEFAULT_WAIT_TIMEOUT == 600.0

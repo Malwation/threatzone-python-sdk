@@ -801,6 +801,9 @@ class TestWaitForCompletion:
         in_progress = {
             **sample_submission,
             "reports": [{"type": "dynamic", "status": "in_progress", "level": None, "score": None}],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
         completed = sample_submission
 
@@ -825,6 +828,9 @@ class TestWaitForCompletion:
         in_progress = {
             **sample_submission,
             "reports": [{"type": "dynamic", "status": "in_progress", "level": None, "score": None}],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
         ctx, _ = _patched_client(_make_response(200, in_progress))
         with ctx, ThreatZone(api_key=api_key) as client:

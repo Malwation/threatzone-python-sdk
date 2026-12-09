@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 from pathlib import Path
 
 from threatzone import (
@@ -25,22 +24,6 @@ from threatzone import (
     ThreatZone,
 )
 from threatzone.types import IoC, Submission
-
-
-def wait_for_final(
-    client: ThreatZone, uuid: str, *, timeout: float = 900, poll_interval: float = 5
-) -> Submission:
-    """Wait until every report is done and the platform stamps the final score.
-
-    ``finalized`` is ``None`` on older servers and can stay ``False`` on a submission last
-    updated more than 24 hours ago, so the timeout always ends the wait.
-    """
-    deadline = time.monotonic() + timeout
-    submission = client.wait_for_completion(uuid, timeout=timeout, poll_interval=poll_interval)
-    while submission.finalized is False and time.monotonic() < deadline:
-        time.sleep(poll_interval)
-        submission = client.get_submission(uuid)
-    return submission
 
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
@@ -102,11 +85,12 @@ def main(client: ThreatZone, sample_path: Path) -> Submission:
     print(f"Submission (auto-env): {auto.uuid}")
 
     try:
-        final = wait_for_final(client, created.uuid)
+        final = client.wait_for_completion(created.uuid)
     except AnalysisTimeoutError as exc:
         print(f"Still running after {exc.elapsed:.0f}s. UUID={exc.uuid}")
         raise
 
+    print(f"Lifecycle: {final.lifecycle}")
     print(f"Verdict: {final.level} ({final.score}/100)")
     for report in final.reports:
         print(f"  {report.type:<12} -> {report.status} (level={report.level})")

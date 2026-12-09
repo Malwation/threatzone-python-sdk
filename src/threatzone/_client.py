@@ -16,7 +16,7 @@ from typing import Any, BinaryIO
 import httpx
 
 from ._config import ClientConfig
-from ._constants import MAX_RETRY_AFTER_SECONDS
+from ._constants import DEFAULT_WAIT_TIMEOUT, MAX_RETRY_AFTER_SECONDS, WAIT_PADDING_SECONDS
 from ._exceptions import (
     ConnectionError,
     ThreatZoneError,
@@ -25,6 +25,7 @@ from ._exceptions import (
     retry_after_seconds,
 )
 from ._streaming import AsyncDownloadResponse, DownloadResponse
+from .types.submissions import Submission, requested_analysis_seconds
 
 FileInput = BinaryIO | bytes | str | Path | IOBase
 
@@ -41,6 +42,13 @@ def _sleep(seconds: float) -> None:
 
 async def _async_sleep(seconds: float) -> None:
     await asyncio.sleep(seconds)
+
+
+def _default_wait_timeout(submission: Submission) -> float:
+    requested = requested_analysis_seconds(submission)
+    if requested is None:
+        return DEFAULT_WAIT_TIMEOUT
+    return requested + WAIT_PADDING_SECONDS
 
 
 def _is_idempotent(method: str) -> bool:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Callable, Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -328,6 +329,9 @@ def sample_submission_list_item(
         "overview": sample_submission_overview,
         "indicators": sample_indicators_rollup,
         "createdAt": "2024-01-15T10:30:00Z",
+        "lifecycle": "done",
+        "finalized": True,
+        "finalizedAt": "2024-01-15T11:00:00Z",
     }
 
 
@@ -386,6 +390,9 @@ def sample_submission(
         "mitreTechniques": ["T1547.001", "T1071.001"],
         "createdAt": "2024-01-15T10:30:00Z",
         "updatedAt": "2024-01-15T11:00:00Z",
+        "lifecycle": "done",
+        "finalized": True,
+        "finalizedAt": "2024-01-15T11:00:00Z",
     }
 
 
@@ -2260,3 +2267,37 @@ def summary_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of ``GET /submissions/{uuid}/summary``, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("/summary")
     return {**payload, **overrides}
+
+
+def submission_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")
+    return {**payload, **overrides}
+
+
+class FakeClock:
+    """Monotonic clock for the wait loops. A sleep moves the clock forward and returns at once."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    async def async_sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    """Give the clients a ``FakeClock``. Only the client modules see it; the event loop keeps
+    the real clock."""
+    fake = FakeClock()
+    fake_time = SimpleNamespace(monotonic=fake.monotonic, sleep=fake.sleep)
+    monkeypatch.setattr("threatzone._sync_client.time", fake_time)
+    monkeypatch.setattr("threatzone._async_client.time", fake_time)
+    monkeypatch.setattr("threatzone._async_client.asyncio", SimpleNamespace(sleep=fake.async_sleep))
+    return fake

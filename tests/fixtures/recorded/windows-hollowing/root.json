@@ -159,6 +159,8 @@
   ]
  },
  "finalized": true,
+ "finalizedAt": "2026-11-18T13:18:31.981Z",
+ "lifecycle": "done",
  "levelReasons": [],
  "families": [],
  "configExtracted": false,

@@ -218,9 +218,19 @@ def _family_fields(state: SubmissionState) -> dict[str, Any]:
     }
 
 
+def _lifecycle_fields(state: SubmissionState) -> dict[str, Any]:
+    finalized = state.finalized()
+    return {
+        "lifecycle": state.lifecycle(),
+        "finalized": finalized,
+        "finalizedAt": state.updated_at.isoformat() if finalized else None,
+    }
+
+
 def _submission_payload(state: SubmissionState) -> dict[str, Any]:
     return {
         **_family_fields(state),
+        **_lifecycle_fields(state),
         "uuid": state.uuid,
         "type": state.type,
         "filename": state.filename if state.type == "file" else None,
@@ -259,6 +269,8 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     reports: list[dict[str, Any]] = payload["reports"]
     for report in reports:
         report["metafields"] = state.report_metafields.get(report["type"])
+        if report["type"] == "dynamic":
+            report["executionDurationSeconds"] = state.execution_duration_seconds
     durations = [r["duration"] for r in reports if r["duration"] is not None]
     payload["overview"]["duration"] = max(durations) if durations else None
     if payload["file"] is not None:
@@ -266,7 +278,6 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     breakdown = _live_score_breakdown(state)
     payload["scoreBreakdown"] = breakdown
     payload["score"] = breakdown["score"] if breakdown is not None else None
-    payload["finalized"] = all(r["status"] in ("completed", "error") for r in reports)
     payload["dynamicVerdict"] = _dynamic_verdict_brief(state)
     return payload
 
@@ -303,6 +314,7 @@ def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
     breakdown = _live_score_breakdown(state)
     return {
         **_family_fields(state),
+        **_lifecycle_fields(state),
         "uuid": state.uuid,
         "score": breakdown["score"] if breakdown is not None else None,
         "hashes": _hashes_for(state) if state.type == "file" else None,

@@ -397,6 +397,7 @@ class TestSubmissionTypes:
 
     def test_submission_not_complete(self, sample_submission: dict[str, Any]) -> None:
         sample_submission["reports"][0]["status"] = "in_progress"
+        sample_submission.update(lifecycle="running", finalized=False, finalizedAt=None)
         sub = Submission.model_validate(sample_submission)
         assert sub.is_complete() is False
 

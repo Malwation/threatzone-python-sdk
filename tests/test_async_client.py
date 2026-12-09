@@ -868,6 +868,9 @@ class TestAsyncWaitForCompletion:
                     "score": None,
                 }
             ],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
 
         call_count = 0
@@ -896,6 +899,9 @@ class TestAsyncWaitForCompletion:
                     "score": None,
                 }
             ],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
         ctx, _ = _patched_async_client(_make_response(200, in_progress))
         with ctx:

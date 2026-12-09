@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Tag.origin` is now `Tag.origins`, a list. A tag that no engine set has an empty list.
 - `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown` or `mitre_techniques`.
+- `wait_for_completion()` waits until the result is final: `finalized` is `True`, or `lifecycle` is `done` or `failed`. It returns later than in 1.4.0, which returned when every report was `completed` or `error`. A `failed` submission is returned, not raised.
+- `wait_for_completion(timeout=None)` is the new default. The deadline is the requested analysis time of the dynamic report plus 600 seconds (`WAIT_PADDING_SECONDS`), or 600 seconds when the submission has no dynamic report or no requested time. The `AnalysisTimeoutError` message has the last `lifecycle`.
+- `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count, so a submission with no reports is not complete.
+- `Submission.finalized` is a `bool` (default `False`), not `bool | None`.
 
 ### Removed
 
@@ -44,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SubmissionListItem` carries `score`, `level_reasons`, `family`, `families`, `config_extracted`, `config_count`, `updated_at`, `hashes` and `ai_report` (`SubmissionAiReportBrief`: `status`, `level`, `confidence`).
 - `family` (repeatable) and `config_extracted` parameters on `list_submissions()` and `iter_submissions()`.
 - `FakeThreatZoneAPI.coper_octo_uuid`: one Android APK with two configurations, Coper and Octo.
+- `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`), `finalized` and `finalized_at` on `Submission` and `SubmissionListItem` (list and SHA-256 search rows).
+- `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
+- `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
 
 ### Changed
 

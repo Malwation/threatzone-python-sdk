@@ -14,6 +14,8 @@ from typing import Any, Literal
 SubmissionKind = Literal["file", "url"]
 ThreatLevelStr = Literal["unknown", "benign", "suspicious", "malicious"]
 StatusStr = Literal["accepted", "in_progress", "completed"]
+TERMINAL_REPORT_STATUSES = ("completed", "error")
+WAITING_REPORT_STATUSES = ("not_started", "accepted")
 
 
 @dataclass
@@ -71,6 +73,9 @@ class SubmissionState:
     level: ThreatLevelStr
     polls_seen: int = 0
     advance_after_polls: int = 2
+    finalize_after_polls: int = 1
+    lifecycle_override: str | None = None
+    execution_duration_seconds: float | None = None
     private: bool = False
     owning_workspace: str = "test-workspace"
     indicators: list[IndicatorSeed] = field(default_factory=list)
@@ -130,6 +135,38 @@ class SubmissionState:
         if self.polls_seen >= self.advance_after_polls:
             return "completed"
         return "in_progress"
+
+    def settle(self) -> None:
+        """Move the submission to the poll count where its final score is stamped."""
+        self.polls_seen = self.advance_after_polls + self.finalize_after_polls
+
+    def report_statuses(self) -> list[str]:
+        """Return the status of every report, in ``report_types()`` order."""
+        return [self.report_status_for(report_type) for report_type in self.report_types()]
+
+    def finalized(self) -> bool:
+        """True when the final score is stamped: every report is terminal and
+        ``finalize_after_polls`` more polls have passed. A pure URL submission is final as
+        soon as every report is terminal."""
+        statuses = self.report_statuses()
+        if not statuses or any(s not in TERMINAL_REPORT_STATUSES for s in statuses):
+            return False
+        if self.type == "url":
+            return True
+        return self.polls_seen >= self.advance_after_polls + self.finalize_after_polls
+
+    def lifecycle(self) -> str:
+        """Derive the submission lifecycle from the report statuses and the score stamp."""
+        if self.lifecycle_override is not None:
+            return self.lifecycle_override
+        statuses = self.report_statuses()
+        if self.finalized():
+            return "failed" if all(s == "error" for s in statuses) else "done"
+        if statuses and all(s in TERMINAL_REPORT_STATUSES for s in statuses):
+            return "finalizing"
+        if any(s not in WAITING_REPORT_STATUSES for s in statuses):
+            return "running"
+        return "queued"
 
     def bump_poll(self) -> None:
         """Advance the poll counter and refresh the updated-at timestamp."""

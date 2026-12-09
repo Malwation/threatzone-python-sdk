@@ -142,6 +142,7 @@ print(f"MITRE techniques: {completed.mitre_techniques}")
 detail = client.get_submission(submission.uuid)
 print(detail.score)  # 78.5
 print(detail.finalized)  # False while later analysis jobs can still change the score
+print(detail.lifecycle)  # queued, running, finalizing, done or failed
 if detail.score_breakdown is not None:
     for contributor in detail.score_breakdown.contributors:
         print(contributor.score, contributor.level, contributor.title)
@@ -759,9 +760,12 @@ your code.
 
 - **Submissions** — one analysis target (file or URL) with a stable `uuid`, a workspace
   owner, a `private` flag, and up to four reports.
-- **Reports** — `dynamic`, `static`, `cdr`, `url_analysis`. Independent; poll each via
-  `submission.is_complete()` / `submission.has_errors()`. Every report carries its own
-  `status`, `level`, `score`.
+- **Reports** — `dynamic`, `static`, `cdr`, `url_analysis`. Independent. Every report
+  carries its own `status`, `level`, `score`; `submission.has_errors()` is `True` when a
+  report ended in `error`.
+- **Lifecycle** — `submission.lifecycle` is `queued`, `running`, `finalizing`, `done` or
+  `failed`. `submission.is_complete()` is `True` when `finalized` is `True` or `lifecycle` is
+  `done` or `failed`; `wait_for_completion()` polls until then.
 - **Observation streams** — the dynamic report produces `indicators` (rule hits),
   `iocs` (concrete IOC values), `behaviours` (OS-level operations), and `syscalls`
   (raw log lines).
@@ -817,7 +821,7 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 5xx | `InternalServerError` | Server-side failure. |
 | — | `TimeoutError` | HTTP request timed out. |
 | — | `ConnectionError` | Network-level failure. |
-| — | `AnalysisTimeoutError` | `wait_for_completion()` exceeded its timeout. `.uuid`, `.elapsed`. |
+| — | `AnalysisTimeoutError` | `wait_for_completion()` passed its deadline. The message has the last `lifecycle`. `.uuid`, `.elapsed`. |
 | 202 | `YaraRulePendingError` | YARA rule generation still in progress. `.retry_after`. |
 | 202 | `PdfReportPendingError` | PDF report not ready (`download_pdf_report(wait=False)`, or the wait reached its timeout). `.retry_after`. |
 
@@ -874,6 +878,13 @@ Every list route of the fake returns the list envelope. Helpers for list tests:
 - `fake.default_uuid`, `fake.url_uuid`, `fake.paged_uuid` and `fake.empty_uuid` create a
   completed submission on first read: a malicious PE, a phishing URL, a submission with 23
   indicators, and a submission with no rows.
+- A submission of the fake walks `lifecycle` `queued`, `running`, `finalizing` and `done`.
+  For `wait_for_completion()` tests, these properties create a submission on first read:
+  `fake.finalizing_uuid` (`finalizing` on the first poll, `done` on the next),
+  `fake.failed_uuid` (`failed`), `fake.stuck_uuid_timeout_300` (a dynamic report with a
+  300-second requested time that never ends), `fake.stuck_static_uuid` (only a static report,
+  never ends), `fake.future_lifecycle_uuid` (`lifecycle` `archived`, never finalized) and
+  `fake.no_reports_uuid` (`reports: []`, stays `queued`).
 - `fake.requests_for("get_indicators")` counts the logged requests of one route.
   `fake.last_request` is the last logged request.
 - `fake.force_next("/submissions/<uuid>/indicators?page=2")` sends that `next` in every later

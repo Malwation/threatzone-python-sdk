@@ -48,6 +48,7 @@ _NETWORK_ENDPOINT_LIMIT = 300
 _NETWORK_ENDPOINT_MAX_LIMIT = 500
 _NETWORK_HOST_FLOW_LIMIT = 50
 _NETWORK_HOST_FLOW_MAX_LIMIT = 200
+_NEVER = 10**9
 
 _BEHAVIOUR_INDEX_KEYS: frozenset[str] = frozenset(
     {
@@ -428,13 +429,91 @@ class FakeThreatZoneAPI:
         (``scenarios.seed_coper_octo_apk``). The first read seeds it."""
         return self._scenario("coper_octo", self._seed_coper_octo)
 
-    def _scenario(self, key: str, seed: Callable[[], str]) -> str:
+    @property
+    def finalizing_uuid(self) -> str:
+        """UUID of a file submission whose reports are all done and whose final score is not
+        stamped yet. The first poll answers ``lifecycle: finalizing``, the next poll ``done``.
+        The first read seeds it."""
+        return self._scenario("finalizing", self._seed_finalizing, settle=False)
+
+    @property
+    def failed_uuid(self) -> str:
+        """UUID of a file submission whose only report ended in ``error``. It answers
+        ``lifecycle: failed`` and ``finalized: true``. The first read seeds it."""
+        return self._scenario("failed", self._seed_failed)
+
+    @property
+    def stuck_uuid_timeout_300(self) -> str:
+        """UUID of a file submission with a dynamic report that requested a 300-second
+        analysis and never ends. The first read seeds it."""
+        return self._scenario("stuck_timeout_300", self._seed_stuck_timeout_300, settle=False)
+
+    @property
+    def stuck_static_uuid(self) -> str:
+        """UUID of a file submission with only a static report that never ends. The first
+        read seeds it."""
+        return self._scenario("stuck_static", self._seed_stuck_static, settle=False)
+
+    @property
+    def future_lifecycle_uuid(self) -> str:
+        """UUID of a file submission whose ``lifecycle`` is ``archived``, a value that this
+        SDK does not know, and whose final score is never stamped. The first read seeds it."""
+        return self._scenario("future_lifecycle", self._seed_future_lifecycle, settle=False)
+
+    @property
+    def no_reports_uuid(self) -> str:
+        """UUID of a file submission with ``reports: []``. It stays ``lifecycle: queued``.
+        The first read seeds it."""
+        return self._scenario("no_reports", self._seed_no_reports, settle=False)
+
+    def _scenario(self, key: str, seed: Callable[[], str], *, settle: bool = True) -> str:
         if key not in self._scenario_uuids:
             submission_uuid = seed()
-            state = self._states[submission_uuid]
-            state.polls_seen = state.advance_after_polls
+            if settle:
+                self._states[submission_uuid].settle()
             self._scenario_uuids[key] = submission_uuid
         return self._scenario_uuids[key]
+
+    def _seed_lifecycle_sample(self, name: str, *, advance_after_polls: int) -> SubmissionState:
+        sha256 = _deterministic_sha256(f"scenario::{name}")
+        self.register_sample(
+            sha256=sha256, filename=f"{name}.exe", advance_after_polls=advance_after_polls
+        )
+        return self._activate_pending_seed(sha256)
+
+    def _seed_finalizing(self) -> str:
+        state = self._seed_lifecycle_sample("finalizing", advance_after_polls=1)
+        state.finalize_after_polls = 2
+        state.polls_seen = state.advance_after_polls
+        return state.uuid
+
+    def _seed_failed(self) -> str:
+        state = self._seed_lifecycle_sample("failed", advance_after_polls=1)
+        state.report_status_overrides = {"dynamic": "error"}
+        return state.uuid
+
+    def _seed_stuck_timeout_300(self) -> str:
+        state = self._seed_lifecycle_sample("stuck-timeout-300", advance_after_polls=_NEVER)
+        state.execution_duration_seconds = 300
+        return state.uuid
+
+    def _seed_stuck_static(self) -> str:
+        state = self._seed_lifecycle_sample("stuck-static", advance_after_polls=_NEVER)
+        state.has_dynamic_report = False
+        state.has_static_report = True
+        return state.uuid
+
+    def _seed_future_lifecycle(self) -> str:
+        state = self._seed_lifecycle_sample("future-lifecycle", advance_after_polls=1)
+        state.finalize_after_polls = _NEVER
+        state.lifecycle_override = "archived"
+        state.polls_seen = state.advance_after_polls
+        return state.uuid
+
+    def _seed_no_reports(self) -> str:
+        state = self._seed_lifecycle_sample("no-reports", advance_after_polls=1)
+        state.has_dynamic_report = False
+        return state.uuid
 
     def _seed_default(self) -> str:
         from . import scenarios
@@ -626,8 +705,9 @@ class FakeThreatZoneAPI:
             type=state.type,
             filename=state.filename,
             level=state.level,
-            polls_seen=state.advance_after_polls,
+            polls_seen=state.advance_after_polls + state.finalize_after_polls,
             advance_after_polls=state.advance_after_polls,
+            finalize_after_polls=state.finalize_after_polls,
             private=private,
             owning_workspace=owning_workspace or state.owning_workspace,
             indicators=(

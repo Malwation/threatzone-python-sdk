@@ -11,6 +11,7 @@ import pytest
 from pydantic import BaseModel
 
 import threatzone.types as T
+from tests.conftest import submission_payload
 from threatzone import AsyncThreatZone, ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, scenarios
 from threatzone.types import (
@@ -82,13 +83,6 @@ def _completed_fake() -> tuple[FakeThreatZoneAPI, str]:
     for _ in range(4):
         client.get(f"/submissions/{uuid}")
     return fake, uuid
-
-
-def submission_payload(**overrides: Any) -> dict[str, Any]:
-    """Detail payload of a submission, read from the fake."""
-    fake, uuid = _completed_fake()
-    payload: dict[str, Any] = _authorized(fake).get(f"/submissions/{uuid}").json()
-    return {**payload, **overrides}
 
 
 def ai_report_payload(**overrides: Any) -> dict[str, Any]:

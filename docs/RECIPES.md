@@ -37,7 +37,6 @@ the analysis found: the behaviour verdict and its summary, the run notes, the ke
 and the IoCs.
 
 ```python
-import time
 from pathlib import Path
 
 from threatzone import (
@@ -46,16 +45,7 @@ from threatzone import (
     ReportUnavailableError,
     ThreatZone,
 )
-from threatzone.types import IoC, Submission
-
-def wait_for_final(client: ThreatZone, uuid: str, timeout: float = 900) -> Submission:
-    deadline = time.monotonic() + timeout
-    submission = client.wait_for_completion(uuid, timeout=timeout, poll_interval=10)
-    # finalized is None on older servers; the deadline also ends the wait.
-    while submission.finalized is False and time.monotonic() < deadline:
-        time.sleep(10)
-        submission = client.get_submission(uuid)
-    return submission
+from threatzone.types import IoC
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
     try:
@@ -74,11 +64,12 @@ def submit_and_wait(sample: Path) -> None:
         print(f"Created submission {created.uuid}")
 
         try:
-            final = wait_for_final(client, created.uuid)
+            final = client.wait_for_completion(created.uuid, poll_interval=10)
         except AnalysisTimeoutError as exc:
             print(f"Still running after {exc.elapsed:.0f}s. UUID={exc.uuid}")
             return
 
+        print(f"Lifecycle: {final.lifecycle}")
         print(f"Verdict: {final.level} ({final.score}/100)")
 
         try:
@@ -105,11 +96,13 @@ submit_and_wait(Path("./sample.exe"))
 
 **Notes.**
 
-- `wait_for_completion()` polls `GET /submissions/:uuid` and checks
-  `submission.is_complete()`, which returns `True` only when **every** report has reached
-  `completed` or `error`. Later analysis jobs, for example of the dropped files, can still
-  add indicators, IoCs and artifacts and change the score. Wait for
-  `submission.finalized` before you read them.
+- `wait_for_completion()` polls `GET /submissions/:uuid` until
+  `submission.is_complete()` is `True`: `finalized` is `True`, or `lifecycle` is `done` or
+  `failed`. Then the score, the indicators, the IoCs and the artifacts are final. A
+  `failed` submission is returned, not raised; read `final.lifecycle`.
+- The default deadline is the requested analysis time of the dynamic report plus 600
+  seconds, or 600 seconds when the submission has no dynamic report. Pass `timeout=` to set
+  your own deadline.
 - `final.level` and `final.score` are the submission verdict: static analysis, YARA and the
   behaviour run together. `get_verdict()` describes the behaviour run alone, so the two can
   differ.

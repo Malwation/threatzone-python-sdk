@@ -18,6 +18,7 @@ from ._client import (
     FileInput,
     _call_timeout,
     _connect_error,
+    _default_wait_timeout,
     _may_retry_timeout,
     _timeout_error,
 )
@@ -983,25 +984,35 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        timeout: float | None = None,
         poll_interval: float = DEFAULT_POLL_INTERVAL,
     ) -> Submission:
         """
-        Wait for a submission to complete all analysis.
+        Poll ``get_submission()`` until the result is final.
+
+        The result is final when ``Submission.is_complete()`` is ``True``: ``finalized`` is
+        ``True``, or ``lifecycle`` is ``done`` or ``failed``. A ``failed`` submission is
+        returned, not raised; read ``lifecycle`` on the result. A ``lifecycle`` value that this
+        SDK does not know is not final while ``finalized`` is ``False``.
 
         Args:
             uuid: Submission UUID to wait for.
-            timeout: Maximum time to wait in seconds. Defaults to 600.
+            timeout: Maximum time to wait in seconds. ``None`` (the default) sets the
+                deadline after the first poll: the requested analysis time of the dynamic
+                report (``requested_analysis_seconds()``) plus 600 seconds, or 600 seconds
+                when the submission has no dynamic report or no requested time.
             poll_interval: Time between status checks in seconds. Defaults to 5.
 
         Returns:
-            Final submission state with completed reports.
+            The final submission.
 
         Raises:
-            AnalysisTimeoutError: If timeout is reached before completion.
+            AnalysisTimeoutError: When the deadline passes before the result is final. The
+                message has the last ``lifecycle``.
             NotFoundError: If submission does not exist.
         """
         start_time = time.monotonic()
+        deadline = timeout
 
         while True:
             submission = await self.get_submission(uuid)
@@ -1009,11 +1020,13 @@ class AsyncThreatZone:
             if submission.is_complete():
                 return submission
 
+            if deadline is None:
+                deadline = _default_wait_timeout(submission)
             elapsed = time.monotonic() - start_time
-            if elapsed >= timeout:
+            if elapsed >= deadline:
                 raise AnalysisTimeoutError(
-                    f"Analysis did not complete within {timeout} seconds. "
-                    f"Current status: {[r.status for r in submission.reports]}",
+                    f"Analysis did not complete within {deadline} seconds. "
+                    f"Last lifecycle: {submission.lifecycle}",
                     uuid=uuid,
                     elapsed=elapsed,
                 )

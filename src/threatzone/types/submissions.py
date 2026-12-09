@@ -32,6 +32,22 @@ FAMILIES_DESCRIPTION = (
     "counts configurations, not families."
 )
 SubmissionType = Literal["file", "url"] | str
+SubmissionLifecycle = Literal["queued", "running", "finalizing", "done", "failed"] | str
+"""Where the submission is: ``queued``, ``running``, ``finalizing`` (every report is done and
+the final score is not stamped yet), ``done`` or ``failed``. A newer server can send another
+value."""
+
+FINALIZED_DESCRIPTION = (
+    "``True`` after the platform stamps the final score. While ``False``, ``score`` and "
+    "``level`` can still change, and analysis jobs can still add indicators, IoCs and "
+    "artifacts. The platform stamps only submissions updated in the last 24 hours, so an "
+    "older submission can keep ``False``: poll with a timeout."
+)
+FINALIZED_AT_DESCRIPTION = "When the platform stamped the final score. ``None`` until then."
+LIFECYCLE_DESCRIPTION = (
+    "Where the submission is: ``queued``, ``running``, ``finalizing``, ``done`` or ``failed``. "
+    "A newer server can send another value; read ``finalized`` to know if the result is final."
+)
 SubmissionReportStatus = ReportStatusValue
 SubmissionSearchScope = Literal["workspace", "public"]
 """Rows that ``search_by_sha256()`` reads: ``workspace`` (the default) or ``public``."""
@@ -216,6 +232,11 @@ class SubmissionListItem(BaseModel):
     indicators: SubmissionIndicatorsRollup
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
+    lifecycle: SubmissionLifecycle | None = Field(default=None, description=LIFECYCLE_DESCRIPTION)
+    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
+    finalized_at: datetime | None = Field(
+        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
+    )
 
 
 class PaginatedSubmissions(ListEnvelopeFields):
@@ -298,12 +319,11 @@ class Submission(BaseModel):
     ``None`` for a pure URL submission, before the overview exists, when the
     stored score does not come from the current score rule, and on older servers.
     """
-    finalized: bool | None = None
-    """``True`` after the platform stamps the final score. While ``False``, ``score`` and
-    ``level`` can still change, and analysis jobs can still add indicators, IoCs and
-    artifacts. The platform stamps only submissions updated in the last 24 hours, so an older
-    submission can keep ``False``: poll with a timeout. Only ``get_submission()`` sends it;
-    ``None`` on older servers."""
+    lifecycle: SubmissionLifecycle | None = Field(default=None, description=LIFECYCLE_DESCRIPTION)
+    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
+    finalized_at: datetime | None = Field(
+        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
+    )
     dynamic_verdict: DynamicVerdictBrief | None = Field(default=None, alias="dynamicVerdict")
     """The verdict of the behaviour run alone, with its tier reason and run notes. ``level``
     and ``score`` keep their meaning as the submission verdict. Only ``get_submission()``
@@ -315,10 +335,21 @@ class Submission(BaseModel):
     requested, and on older servers."""
 
     def is_complete(self) -> bool:
-        """Check if all reports have completed."""
-        terminal_statuses = {"completed", "error"}
-        return all(r.status in terminal_statuses for r in self.reports)
+        """``True`` when the result is final: ``finalized`` is ``True``, or ``lifecycle`` is
+        ``done`` or ``failed``. The report statuses do not count, so a submission with no
+        reports, or with every report done and no final score, is not complete."""
+        return self.finalized or self.lifecycle in ("done", "failed")
 
     def has_errors(self) -> bool:
         """Check if any report has an error status."""
         return any(r.status == "error" for r in self.reports)
+
+
+def requested_analysis_seconds(submission: Submission) -> float | None:
+    """The analysis time in seconds that the submitter requested for the ``dynamic`` report
+    (its ``timeout`` option). ``None`` when the submission has no dynamic report or the report
+    has no ``timeout`` value."""
+    for report in submission.reports:
+        if report.type == "dynamic" and report.execution_duration_seconds is not None:
+            return report.execution_duration_seconds
+    return None
