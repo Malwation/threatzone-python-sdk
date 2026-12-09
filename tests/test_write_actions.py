@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 import pytest
+from pydantic import ValidationError
 
 from tests.conftest import RequestRecorder
 from threatzone import (
     AsyncThreatZone,
     NotFoundError,
+    ReportUnavailableError,
     ServiceUnavailableError,
     TagLimitReachedError,
     ThreatZone,
 )
 from threatzone.testing import FakeThreatZoneAPI
+from threatzone.types import SessionState
 
 _TAG_VALUE = "a/b c"
 
@@ -172,3 +176,184 @@ async def test_async_patch_is_not_retried_on_503(
     with pytest.raises(ServiceUnavailableError):
         await async_recorder.client.set_submission_private(async_recorder.uuid, True)
     assert len(async_recorder.requests) == 1
+
+
+class TestSessionActions:
+    @pytest.fixture(autouse=True)
+    def _bind(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+        self.fake, self.client = fake_api, sync_client
+
+    def test_extend_dynamic_session_uses_one_extension(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        result = self.client.extend_dynamic_session(uuid)
+        assert result.state == "running"
+        assert result.extensions_used == 1 and result.extensions_max == 3
+        assert result.remaining_seconds > 0 and result.expires_at.tzinfo is not None
+        assert self.client.get_dynamic_session(uuid).extensions_used == 1
+
+    def test_stop_dynamic_session_ends_the_live_view(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        result = self.client.stop_dynamic_session(uuid)
+        assert (result.state, result.remaining_seconds) == ("stopped", 0)
+        assert result.expires_at is not None and result.expires_at <= datetime.now(timezone.utc)
+        assert self.client.get_dynamic_session(uuid).state != "running"
+
+    def test_extend_url_session_returns_the_counts(self) -> None:
+        result = self.client.extend_url_analysis_session(self.fake.running_url_session_uuid)
+        assert result.state == "running" and result.extensions_used == 1
+        assert isinstance(result.expires_at, datetime)
+
+    def test_extend_finished_url_session_is_a_409(self) -> None:
+        with pytest.raises(ReportUnavailableError) as info:
+            self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
+        assert info.value.status_code == 409
+
+    def test_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        for _ in range(3):
+            self.client.extend_dynamic_session(uuid)
+        with pytest.raises(ReportUnavailableError) as info:
+            self.client.extend_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
+
+    def test_stop_a_stopped_session_is_session_not_running(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        self.client.stop_dynamic_session(uuid)
+        with pytest.raises(ReportUnavailableError) as info:
+            self.client.stop_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
+
+    def test_extend_finished_url_session_is_session_not_running(self) -> None:
+        with pytest.raises(ReportUnavailableError) as info:
+            self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
+        assert info.value.code == "SESSION_NOT_RUNNING"
+
+
+class TestAsyncSessionActions:
+    @pytest.fixture(autouse=True)
+    def _bind(self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone) -> None:
+        self.fake, self.client = fake_api, async_client
+
+    async def test_async_extend_dynamic_session_uses_one_extension(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        result = await self.client.extend_dynamic_session(uuid)
+        assert result.state == "running"
+        assert result.extensions_used == 1 and result.extensions_max == 3
+        assert result.remaining_seconds > 0 and result.expires_at.tzinfo is not None
+        assert (await self.client.get_dynamic_session(uuid)).extensions_used == 1
+
+    async def test_async_stop_dynamic_session_ends_the_live_view(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        result = await self.client.stop_dynamic_session(uuid)
+        assert (result.state, result.remaining_seconds) == ("stopped", 0)
+        assert result.expires_at <= datetime.now(timezone.utc)
+        assert (await self.client.get_dynamic_session(uuid)).state != "running"
+
+    async def test_async_extend_url_session_returns_the_counts(self) -> None:
+        result = await self.client.extend_url_analysis_session(self.fake.running_url_session_uuid)
+        assert result.state == "running" and result.extensions_used == 1
+        assert isinstance(result.expires_at, datetime)
+
+    async def test_async_extend_finished_url_session_is_a_409(self) -> None:
+        with pytest.raises(ReportUnavailableError) as info:
+            await self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
+        assert info.value.status_code == 409
+
+    async def test_async_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        for _ in range(3):
+            await self.client.extend_dynamic_session(uuid)
+        with pytest.raises(ReportUnavailableError) as info:
+            await self.client.extend_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
+
+    async def test_async_stop_a_stopped_session_is_session_not_running(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        await self.client.stop_dynamic_session(uuid)
+        with pytest.raises(ReportUnavailableError) as info:
+            await self.client.stop_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
+
+
+@pytest.mark.parametrize(
+    ("call", "path"),
+    [
+        ("extend_dynamic_session", "/submissions/{uuid}/dynamic/session/extend"),
+        ("stop_dynamic_session", "/submissions/{uuid}/dynamic/session/stop"),
+    ],
+)
+def test_dynamic_session_action_requests(
+    call: str, path: str, recorder: RequestRecorder[ThreatZone]
+) -> None:
+    uuid = recorder.fake.running_dynamic_uuid
+    getattr(recorder.client, call)(uuid)
+    assert (recorder.last.method, recorder.last.url.path) == ("POST", path.format(uuid=uuid))
+    assert "Idempotency-Key" not in recorder.last.headers
+
+
+def test_extend_url_session_request(recorder: RequestRecorder[ThreatZone]) -> None:
+    uuid = recorder.fake.running_url_session_uuid
+    recorder.client.extend_url_analysis_session(uuid)
+    assert (recorder.last.method, recorder.last.url.path) == (
+        "POST",
+        f"/submissions/{uuid}/url-analysis/session/extend",
+    )
+    assert "Idempotency-Key" not in recorder.last.headers
+
+
+async def test_async_session_action_requests(
+    async_recorder: RequestRecorder[AsyncThreatZone],
+) -> None:
+    uuid = async_recorder.fake.running_dynamic_uuid
+    await async_recorder.client.extend_dynamic_session(uuid)
+    assert async_recorder.last.url.path == f"/submissions/{uuid}/dynamic/session/extend"
+    await async_recorder.client.stop_dynamic_session(uuid)
+    assert async_recorder.last.url.path == f"/submissions/{uuid}/dynamic/session/stop"
+    url_uuid = async_recorder.fake.running_url_session_uuid
+    await async_recorder.client.extend_url_analysis_session(url_uuid)
+    assert async_recorder.last.url.path == f"/submissions/{url_uuid}/url-analysis/session/extend"
+    assert all("Idempotency-Key" not in request.headers for request in async_recorder.requests)
+
+
+def test_session_action_is_not_retried_on_503(recorder: RequestRecorder[ThreatZone]) -> None:
+    uuid = recorder.fake.running_dynamic_uuid
+    recorder.answer_next(
+        503, {"statusCode": 503, "message": "busy", "code": "SERVICE_UNAVAILABLE", "details": {}}
+    )
+    with pytest.raises(ServiceUnavailableError):
+        recorder.client.extend_dynamic_session(uuid)
+    assert len(recorder.requests) == 1
+
+
+def test_session_state_parses_the_d134_body() -> None:
+    state = SessionState.model_validate(
+        {
+            "state": "stopped",
+            "expiresAt": "2026-12-07T09:38:20.000Z",
+            "remainingSeconds": 0,
+            "extensionsUsed": 1,
+            "extensionsMax": 3,
+        }
+    )
+    assert state.state == "stopped" and state.remaining_seconds == 0
+    assert state.expires_at == datetime(2026, 12, 7, 9, 38, 20, tzinfo=timezone.utc)
+
+
+def test_session_state_rejects_a_body_without_expires_at() -> None:
+    with pytest.raises(ValidationError):
+        SessionState.model_validate(
+            {"state": "running", "remainingSeconds": 10, "extensionsUsed": 0, "extensionsMax": 3}
+        )
+
+
+def test_stopped_session_state_rejects_null_remaining_seconds() -> None:
+    with pytest.raises(ValidationError):
+        SessionState.model_validate(
+            {
+                "state": "stopped",
+                "expiresAt": "2026-12-07T09:38:20.000Z",
+                "remainingSeconds": None,
+                "extensionsUsed": 1,
+                "extensionsMax": 3,
+            }
+        )

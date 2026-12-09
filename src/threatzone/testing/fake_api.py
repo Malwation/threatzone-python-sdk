@@ -491,6 +491,24 @@ class FakeThreatZoneAPI:
         The first read seeds it."""
         return self._scenario("no_reports", self._seed_no_reports, settle=False)
 
+    @property
+    def running_dynamic_uuid(self) -> str:
+        """UUID of a file submission with a live sandbox VM: ``extensionsUsed`` 0,
+        ``extensionsMax`` 3. The first read seeds it."""
+        return self._scenario("running_dynamic", self._seed_running_dynamic, settle=False)
+
+    @property
+    def running_url_session_uuid(self) -> str:
+        """UUID of a URL submission with a running interactive browser session. The first
+        read seeds it."""
+        return self._scenario("running_url_session", self._seed_running_url_session, settle=False)
+
+    @property
+    def finished_url_session_uuid(self) -> str:
+        """UUID of a URL submission whose interactive browser session is ``finished``. The
+        first read seeds it."""
+        return self._scenario("finished_url_session", self._seed_finished_url_session, settle=False)
+
     def _scenario(self, key: str, seed: Callable[[], str], *, settle: bool = True) -> str:
         if key not in self._scenario_uuids:
             submission_uuid = seed()
@@ -521,6 +539,29 @@ class FakeThreatZoneAPI:
         state = self._seed_lifecycle_sample("stuck-timeout-300", advance_after_polls=_NEVER)
         state.report_metafields = {"dynamic": {"timeout": {"value": 300, "label": "5 minutes"}}}
         return state.uuid
+
+    def _seed_running_dynamic(self) -> str:
+        state = self._seed_lifecycle_sample("running-dynamic", advance_after_polls=_NEVER)
+        state.polls_seen = 1
+        return state.uuid
+
+    def _seed_running_url_session(self) -> str:
+        from . import scenarios
+
+        url = scenarios.seed_interactive_url_session(
+            self, url="https://running-session.example.com"
+        )
+        return self._url_to_uuid[url]
+
+    def _seed_finished_url_session(self) -> str:
+        from . import scenarios
+
+        url = scenarios.seed_interactive_url_session(
+            self, url="https://finished-session.example.com"
+        )
+        submission_uuid = self._url_to_uuid[url]
+        self._states[submission_uuid].session_stop_requested_at = datetime.now(timezone.utc)
+        return submission_uuid
 
     def _seed_stuck_static(self) -> str:
         state = self._seed_lifecycle_sample("stuck-static", advance_after_polls=_NEVER)
@@ -1020,6 +1061,9 @@ class FakeThreatZoneAPI:
             "start_url_analysis_session": self._handle_start_url_analysis_session,
             "restart_url_analysis_session": self._handle_restart_url_analysis_session,
             "stop_url_analysis_session": self._handle_stop_url_analysis_session,
+            "extend_url_analysis_session": self._handle_extend_url_analysis_session,
+            "extend_dynamic_session": self._handle_extend_dynamic_session,
+            "stop_dynamic_session": self._handle_stop_dynamic_session,
             "restart_url_analysis": self._handle_restart_url_analysis,
             "get_screenshot": self._handle_get_screenshot,
             "list_media": self._handle_list_media,
@@ -3105,6 +3149,72 @@ class FakeThreatZoneAPI:
                 expires_at=stopped_at, already_ending=already_ending
             )
         )
+
+    def _session_conflict(self, code: str) -> httpx.Response:
+        messages = {
+            "SESSION_NOT_RUNNING": "The session is not running.",
+            "SESSION_EXTENSION_LIMIT_REACHED": "All extensions of the session are used.",
+        }
+        return _error(409, "Conflict", messages[code], code)
+
+    def _handle_extend_url_analysis_session(
+        self, _request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        guard = self._require_url_submission(state)
+        if guard is not None:
+            return guard
+        if not state.session_active() or state.session_stop_requested_at is not None:
+            return self._session_conflict("SESSION_NOT_RUNNING")
+        if state.session_extensions_used >= _responses.FAKE_EXTENSIONS_MAX:
+            return self._session_conflict("SESSION_EXTENSION_LIMIT_REACHED")
+        state.session_extensions_used += 1
+        return _json(_responses.build_url_session_state(state))
+
+    def _handle_extend_dynamic_session(
+        self, _request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_dynamic_session_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        if not _responses.dynamic_session_running(state):
+            return self._session_conflict("SESSION_NOT_RUNNING")
+        if state.dynamic_extensions_used >= _responses.FAKE_EXTENSIONS_MAX:
+            return self._session_conflict("SESSION_EXTENSION_LIMIT_REACHED")
+        state.dynamic_extensions_used += 1
+        return _json(_responses.build_dynamic_session_state(state))
+
+    def _handle_stop_dynamic_session(
+        self, _request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_dynamic_session_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        if not _responses.dynamic_session_running(state):
+            return self._session_conflict("SESSION_NOT_RUNNING")
+        state.dynamic_session_stopped_at = datetime.now(timezone.utc)
+        return _json(_responses.build_dynamic_session_state(state))
+
+    def _require_dynamic_session_state(
+        self, submission_uuid: str
+    ) -> tuple[SubmissionState | None, httpx.Response | None]:
+        state, err = self._require_state(submission_uuid)
+        if err is not None or state is None:
+            return None, err
+        if state.type == "url":
+            return None, _error(
+                409,
+                "Conflict",
+                "This is a URL submission, so it has no sandbox VM. "
+                "Use the url-analysis session routes.",
+                "DYNAMIC_REPORT_UNAVAILABLE",
+            )
+        return state, None
 
     def _handle_restart_url_analysis(
         self, _request: httpx.Request, match: RouteMatch

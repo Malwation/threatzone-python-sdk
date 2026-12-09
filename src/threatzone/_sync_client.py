@@ -129,6 +129,7 @@ from .types import (
     ReportStatusFilter,
     ReportTypeFilter,
     RunNotes,
+    SessionState,
     SignatureCheckResponse,
     SimilarUrlAnalysis,
     SortOrder,
@@ -1911,6 +1912,56 @@ class ThreatZone:
         response = self._http.get(f"/submissions/{uuid}/dynamic/session")
         return DynamicSession.model_validate(response.json())
 
+    def extend_dynamic_session(self, uuid: str) -> SessionState:
+        """
+        Add time to the live sandbox view of a file submission.
+
+        One call uses one of the ``extensions_max`` extensions. The request has no
+        idempotency key and the SDK does not retry it, so a call that times out can still
+        have used an extension. Read ``get_dynamic_session().extensions_used`` before you
+        call again.
+
+        Args:
+            uuid: Submission UUID (must be a file submission).
+
+        Returns:
+            SessionState with the new ``expires_at``, ``remaining_seconds`` and
+            ``extensions_used``.
+
+        Raises:
+            NotFoundError: When the submission does not exist.
+            PermissionDeniedError: When the caller has no right to change the session
+                (HTTP 403).
+            ReportUnavailableError: When the session is not running
+                (HTTP 409, ``SESSION_NOT_RUNNING``) or all extensions are used
+                (HTTP 409, ``SESSION_EXTENSION_LIMIT_REACHED``).
+        """
+        response = self._http.post(f"/submissions/{uuid}/dynamic/session/extend")
+        return SessionState.model_validate(response.json())
+
+    def stop_dynamic_session(self, uuid: str) -> SessionState:
+        """
+        End the live sandbox view of a file submission now.
+
+        A stop cannot be undone.
+
+        Args:
+            uuid: Submission UUID (must be a file submission).
+
+        Returns:
+            SessionState. ``state`` is ``stopped``, ``expires_at`` is the stop time and
+            ``remaining_seconds`` is 0.
+
+        Raises:
+            NotFoundError: When the submission does not exist.
+            PermissionDeniedError: When the caller has no right to change the session
+                (HTTP 403).
+            ReportUnavailableError: When the session is not running
+                (HTTP 409, ``SESSION_NOT_RUNNING``).
+        """
+        response = self._http.post(f"/submissions/{uuid}/dynamic/session/stop")
+        return SessionState.model_validate(response.json())
+
     def get_processes(self, uuid: str) -> ProcessesResponse:
         """
         Get processes captured during dynamic analysis.
@@ -2500,6 +2551,33 @@ class ThreatZone:
         """
         response = self._http.post(f"/submissions/{uuid}/url-analysis/session/stop")
         return UrlAnalysisSessionStop.model_validate(response.json())
+
+    def extend_url_analysis_session(self, uuid: str) -> SessionState:
+        """
+        Add time to the running interactive browser session of a URL submission.
+
+        One call uses one of the ``extensions_max`` extensions. The request has no
+        idempotency key and the SDK does not retry it, so a call that times out can still
+        have used an extension. Read ``get_url_analysis_session().extensions_used`` before
+        you call again.
+
+        Args:
+            uuid: Submission UUID (must be a URL submission).
+
+        Returns:
+            SessionState with the new ``expires_at``, ``remaining_seconds`` and
+            ``extensions_used``.
+
+        Raises:
+            NotFoundError: When the submission does not exist.
+            PermissionDeniedError: When the caller has no right to change the session
+                (HTTP 403).
+            ReportUnavailableError: When the session is not running
+                (HTTP 409, ``SESSION_NOT_RUNNING``) or all extensions are used
+                (HTTP 409, ``SESSION_EXTENSION_LIMIT_REACHED``).
+        """
+        response = self._http.post(f"/submissions/{uuid}/url-analysis/session/extend")
+        return SessionState.model_validate(response.json())
 
     def restart_url_analysis(self, uuid: str) -> Message:
         """

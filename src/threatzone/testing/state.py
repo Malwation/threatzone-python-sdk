@@ -105,6 +105,9 @@ class SubmissionState:
     session_device_preset_name: str | None = None
     session_network_config_id: str | None = None
     session_duration_seconds: int | None = None
+    session_extensions_used: int = 0
+    dynamic_extensions_used: int = 0
+    dynamic_session_stopped_at: datetime | None = None
     pdf_report_ready: bool = False
     score_breakdown: dict[str, Any] | None = None
     filename_history: list[str] = field(default_factory=list)

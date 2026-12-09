@@ -38,3 +38,21 @@ class DynamicSession(BaseModel):
     """The number of time extensions that the run used."""
     extensions_max: int | None = Field(default=None, alias="extensionsMax")
     """The maximum number of time extensions of the run."""
+
+
+class SessionState(BaseModel):
+    """State of a live session after an extend or stop request."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    state: SessionStateValue
+    """``stopped`` after a stop request. ``running`` after an extend request."""
+    expires_at: datetime = Field(alias="expiresAt")
+    """Absolute end of the session. After a stop request it is the stop time."""
+    remaining_seconds: int = Field(alias="remainingSeconds")
+    """Whole seconds left until ``expires_at`` at the time of the response. Never negative.
+    ``0`` after a stop request."""
+    extensions_used: int = Field(alias="extensionsUsed")
+    """The number of time extensions that the session used."""
+    extensions_max: int = Field(alias="extensionsMax")
+    """The maximum number of time extensions of the session."""

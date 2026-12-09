@@ -150,6 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RateLimitError.limit` and `ServiceUnavailableError.limit` (`details.limit`, type `ErrorLimit`): `monthly_api`, `heavy_route`, `daily_submissions`, `concurrent_submissions` or `url_download_concurrency`.
 - `ApiErrorCode` adds the codes of the new API: `INVALID_REQUEST_BODY`, `INVALID_METAFIELD`, `UNKNOWN_METAFIELD`, `INVALID_ENVIRONMENT`, `ENTRYPOINT_NOT_FOUND`, `UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`, `DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED` and the codes that the 1.4.0 list missed.
 - `IoCsResponse.labelled_count`, the number of labelled values.
+- `extend_dynamic_session(uuid)`, `stop_dynamic_session(uuid)` and `extend_url_analysis_session(uuid)` return `SessionState` (`state`, `expires_at`, `remaining_seconds`, `extensions_used`, `extensions_max`). The calls send no `Idempotency-Key` and are not retried.
 - `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
 - `get_iocs()` and `iter_iocs()` parameters `artifacts`, `pid` and `search`. `artifacts` is sent as a repeated parameter.
 - `IoCTypeFilter`, the closed type of the `types` parameter of `get_iocs()`.

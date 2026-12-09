@@ -67,6 +67,7 @@ from threatzone.types import (
     ProcessesResponse,
     ProcessTreeResponse,
     RunNotes,
+    SessionState,
     SignatureCheckResponse,
     SimilarUrlAnalysis,
     StaticScanResponse,
@@ -2561,6 +2562,8 @@ _RISK_BAND_BY_LEVEL: dict[str, str] = {
 
 
 FAKE_ANALYSIS_SECONDS = 300
+FAKE_EXTENSION_SECONDS = 300
+FAKE_EXTENSIONS_MAX = 3
 
 
 def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -> DynamicSession:
@@ -2570,13 +2573,12 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
     API. The link token is derived from the submission UUID and never equals it. The real API
     makes a random token for each run.
     """
-    running = state.has_dynamic_report and state.report_status_for("dynamic") == "in_progress"
-    if not running:
+    if not dynamic_session_running(state):
         return DynamicSession.model_validate(
             {"state": "unavailable", "vncAvailable": False, "link": None, "expiresAt": None}
         )
     token = uuid.uuid5(uuid.NAMESPACE_URL, f"fake-vnc-token:{state.uuid}")
-    expires_at = state.created_at + timedelta(seconds=FAKE_ANALYSIS_SECONDS)
+    expires_at = _dynamic_session_expires_at(state)
     remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
     return DynamicSession.model_validate(
         {
@@ -2587,10 +2589,68 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             else None,
             "expiresAt": expires_at,
             "remainingSeconds": max(0, int(remaining)),
-            "extensionsUsed": 0,
-            "extensionsMax": 3,
+            "extensionsUsed": state.dynamic_extensions_used,
+            "extensionsMax": FAKE_EXTENSIONS_MAX,
         }
     )
+
+
+def dynamic_session_running(state: SubmissionState) -> bool:
+    """True while the dynamic report is ``in_progress`` and the VM was not stopped."""
+    return (
+        state.has_dynamic_report
+        and state.report_status_for("dynamic") == "in_progress"
+        and state.dynamic_session_stopped_at is None
+    )
+
+
+def _dynamic_session_expires_at(state: SubmissionState) -> datetime:
+    return state.created_at + timedelta(
+        seconds=FAKE_ANALYSIS_SECONDS + state.dynamic_extensions_used * FAKE_EXTENSION_SECONDS
+    )
+
+
+def _session_state(*, state_value: str, expires_at: datetime, extensions_used: int) -> SessionState:
+    seconds = (
+        0
+        if state_value == "stopped"
+        else max(0, int((expires_at - datetime.now(timezone.utc)).total_seconds()))
+    )
+    return SessionState.model_validate(
+        {
+            "state": state_value,
+            "expiresAt": expires_at,
+            "remainingSeconds": seconds,
+            "extensionsUsed": extensions_used,
+            "extensionsMax": FAKE_EXTENSIONS_MAX,
+        }
+    )
+
+
+def build_dynamic_session_state(state: SubmissionState) -> SessionState:
+    """Build the body that the dynamic session extend and stop routes answer."""
+    stopped_at = state.dynamic_session_stopped_at
+    return _session_state(
+        state_value="running" if stopped_at is None else "stopped",
+        expires_at=stopped_at if stopped_at is not None else _dynamic_session_expires_at(state),
+        extensions_used=state.dynamic_extensions_used,
+    )
+
+
+def build_url_session_state(state: SubmissionState) -> SessionState:
+    """Build the body that the URL session extend route answers."""
+    return _session_state(
+        state_value="running",
+        expires_at=_url_session_expires_at(state),
+        extensions_used=state.session_extensions_used,
+    )
+
+
+def _url_session_expires_at(state: SubmissionState) -> datetime:
+    duration = (state.session_duration_seconds or 120) + (
+        state.session_extensions_used * FAKE_EXTENSION_SECONDS
+    )
+    return state.created_at + timedelta(seconds=duration)
 
 
 def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
@@ -2599,8 +2659,7 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
     stopped_at = state.session_stop_requested_at
     live = active and stopped_at is None
     started_at = state.created_at
-    duration = state.session_duration_seconds or 120
-    expires_at = stopped_at if stopped_at is not None else started_at + timedelta(seconds=duration)
+    expires_at = stopped_at if stopped_at is not None else _url_session_expires_at(state)
     payload: dict[str, Any] = {
         "state": ("running" if live else "finished") if active else "unavailable",
         "collectionStatus": ("collecting" if live else "completed") if active else "unavailable",
@@ -2614,8 +2673,8 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         "expiresAt": expires_at if active else None,
         "finishedAt": stopped_at if active else None,
         "failureCode": None,
-        "extensionsUsed": 0,
-        "extensionsMax": 3,
+        "extensionsUsed": state.session_extensions_used,
+        "extensionsMax": FAKE_EXTENSIONS_MAX,
         "stopRequestedAt": stopped_at if active else None,
         "metafields": url_metafields(state),
         "link": (f"wss://fake.threat.zone/vnc/{state.uuid}?token=fake-session-token")

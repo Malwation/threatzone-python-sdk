@@ -109,7 +109,7 @@ from .downloads import (
     PdfReportStatusValue,
     UrlDownloadFile,
 )
-from .dynamic_session import DynamicSession
+from .dynamic_session import DynamicSession, SessionState
 from .eml import (
     EmlAnalysis,
     EmlAnalysisAttachment,
@@ -927,6 +927,7 @@ __all__ = [
     "DynamicSkippedReason",
     # Live sandbox view
     "DynamicSession",
+    "SessionState",
     "SubmissionCreated",
     "SubmissionIndicatorLevels",
     "SubmissionIndicatorsRollup",

@@ -317,6 +317,18 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)/analyze$"),
     ),
     (
+        "extend_dynamic_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/dynamic/session/extend$"),
+    ),
+    (
+        "stop_dynamic_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/dynamic/session/stop$"),
+    ),
+    (
+        "extend_url_analysis_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/session/extend$"),
+    ),
+    (
         "stop_url_analysis_session",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/session/stop$"),
     ),
