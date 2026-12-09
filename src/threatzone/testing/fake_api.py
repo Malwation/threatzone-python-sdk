@@ -1173,15 +1173,23 @@ class FakeThreatZoneAPI:
 
     @staticmethod
     def _limit_response(
-        status_code: int, error: str, message: str, code: str, retry_after: int
+        status_code: int,
+        error: str,
+        message: str,
+        code: str,
+        retry_after: int,
+        limit: str | None = None,
     ) -> httpx.Response:
+        details: dict[str, object] = {"retryAfterSeconds": retry_after}
+        if limit is not None:
+            details["limit"] = limit
         response = _json_payload(
             {
                 "statusCode": status_code,
                 "error": error,
                 "message": message,
                 "code": code,
-                "retryAfter": retry_after,
+                "details": details,
             },
             status_code=status_code,
         )
@@ -1198,6 +1206,7 @@ class FakeThreatZoneAPI:
             f"Retry after {self._heavy_route_retry_after} seconds.",
             "RATE_LIMIT_EXCEEDED",
             self._heavy_route_retry_after,
+            limit="heavy_route",
         )
 
     def _quota_check(self) -> httpx.Response | None:

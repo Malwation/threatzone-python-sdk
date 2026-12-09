@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import httpx
 
+    from .types.errors import ErrorLimit
+
 
 class ThreatZoneError(Exception):
     """Base exception for all Threat.Zone Python SDK errors.
@@ -74,6 +76,21 @@ class PermissionDeniedError(APIError):
     """
 
 
+class PlanFeatureNotAllowedError(PermissionDeniedError):
+    """Raised when the plan does not include a requested feature (HTTP 403,
+    ``PLAN_FEATURE_NOT_ALLOWED``).
+
+    Attributes:
+        feature: The feature that the plan lacks (``details.feature``), or ``None`` when the
+            server does not send it.
+    """
+
+    @property
+    def feature(self) -> str | None:
+        value = _details(self.body).get("feature")
+        return value if isinstance(value, str) else None
+
+
 class NotFoundError(APIError):
     """Raised when the requested resource is not found (HTTP 404)."""
 
@@ -87,6 +104,15 @@ class BadRequestError(APIError):
         ``pageSize``. A nested field uses dots. ``None`` when the server does not send it."""
         value = _details(self.body).get("field")
         return value if isinstance(value, str) else None
+
+    @property
+    def allowed(self) -> list[str] | None:
+        """The values that the failed field accepts (``details.allowed``). ``None`` when the
+        server does not send a list of strings."""
+        value = _details(self.body).get("allowed")
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            return list(value)
+        return None
 
 
 class ArtifactNotAnalyzableError(BadRequestError):
@@ -159,10 +185,12 @@ class RateLimitError(APIError):
             ``RATE_LIMIT_EXCEEDED`` for the heavy-route limit and the monthly API request
             limit, ``SUBMISSION_LIMIT_EXCEEDED`` for the daily and concurrent submission
             limits, or ``AI_REPORT_QUOTA_EXCEEDED`` for the daily AI report quota. ``None``
-            when an older server omits the code.
+            when the server omits the code.
         retry_after: Seconds until the rate limit resets. The SDK reads the
-            ``Retry-After`` header, and the ``retryAfter`` body field when the header is
+            ``Retry-After`` header, and ``details.retryAfterSeconds`` when the header is
             absent or is not a number.
+        limit: The limit that the request hit (``details.limit``), for example
+            ``heavy_route`` or ``monthly_api``. ``None`` when the server does not send it.
     """
 
     def __init__(
@@ -177,6 +205,10 @@ class RateLimitError(APIError):
     ) -> None:
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
         self.retry_after = retry_after
+
+    @property
+    def limit(self) -> ErrorLimit | None:
+        return _detail_limit(self.body)
 
     def __str__(self) -> str:
         base = super().__str__()
@@ -382,7 +414,9 @@ class ServiceUnavailableError(InternalServerError):
 
     Attributes:
         retry_after: Seconds to wait before a retry. The SDK reads the ``Retry-After``
-            header, then the ``retryAfter`` body field, then ``details.retryAfterSeconds``.
+            header, then ``details.retryAfterSeconds``.
+        limit: The limit that the request hit (``details.limit``), for example
+            ``url_download_concurrency``. ``None`` when the server does not send it.
     """
 
     def __init__(
@@ -397,6 +431,10 @@ class ServiceUnavailableError(InternalServerError):
     ) -> None:
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
         self.retry_after = retry_after
+
+    @property
+    def limit(self) -> ErrorLimit | None:
+        return _detail_limit(self.body)
 
     def __str__(self) -> str:
         base = super().__str__()
@@ -450,7 +488,7 @@ class QuotaUnavailableError(ServiceUnavailableError):
     Attributes:
         code: The machine-readable error code from the response envelope.
         retry_after: Seconds to wait before a retry. The SDK reads the ``Retry-After``
-            header, and the ``retryAfter`` body field when the header is absent or is
+            header, and ``details.retryAfterSeconds`` when the header is absent or is
             not a number.
     """
 
@@ -528,12 +566,13 @@ def _as_number(value: Any) -> float | None:
     return float(value)
 
 
-def _body_number(body: dict[str, Any] | None, key: str) -> float | None:
-    return _as_number(body.get(key)) if body is not None else None
-
-
 def _detail_number(body: dict[str, Any] | None, key: str) -> float | None:
     return _as_number(_details(body).get(key))
+
+
+def _detail_limit(body: dict[str, Any] | None) -> ErrorLimit | None:
+    value = _details(body).get("limit")
+    return value if isinstance(value, str) else None
 
 
 def _header_seconds(value: str | None) -> float | None:
@@ -546,11 +585,10 @@ def _header_seconds(value: str | None) -> float | None:
 
 
 def retry_after_seconds(response: httpx.Response, body: dict[str, Any] | None) -> float | None:
-    """Seconds to wait from the ``Retry-After`` header, the ``retryAfter`` body field or
-    ``details.retryAfterSeconds``, in that order."""
+    """Seconds to wait from the ``Retry-After`` header or ``details.retryAfterSeconds``, in
+    that order."""
     for seconds in (
         _header_seconds(response.headers.get("retry-after")),
-        _body_number(body, "retryAfter"),
         _detail_number(body, "retryAfterSeconds"),
     ):
         if seconds is not None:
@@ -606,6 +644,10 @@ def raise_for_status(response: httpx.Response) -> None:
         raise AuthenticationError(message, status_code=status_code, response=response, body=body)
     elif status_code == 402:
         raise PaymentRequiredError(message, status_code=status_code, response=response, body=body)
+    elif status_code == 403 and body_code == "PLAN_FEATURE_NOT_ALLOWED":
+        raise PlanFeatureNotAllowedError(
+            message, status_code=status_code, response=response, body=body
+        )
     elif status_code == 403:
         raise PermissionDeniedError(message, status_code=status_code, response=response, body=body)
     elif status_code == 404:
@@ -660,6 +702,10 @@ def raise_for_status(response: httpx.Response) -> None:
         )
     elif status_code == 422 and body_code == "IDEMPOTENCY_KEY_REUSED":
         raise IdempotencyKeyReusedError(
+            message, status_code=status_code, response=response, body=body
+        )
+    elif status_code == 422:
+        raise UnprocessableEntityError(
             message, status_code=status_code, response=response, body=body
         )
     elif status_code == 413 and _body_code(body) == "BEHAVIOUR_TOO_LARGE":

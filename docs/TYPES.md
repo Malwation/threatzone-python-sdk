@@ -451,15 +451,16 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `APIError` | Base class for HTTP errors. | `status_code`, `code`, `response`, `body` |
 | `AuthenticationError` (401) | Invalid/missing API key. | inherits from `APIError` |
 | `PaymentRequiredError` (402) | `WORKSPACE_INACTIVE`: the workspace is not active. Renew the plan or contact the workspace owner. | `code` |
+| `PlanFeatureNotAllowedError` (403) | `PLAN_FEATURE_NOT_ALLOWED`: the plan does not include the requested feature. Subclass of `PermissionDeniedError`. | `code`, `feature` (`details.feature`) |
 | `PermissionDeniedError` (403) | Plan permission or module missing (`FORBIDDEN`), a plan without API access (`PLAN_API_ACCESS_DENIED`, a retry does not help), or an unlicensed self-hosted deployment (`LICENSE_INVALID`). | `code` |
 | `NotFoundError` (404) | `NOT_FOUND` for a missing submission and for a private submission of another workspace. Route codes such as `ARTIFACT_NOT_FOUND` and `MEDIA_NOT_FOUND`. | inherits from `APIError` |
-| `BadRequestError` (400) | Validation failure (`INVALID_QUERY_PARAM`, also for a malformed UUID or ID). | `code`, `field` (`details.field`, the first field that failed) |
+| `BadRequestError` (400) | Validation failure (`INVALID_QUERY_PARAM`, also for a malformed UUID or ID). | `code`, `field` (`details.field`, the first field that failed), `allowed` (`details.allowed`, the accepted values) |
 | `ArtifactNotAnalyzableError` (400) | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run, for example a page source. Subclass of `BadRequestError`. | `code`, `artifact_id`, `artifact_type` |
 | `UrlFetchError` (400, 422, 502, 504) | The server cannot fetch the URL of a URL download: `URL_TARGET_NOT_ALLOWED` (400), `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE` (422), `URL_FETCH_FAILED` (502), `URL_FETCH_TIMEOUT` (504). Subclass of `APIError` only. | `code`, `details` |
-| `UnprocessableEntityError` (422) | The server cannot process a valid request. | `code` |
+| `UnprocessableEntityError` (422) | The server cannot process a valid request, for example `UNSUPPORTED_FILE_TYPE`. | `code` |
 | `IdempotencyKeyReusedError` (422) | `IDEMPOTENCY_KEY_REUSED`: an `idempotency_key` sent again with a different request (another file, URL or option). Use a new key for a new submission. Subclass of `UnprocessableEntityError`. | `code`, `idempotency_key` |
 | `FileTooLargeError` (413) | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. | `code`, `max_bytes` |
-| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else the `retryAfter` body field, else `details.retryAfterSeconds`) |
+| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
 | `ReportUnavailableError` (409) | Required report not yet available. | `code`, `submission_uuid`, `required_report`, `current_status`, `available_reports` |
 | `BehaviourIndexingError` (409) | `BEHAVIOUR_INDEXING` from an older server: the behaviour index is not ready. Subclass of `ReportUnavailableError`. | `code`, `retry_after` |
 | `BehaviourIndexBuildingError` (503) | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index and the direct read cannot answer. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. | `code`, `retry_after` |
@@ -467,30 +468,38 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `BehaviourUnreadableError` (502) | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not a valid JSON array. Subclass of `InternalServerError`. | `code` |
 | `YaraRulePendingError` (202) | YARA rule generation still in progress. | `retry_after` |
 | `PdfReportPendingError` (202) | The PDF report is not ready: `download_pdf_report(wait=False)` got 202, or `download_pdf_report(wait=True)` reached its timeout. | `retry_after` |
-| `ServiceUnavailableError` (503) | Any other `503`, for example `STORAGE_UNAVAILABLE`. Subclass of `InternalServerError`. | `code`, `retry_after` |
+| `ServiceUnavailableError` (503) | Any other `503`, for example `STORAGE_UNAVAILABLE`. Subclass of `InternalServerError`. | `code`, `retry_after`, `limit` |
 | `QuotaUnavailableError` (503) | `QUOTA_UNAVAILABLE`: the server cannot check the submission quota, so it did not create the submission. Subclass of `ServiceUnavailableError`. | `code`, `retry_after` |
 | `InternalServerError` (5xx) | Server-side failure. | inherits from `APIError` |
 | `TimeoutError` | HTTP request timed out. | `message` |
 | `ConnectionError` | Network-level failure. | `message` |
 | `AnalysisTimeoutError` | `wait_for_completion()` passed its deadline. The message has the last `lifecycle`. | `uuid`, `elapsed` |
 | `ApiError` (model) | Pydantic model of the canonical error envelope: `status_code`, `error`, `message`, `code`, `details`. | &mdash; |
+| `ErrorLimit` (literal) | The limit named in `details.limit` of a `429` or `503`: `monthly_api`, `heavy_route`, `daily_submissions`, `concurrent_submissions`, `url_download_concurrency`, or any other string. | &mdash; |
 | `ApiErrorCode` (literal) | The known error codes of the API, or any other string. A code that a newer server adds does not fail the parse. | &mdash; |
 
 **ApiErrorCode values:**
 
-`INVALID_QUERY_PARAM`, `UNAUTHORIZED`, `WORKSPACE_INACTIVE`, `PLAN_API_ACCESS_DENIED`,
-`LICENSE_INVALID`, `FORBIDDEN`, `NOT_FOUND`,
-`METHOD_NOT_ALLOWED`, `CONFLICT`, `ANNOTATION_PIN_LIMIT_REACHED`, `ANNOTATION_PIN_NOT_FOUND`,
-`ARTIFACT_NOT_FOUND`, `SAMPLE_NOT_AVAILABLE`, `MEDIA_NOT_FOUND`,
-`NETWORK_ROW_NOT_FOUND`, `URL_SCORE_EVIDENCE_NOT_FOUND`, `URL_BROWSER_SECTION_NOT_FOUND`,
-`URL_BROWSER_SECTION_UNAVAILABLE`, `DYNAMIC_REPORT_UNAVAILABLE`, `STATIC_REPORT_UNAVAILABLE`,
-`CDR_REPORT_UNAVAILABLE`, `URL_ANALYSIS_REPORT_UNAVAILABLE`, `RATE_LIMIT_EXCEEDED`,
-`SUBMISSION_LIMIT_EXCEEDED`, `QUOTA_UNAVAILABLE`, `INTERNAL_ERROR`, `STORAGE_UNAVAILABLE`,
-`BEHAVIOUR_INDEX_BUILDING`, `BEHAVIOUR_INDEXING` (older servers), `BEHAVIOUR_TOO_LARGE`,
-`BEHAVIOUR_UNREADABLE`, `SESSION_SERVICE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `SESSION_NOT_RUNNING`,
-`AI_REPORT_NOT_FOUND`,
-`AI_REPORTS_DISABLED`, `AI_REPORT_NOT_FINALIZED`, `AI_REPORT_IN_PROGRESS`,
-`AI_REPORT_QUOTA_EXCEEDED`, `AI_REPORT_QUEUE_UNAVAILABLE`.
+`INVALID_QUERY_PARAM`, `UNAUTHORIZED`, `LICENSE_INVALID`, `PLAN_API_ACCESS_DENIED`,
+`WORKSPACE_INACTIVE`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`,
+`IDEMPOTENCY_IN_PROGRESS`, `ARTIFACT_NOT_FOUND`, `NETWORK_ROW_NOT_FOUND`,
+`MEDIA_NOT_FOUND`, `SAMPLE_NOT_AVAILABLE`, `DYNAMIC_REPORT_UNAVAILABLE`,
+`STATIC_REPORT_UNAVAILABLE`, `CDR_REPORT_UNAVAILABLE`, `URL_ANALYSIS_REPORT_UNAVAILABLE`,
+`URL_SCORE_EVIDENCE_NOT_FOUND`, `URL_BROWSER_SECTION_NOT_FOUND`,
+`URL_BROWSER_SECTION_UNAVAILABLE`, `RATE_LIMIT_EXCEEDED`, `SUBMISSION_LIMIT_EXCEEDED`,
+`QUOTA_UNAVAILABLE`, `INTERNAL_ERROR`, `STORAGE_UNAVAILABLE`, `BEHAVIOUR_TOO_LARGE`,
+`BEHAVIOUR_UNREADABLE`, `BEHAVIOUR_INDEX_BUILDING`, `SESSION_SERVICE_UNAVAILABLE`,
+`SESSION_NOT_FOUND`, `SESSION_NOT_RUNNING`, `AI_REPORT_NOT_FOUND`, `AI_REPORTS_DISABLED`,
+`AI_REPORT_NOT_FINALIZED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_QUOTA_EXCEEDED`,
+`AI_REPORT_QUEUE_UNAVAILABLE`, `ARCHIVE_PASSWORD_INCORRECT`, `ARCHIVE_EXTRACTION_FAILED`,
+`ARTIFACT_NOT_ANALYZABLE`, `URL_TARGET_NOT_ALLOWED`, `URL_HOST_UNRESOLVABLE`,
+`URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE`, `FILE_TOO_LARGE`,
+`URL_FETCH_TIMEOUT`, `URL_FETCH_FAILED`, `URL_EGRESS_UNAVAILABLE`,
+`URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED`, `INVALID_REQUEST_BODY`, `INVALID_METAFIELD`,
+`UNKNOWN_METAFIELD`, `INVALID_ENVIRONMENT`, `ENTRYPOINT_NOT_FOUND`,
+`UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`,
+`DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`,
+`IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED`.
 
 The API never sends `INVALID_UUID`, `SUBMISSION_PRIVATE` or `SUBMISSION_NOT_FOUND`, so they
 are not in the list. A malformed UUID gives `INVALID_QUERY_PARAM`. A missing submission gives

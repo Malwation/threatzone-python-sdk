@@ -74,8 +74,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_metafields(scan_type)` takes `MetafieldScanType` (`sandbox`, `static`, `cdr`, `url_analysis`, `open_in_browser`). Pass `url_analysis`, not `url`; the SDK calls `/config/metafields/url_analysis`.
 - These keys are now camelCase on the wire; the Python names do not change: `StaticScanFileInfo` `mimeType` and `fileType`, `StringItem.fromSource`, `EmlAnalysisHeaders` `messageId`, `fromEmail`, `toEmails`, `ccEmails` and `bccEmails`, `EmlAnalysisAttachment.mimeType`, and `EmlAnalysis` `otherHeaders` and `qrResults`.
 
+- `RateLimitError.retry_after` and `ServiceUnavailableError.retry_after` read the `Retry-After` header, then `details.retryAfterSeconds`. They no longer read the top-level `retryAfter` body field.
+- A `422` error with a code other than `IDEMPOTENCY_KEY_REUSED` raises `UnprocessableEntityError`. In 1.4.0 it raised `APIError`.
+
 ### Removed
 
+- `ApiErrorCode` drops `ANNOTATION_PIN_LIMIT_REACHED`, `ANNOTATION_PIN_NOT_FOUND` and `BEHAVIOUR_INDEXING`.
 - `IoC.artifacts`. Read `IoC.found_in` for the files and processes of a value.
 - `Artifact.process_attribution` and `ArtifactProcessAttribution`. Read `Artifact.writer`.
 - `KillchainMemoryDump`. Read `KillchainDumpFile` for memory dumps and `KillchainDroppedFile` for dropped files.
@@ -138,6 +142,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `PlanFeatureNotAllowedError` (`403 PLAN_FEATURE_NOT_ALLOWED`, subclass of `PermissionDeniedError`) with `feature` (`details.feature`).
+- `BadRequestError.allowed` (`details.allowed`), the values that the failed field accepts.
+- `RateLimitError.limit` and `ServiceUnavailableError.limit` (`details.limit`, type `ErrorLimit`): `monthly_api`, `heavy_route`, `daily_submissions`, `concurrent_submissions` or `url_download_concurrency`.
+- `ApiErrorCode` adds the codes of the new API: `INVALID_REQUEST_BODY`, `INVALID_METAFIELD`, `UNKNOWN_METAFIELD`, `INVALID_ENVIRONMENT`, `ENTRYPOINT_NOT_FOUND`, `UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`, `DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED` and the codes that the 1.4.0 list missed.
 - `IoCsResponse.labelled_count`, the number of labelled values.
 - `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
 - `get_iocs()` and `iter_iocs()` parameters `artifacts`, `pid` and `search`. `artifacts` is sent as a repeated parameter.

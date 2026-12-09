@@ -572,8 +572,8 @@ with ThreatZone() as client:
 - `RateLimitError.code` is `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request
   limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or
   `AI_REPORT_QUOTA_EXCEEDED`. `RateLimitError.retry_after` is parsed from the `Retry-After`
-  response header, then from the `retryAfter` body field, then from
-  `details.retryAfterSeconds`. It is `None` when all are absent.
+  response header, then from `details.retryAfterSeconds`. It is `None` when both are absent.
+  `RateLimitError.limit` is `details.limit`.
 - Every `503` raises `ServiceUnavailableError` (a subclass of `InternalServerError`) with
   `retry_after`. The create routes raise its subclass `QuotaUnavailableError`
   (`QUOTA_UNAVAILABLE`) when the server cannot check the submission quota. Retry after

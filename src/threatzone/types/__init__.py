@@ -110,7 +110,7 @@ from .eml import (
     EmlAnalysisHeaders,
     EmlAnalysisQrResult,
 )
-from .errors import ApiError, ApiErrorCode
+from .errors import ApiError, ApiErrorCode, ErrorLimit
 from .indicators import (
     Artifact,
     ArtifactAnalysisStatus,
@@ -425,6 +425,7 @@ __all__ = [
     # Errors
     "ApiError",
     "ApiErrorCode",
+    "ErrorLimit",
     # Config
     "DevicePresetOption",
     "EnvironmentOption",

@@ -225,7 +225,7 @@ class TestNonIdempotentRequests:
             "statusCode": 503,
             "message": "The quota cannot be checked.",
             "code": "QUOTA_UNAVAILABLE",
-            "retryAfter": 5,
+            "details": {"retryAfterSeconds": 5},
         }
         handler, seen = _sequence(_json(503, body, {"Retry-After": "5"}), _json(200, _CREATED))
         with _sync(handler) as client, pytest.raises(ServiceUnavailableError):
