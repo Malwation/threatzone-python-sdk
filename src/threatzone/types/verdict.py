@@ -56,12 +56,6 @@ class VerdictDecisive(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str | None = Field(
-        default=None,
-        deprecated="source is removed from the API in its next release. Read text.",
-    )
-    """Deprecated: removed from the API in its next release. ``None`` when the server leaves
-    it out."""
     indicator_id: str | None = Field(default=None, alias="indicatorId")
     """``Indicator.id`` of the ``get_indicators()`` row behind this decisive row. ``None`` when no
     single indicator row stands for it, as for the combined weight of several behaviours, and

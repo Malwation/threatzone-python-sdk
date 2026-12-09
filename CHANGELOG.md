@@ -86,6 +86,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `UrlAnalysisResponse.verdict_provenance` and `UrlAnalysisVerdictProvenance`. There is no replacement.
 - `UrlAnalysisSessionConfig`. Read `UrlAnalysisSession.metafields`.
 - `DynamicSessionState`. Use `SessionStateValue`.
+- `Indicator.score_maximum`, `author`, `rule_source`, `score_factors`, `score_result`, `score_cap` and `finding_source`. Read `score`, `id` and `source`.
+- `IndicatorRelated.signal_id`. Read `event_id`.
+- `MitreTechniqueUsage.score_maximum`. Every score is on the 0-100 scale.
+- `IoC.raw_type`. Read `type`.
+- `VerdictDecisive.source`. Read `text`.
+- `SubmissionOverviewJobs.completed`. Read `finished`.
+- `ModuleInfo.module_id`. Read `module_name`.
+- `NetworkThreat.metadata`. There is no replacement.
+- `NetworkEndpoint.max_alert_severity`. Read `max_alert_severity_level`.
+- `tid` on `Process`, `ProcessTreeNode` and `KillchainProcess`. There is no replacement.
+- `KillchainInventoryCoverage.counts`. There is no replacement.
+- `KillchainDroppedFile.raw_path`, `path_authority`, `path_authority_reason`, `source_actor_bound` and `capture_closed`. Read `path`, `retention` and `retention_detail`.
+- `AiReport.job_id` and `AiReportPending.job_id`. There is no replacement.
+- `KillchainCoverageCount`. Its only user was `KillchainInventoryCoverage.counts`.
+- `KillchainPathAuthority`. Its only user was `KillchainDroppedFile.path_authority`.
+- `IndicatorAuthor`. Its only user was `Indicator.author`.
+- The `type`, `pid`, `operation` and `process_name` parameters of `get_behaviours()`. Use `types`, `pids`, `operations` and `process_name_contains`.
 
 ### Added
 
@@ -125,6 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `KillchainDroppedFile.analysis_status` and `KillchainDumpFile.analysis_status` are `not_applicable`, not `None`, when the file has no stored artifact. Their type is the new `KillchainAnalysisStatus`.
 - `ScoreContributor.points` is now `score`.
 - `ScoreBreakdown.verdict` is now `level` (`ThreatLevel | str`). It can differ from `Submission.level`.
 - `DynamicVerdictBrief.tier` is now `level` (`ThreatLevel | str`), a lower-case level instead of a title-case tier.

@@ -9,11 +9,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .indicators import ArtifactAnalysisStatus
 from .processes import ProcessEvents, ProcessNetwork, ProcessOrigin
 
-KillchainPathAuthority = Literal["literal", "verified_volume_map", "unverified"] | str
-"""Source of the ``path`` of a dropped file. A newer server can send another value."""
+KillchainAnalysisStatus = (
+    Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped", "not_applicable"] | str
+)
+"""Analysis state of a kill chain file. ``not_applicable`` means no stored artifact exists, so
+no analysis can run. A newer server can send another value."""
 
 KillchainFileRetention = (
     Literal["retained", "observed_only", "invalid_ref", "unavailable", "ambiguous", "withheld"]
@@ -39,12 +41,6 @@ class KillchainProcess(BaseModel):
     origin: ProcessOrigin | None = None
     """Who started the process. ``None`` on reports that do not record it."""
     ppid: int
-    tid: int | None = Field(
-        default=None,
-        deprecated="tid is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release. ``None`` when the report does not
-    record an integer value."""
     process_name: str | None = Field(default=None, alias="processName")
     image: str | None = None
     """Full path of the process image."""
@@ -79,8 +75,8 @@ class KillchainDumpFile(BaseModel):
     artifact_id: str | None = Field(default=None, alias="artifactId")
     """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
     stored artifact of the current analysis exists for this dump."""
-    analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
-    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``None`` when
+    analysis_status: KillchainAnalysisStatus | None = Field(default=None, alias="analysisStatus")
+    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``not_applicable`` when
     ``artifact_id`` is ``None``."""
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
     """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
@@ -100,57 +96,11 @@ class KillchainDroppedFile(BaseModel):
     artifact_id: str | None = Field(default=None, alias="artifactId")
     """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
     stored artifact of the current analysis exists for this file."""
-    analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
-    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``None`` when
+    analysis_status: KillchainAnalysisStatus | None = Field(default=None, alias="analysisStatus")
+    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``not_applicable`` when
     ``artifact_id`` is ``None``."""
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
     """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
-    raw_path: str | None = Field(
-        default=None,
-        alias="rawPath",
-        deprecated="raw_path is removed from the API in its next release. Read path.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``path``."""
-    path_authority: KillchainPathAuthority | None = Field(
-        default=None,
-        alias="pathAuthority",
-        deprecated=(
-            "path_authority is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    path_authority_reason: str | None = Field(
-        default=None,
-        alias="pathAuthorityReason",
-        deprecated=(
-            "path_authority_reason is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    source_actor_bound: bool | None = Field(
-        default=None,
-        alias="sourceActorBound",
-        deprecated=(
-            "source_actor_bound is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    capture_closed: bool | None = Field(
-        default=None,
-        alias="captureClosed",
-        deprecated=(
-            "capture_closed is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
     retention: KillchainFileRetention | None = None
     """Retention state of the file bytes. ``None`` on V1 reports."""
     retention_detail: str | None = Field(default=None, alias="retentionDetail")
@@ -199,15 +149,6 @@ class KillchainMemoryDumpGroup(BaseModel):
     regions: list[KillchainMemoryRegion]
 
 
-class KillchainCoverageCount(BaseModel):
-    """One named count of the dropped-file inventory."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    name: str
-    value: int
-
-
 class KillchainInventoryCoverage(BaseModel):
     """Coverage of the Windows V2 dropped-file inventory."""
 
@@ -219,12 +160,6 @@ class KillchainInventoryCoverage(BaseModel):
     source_error: KillchainInventorySourceError | None = Field(default=None, alias="sourceError")
     """One analyst sentence on why the file capture source is not available, or ``None`` when no
     cause is recorded. Free text, not a code."""
-    counts: list[KillchainCoverageCount] = Field(
-        default_factory=list,
-        deprecated="counts is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release. Inventory counts, sorted by
-    name."""
     unretained_rows_omitted: int | None = Field(default=None, alias="unretainedRowsOmitted")
     """Unretained observations the worker did not store because of the row limit."""
 

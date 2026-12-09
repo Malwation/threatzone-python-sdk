@@ -29,37 +29,25 @@
     113417,
     113424
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "pidGens": [
     109
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 13,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 113416,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 113424,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 113435,
-     "signalId": "redacted",
      "text": "redacted"
     }
    ],
@@ -102,23 +90,14 @@
     107658,
     107670
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "pidGens": [
     109
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 13,
-   "scoreCap": null,
    "related": [],
    "actor": {
     "image": "redacted",
@@ -148,9 +127,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000003",
     "65f0aa000000000000000004",
@@ -173,9 +149,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000003",
     "65f0aa000000000000000004",
@@ -198,9 +171,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000004",
     "65f0aa000000000000000006",

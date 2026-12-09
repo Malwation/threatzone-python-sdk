@@ -30,7 +30,6 @@ from .verdict import DynamicVerdictBrief
 IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 """Indicator level. Any other string is also accepted, so a new server value does not fail
 the parse."""
-IndicatorAuthor = Literal["system", "user"] | str
 
 
 class IndicatorLevels(BaseModel):
@@ -51,13 +50,6 @@ class IndicatorRelated(BaseModel):
 
     event_id: int | None = Field(default=None, alias="eventId")
     """Behaviour event ID. ``None`` when the event has no behaviour event."""
-    signal_id: str | None = Field(
-        default=None,
-        alias="signalId",
-        deprecated="signal_id is removed from the API in its next release. Use event_id.",
-    )
-    """Deprecated: removed from the API in its next release. ``event_id`` is the key of the
-    evidence. ``None`` when the server leaves it out."""
     text: str
 
 
@@ -125,13 +117,6 @@ class Indicator(BaseModel):
     category: list[str]
     level: IndicatorLevel
     score: float
-    score_maximum: int | None = Field(
-        default=None,
-        alias="scoreMaximum",
-        deprecated="score_maximum is always 100 and is removed from the API in its next release.",
-    )
-    """Deprecated: every score is on the 0-100 scale, so the value is always ``100``. Removed
-    from the API in its next release."""
     pids: list[int]
     attack_codes: list[str] = Field(alias="attackCodes")
     attempted_attack_codes: list[str] | None = Field(default=None, alias="attemptedAttackCodes")
@@ -139,54 +124,19 @@ class Indicator(BaseModel):
     that the sandbox did not confirm. ``None`` when the row has none and on older servers."""
     event_ids: list[int] = Field(alias="eventIds")
     syscall_line_numbers: list[int] = Field(alias="syscallLineNumbers")
-    author: IndicatorAuthor | None = Field(
-        default=None,
-        deprecated="author is removed from the API in its next release.",
-    )
-    """Deprecated: ``system`` on every row. Removed from the API in its next release."""
     pid_gens: list[int] | None = Field(default=None, alias="pidGens")
     """PID generation of each entry in ``pids``, in the same order."""
-    rule_source: str | None = Field(
-        default=None,
-        alias="ruleSource",
-        deprecated="rule_source is removed from the API in its next release. Join rows by id.",
-    )
-    """Deprecated: removed from the API in its next release. Join rows by ``id``."""
     why_this_level: str | None = Field(default=None, alias="whyThisLevel")
     not_observed: list[str] | None = Field(default=None, alias="notObserved")
     outcome: str | None = None
     score_note: str | None = Field(default=None, alias="scoreNote")
     """Score note as stored. The text can change; read the ``score_*`` fields for machine use."""
-    score_factors: list[str] | None = Field(
-        default=None,
-        alias="scoreFactors",
-        deprecated="score_factors is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
-    score_result: float | None = Field(
-        default=None,
-        alias="scoreResult",
-        deprecated="score_result is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
-    score_cap: float | None = Field(
-        default=None,
-        alias="scoreCap",
-        deprecated="score_cap is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
     related: list[IndicatorRelated] | None = None
     actor: IndicatorActor | None = None
     target: IndicatorTarget | None = None
     t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     span_seconds: float | None = Field(default=None, alias="spanSeconds")
     occurrences: int | None = None
-    finding_source: str | None = Field(
-        default=None,
-        alias="findingSource",
-        deprecated="finding_source is removed from the API in its next release. Read source.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``source``."""
     artifacts: list[str] | None = None
     dynamic_indicator_id: str | None = Field(default=None, alias="dynamicIndicatorId")
     url_analysis: IndicatorUrlAnalysis | None = Field(default=None, alias="urlAnalysis")
@@ -403,12 +353,6 @@ class IoC(BaseModel):
 
     type: IoCType
     value: str
-    raw_type: str | None = Field(
-        default=None,
-        alias="rawType",
-        deprecated="raw_type is removed from the API in its next release. Read type.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``type``."""
     tier: IoCTier | None = None
     """``ioc`` or ``strings``. Every item is ``ioc`` while the platform keeps strings with the
     IoCs, or while the analysis is still running. ``None`` on older servers."""

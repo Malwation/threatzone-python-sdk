@@ -8,10 +8,11 @@ from datetime import datetime, timezone
 from typing import get_args
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import threatzone
 import threatzone.types
+from tests._models import _all_models
 from tests.conftest import (
     artifact_payload,
     connection_payload,
@@ -35,6 +36,8 @@ from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
 from threatzone._constants import DEFAULT_WAIT_TIMEOUT, WAIT_PADDING_SECONDS
 from threatzone.testing import FakeThreatZoneAPI
 from threatzone.types import (
+    AiReport,
+    AiReportPending,
     Artifact,
     ArtifactAnalysisStatusFilter,
     ArtifactType,
@@ -1030,3 +1033,28 @@ class TestReportRows:
             )
         ]
         assert requested_analysis_seconds(Submission.model_validate(payload)) == 300.0
+
+
+class TestNoDeprecatedFields:
+    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    def test_no_field_is_deprecated(self, model: type[BaseModel]) -> None:
+        assert [name for name, field in model.model_fields.items() if field.deprecated] == []
+
+    @pytest.mark.parametrize("client_class", [ThreatZone, AsyncThreatZone])
+    def test_behaviour_singular_parameters_are_gone(self, client_class: type) -> None:
+        params = inspect.signature(client_class.get_behaviours).parameters
+        assert {"type", "pid", "operation", "process_name"}.isdisjoint(params)
+
+    def test_ai_report_has_no_job_id(self) -> None:
+        assert "job_id" not in AiReport.model_fields
+        assert "job_id" not in AiReportPending.model_fields
+
+    def test_killchain_files_without_an_artifact_are_not_applicable(self) -> None:
+        dump = KillchainDumpFile.model_validate(
+            {"fileName": "a.bin", "artifactId": None, "analysisStatus": "not_applicable"}
+        )
+        dropped = KillchainDroppedFile.model_validate(
+            {"path": "C:\\a.exe", "artifactId": None, "analysisStatus": "not_applicable"}
+        )
+        assert dump.analysis_status == "not_applicable"
+        assert dropped.analysis_status == "not_applicable"

@@ -171,7 +171,6 @@ def sample_user_info() -> dict[str, Any]:
         },
         "modules": [
             {
-                "moduleId": "mod-1",
                 "moduleName": "cdr",
                 "startTime": "2024-01-01",
                 "endTime": "Unlimited",
@@ -484,7 +483,6 @@ def sample_indicator() -> dict[str, Any]:
         "attackCodes": ["T1547.001"],
         "eventIds": [42, 43],
         "syscallLineNumbers": [12, 100],
-        "author": "system",
     }
 
 
@@ -492,25 +490,18 @@ def sample_indicator() -> dict[str, Any]:
 def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
     return {
         **sample_indicator,
-        "scoreMaximum": 100,
         "pidGens": [1, 2],
-        "ruleSource": "behavior:process_hollowing",
         "whyThisLevel": "The write and the resume came from the same process.",
         "notObserved": ["No network connection from svchost.exe"],
         "outcome": "svchost.exe ran the injected code.",
         "scoreNote": "Score: base 90 x confidence 1.05 = 95 (cap 95).",
-        "scoreFactors": ["base 90", "confidence 1.05"],
-        "scoreResult": 95,
-        "scoreCap": 95,
         "related": [
             {
                 "eventId": 1024,
-                "signalId": "sig-0012",
                 "text": "word.exe wrote C:\\Users\\analyst\\AppData\\Local\\Temp\\a.dll",
             },
             {
                 "eventId": None,
-                "signalId": "sig-0013",
                 "text": "svchost.exe resumed",
             },
         ],
@@ -533,7 +524,6 @@ def sample_overview_indicator(sample_indicator: dict[str, Any]) -> dict[str, Any
         **sample_indicator,
         "id": "",
         "category": ["dynamic_scan"],
-        "findingSource": "dynamic_scan",
         "artifacts": ["507f1f77bcf86cd799439015"],
         "dynamicIndicatorId": "507f1f77bcf86cd799439011",
     }
@@ -803,7 +793,6 @@ def sample_network_threat() -> dict[str, Any]:
         "destinationIp": "1.2.3.4",
         "destinationPort": 443,
         "timeshiftSeconds": 2.5,
-        "metadata": {"created_at": ["2024-01-15"]},
         "details": {"sid": 2024001, "rev": 3},
         "tls": {
             "version": "TLS 1.2",
@@ -973,7 +962,6 @@ def sample_network_endpoints() -> dict[str, Any]:
                 "lastTimeshiftMs": 12.5,
                 "requestCount": 14,
                 "alertCount": 1,
-                "maxAlertSeverity": "1",
                 "processIds": [1924],
                 "attributionNote": None,
             }
@@ -1029,7 +1017,6 @@ def sample_process() -> dict[str, Any]:
     return {
         "pid": 1234,
         "ppid": 1,
-        "tid": 1234,
         "name": "evil.exe",
         "cmd": "C:\\evil.exe --bad",
         "cwd": "C:\\Users\\victim",
@@ -1056,14 +1043,12 @@ def sample_process_tree_response() -> dict[str, Any]:
             {
                 "pid": 1234,
                 "ppid": 1,
-                "tid": 1234,
                 "name": "evil.exe",
                 "cmd": "C:\\evil.exe",
                 "children": [
                     {
                         "pid": 5678,
                         "ppid": 1234,
-                        "tid": 5678,
                         "name": "child.exe",
                         "cmd": "child.exe arg",
                         "children": [],
@@ -1087,10 +1072,6 @@ def sample_killchain() -> dict[str, Any]:
         "artifactInventoryCoverage": {
             "sourceStatus": "available",
             "sourceError": None,
-            "counts": [
-                {"name": "event_file_count", "value": 3},
-                {"name": "sidecar_count", "value": 2},
-            ],
             "unretainedRowsOmitted": 0,
         },
         "createdProcesses": [
@@ -1099,7 +1080,6 @@ def sample_killchain() -> dict[str, Any]:
                 "pidGen": 4,
                 "origin": "sample",
                 "ppid": 800,
-                "tid": 4120,
                 "processName": "payload.exe",
                 "image": "C:\\Users\\analyst\\Desktop\\payload.exe",
                 "cmd": "payload.exe --install",
@@ -1138,14 +1118,6 @@ def sample_killchain() -> dict[str, Any]:
                         "artifactId": "65f0aa000000000000000001",
                         "analysisStatus": "analyzed",
                         "analysisReason": None,
-                        "rawPath": (
-                            "\\Device\\HarddiskVolume3\\Users\\analyst\\AppData\\Local\\Temp"
-                            "\\payload.dll"
-                        ),
-                        "pathAuthority": "verified_volume_map",
-                        "pathAuthorityReason": None,
-                        "sourceActorBound": True,
-                        "captureClosed": True,
                         "retention": "retained",
                         "retentionDetail": None,
                         "pidGen": 4,
@@ -1201,7 +1173,7 @@ def sample_killchain_v1() -> dict[str, Any]:
                 "pid": 1234,
                 "processName": "evil.exe",
                 "executablePath": "C:\\evil.exe",
-                "files": [{"path": "C:\\evil.dll"}],
+                "files": [{"path": "C:\\evil.dll", "analysisStatus": "not_applicable"}],
             }
         ],
         "memDumps": [],
@@ -1623,7 +1595,6 @@ def sample_mitre_response_with_items() -> dict[str, Any]:
                 "name": "Process Injection",
                 "tacticIds": ["TA0004", "TA0005"],
                 "score": 85,
-                "scoreMaximum": 100,
                 "inVerdictChain": True,
                 "indicatorIds": ["665f1c2e9b1d4a0012ab34cd", "665f1c2e9b1d4a0012ab34ce"],
             },
@@ -1632,7 +1603,6 @@ def sample_mitre_response_with_items() -> dict[str, Any]:
                 "name": "Registry Run Keys / Startup Folder",
                 "tacticIds": ["TA0003", "TA0004"],
                 "score": 40.5,
-                "scoreMaximum": 100,
                 "inVerdictChain": False,
                 "indicatorIds": ["665f1c2e9b1d4a0012ab34cf"],
             },
@@ -1955,7 +1925,6 @@ def sample_ai_report_evidence() -> dict[str, Any]:
 def sample_ai_report(sample_ai_report_evidence: dict[str, Any]) -> dict[str, Any]:
     evidence = sample_ai_report_evidence
     return {
-        "jobId": None,
         "status": "completed",
         "level": "malicious",
         "confidence": "high",
@@ -2068,7 +2037,6 @@ def sample_ai_report(sample_ai_report_evidence: dict[str, Any]) -> dict[str, Any
 @pytest.fixture
 def sample_ai_report_failed() -> dict[str, Any]:
     return {
-        "jobId": None,
         "status": "failed",
         "verdict": None,
         "confidence": None,
@@ -2085,7 +2053,7 @@ def sample_ai_report_failed() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_ai_report_in_progress() -> dict[str, Any]:
-    return {"status": "in_progress", "jobId": None, "stage": "writing"}
+    return {"status": "in_progress", "stage": "writing"}
 
 
 @pytest.fixture
@@ -2110,9 +2078,7 @@ def sample_verdict() -> dict[str, Any]:
                     "text": "Read the clipboard.",
                 }
             ],
-            "decisive": [
-                {"source": "policy:win.collect.clipboard_policy", "text": "Clipboard read."}
-            ],
+            "decisive": [{"text": "Clipboard read."}],
             "notObserved": ["no persistence request"],
             "wouldRaise": ["an upload of the clipboard data"],
             "wouldLower": [],

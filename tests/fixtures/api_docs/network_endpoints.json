@@ -18,7 +18,6 @@
       "lastTimeshiftMs": 12500,
       "requestCount": 14,
       "alertCount": 1,
-      "maxAlertSeverity": "1",
       "maxAlertSeverityLevel": 1,
       "processIds": [
         1924

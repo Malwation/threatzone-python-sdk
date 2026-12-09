@@ -52,15 +52,14 @@ def test_processes_and_tree(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
     assert isinstance(tree, ProcessTreeResponse)
 
 
-@pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
 def test_behaviours_without_os_parameter(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
     behaviours = sync_client.get_behaviours(
         uuid,
-        type="file",
-        process_name="malware.exe",
+        types=["file"],
+        process_name_contains="malware.exe",
     )
     assert isinstance(behaviours, BehavioursResponse)
     assert behaviours.total == 1

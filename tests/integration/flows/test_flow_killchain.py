@@ -46,7 +46,7 @@ def test_killchain_artifact_id_is_listed_and_downloadable(
         assert download.read()
     [dump] = killchain.mem_dumps[0].regions[0].dumps
     assert dump.artifact_id is None
-    assert dump.analysis_status is None
+    assert dump.analysis_status == "not_applicable"
 
 
 def test_killchain_needs_a_dynamic_report(

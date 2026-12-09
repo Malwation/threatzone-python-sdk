@@ -333,28 +333,6 @@ class TestSubmissionTypes:
         assert jobs.succeeded == 2
         assert jobs.skipped == 1
 
-    def test_submission_overview_jobs_completed_alias(self) -> None:
-        jobs = SubmissionOverviewJobs.model_validate(
-            {"total": 5, "succeeded": 4, "failed": 1, "skipped": 0, "finished": 5}
-        )
-        assert jobs.completed == jobs.finished
-        dumped = jobs.model_dump()
-        assert "completed" in dumped
-        assert dumped["completed"] == jobs.finished
-
-    def test_submission_overview_jobs_completed_mirrors_finished(self) -> None:
-        jobs = SubmissionOverviewJobs.model_validate(
-            {
-                "total": 5,
-                "succeeded": 4,
-                "failed": 1,
-                "skipped": 0,
-                "finished": 5,
-                "completed": 999,
-            }
-        )
-        assert jobs.completed == 5
-
     def test_submission_score_family_duration(self, sample_submission: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission)
         assert sub.score == 78.5
@@ -499,23 +477,6 @@ class TestIndicatorsSurfaceTypes:
         assert ind.attack_codes == ["T1547.001"]
         assert ind.event_ids == [42, 43]
         assert ind.syscall_line_numbers == [12, 100]
-        assert ind.author == "system"
-
-    def test_indicator_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        v2 = Indicator.model_validate({**sample_indicator, "score": 45, "scoreMaximum": 100})
-        assert v2.score == 45
-        assert v2.score_maximum == 100
-        legacy = Indicator.model_validate({**sample_indicator, "scoreMaximum": 10})
-        assert legacy.score_maximum == 10
-
-    def test_indicator_unknown_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate({**sample_indicator, "scoreMaximum": 1000})
-        assert ind.score_maximum == 1000
-
-    def test_indicator_without_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(sample_indicator)
-        assert ind.score_maximum is None
-        assert ind.score == sample_indicator["score"]
 
     def test_indicator_keeps_one_description(self, sample_indicator: dict[str, Any]) -> None:
         ind = Indicator.model_validate({**sample_indicator, "scoreMaximum": 100})
@@ -548,35 +509,26 @@ class TestIndicatorsSurfaceTypes:
     def test_indicator_without_v2_fields(self, sample_indicator: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_indicator)
         assert ind.pid_gens is None
-        assert ind.rule_source is None
         assert ind.why_this_level is None
         assert ind.not_observed is None
         assert ind.outcome is None
         assert ind.score_note is None
-        assert ind.score_factors is None
-        assert ind.score_result is None
-        assert ind.score_cap is None
         assert ind.related is None
         assert ind.actor is None
         assert ind.target is None
         assert ind.t_offset_seconds is None
         assert ind.span_seconds is None
         assert ind.occurrences is None
-        assert ind.finding_source is None
         assert ind.artifacts is None
         assert ind.dynamic_indicator_id is None
 
     def test_indicator_v2_fields(self, sample_indicator_v2: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_indicator_v2)
         assert ind.pid_gens == [1, 2]
-        assert ind.rule_source == "behavior:process_hollowing"
         assert ind.why_this_level is not None
         assert ind.not_observed == ["No network connection from svchost.exe"]
         assert ind.outcome == "svchost.exe ran the injected code."
         assert ind.score_note == "Score: base 90 x confidence 1.05 = 95 (cap 95)."
-        assert ind.score_factors == ["base 90", "confidence 1.05"]
-        assert ind.score_result == 95
-        assert ind.score_cap == 95
         assert ind.t_offset_seconds == 4.2
         assert ind.span_seconds == 1.5
         assert ind.occurrences == 3
@@ -588,7 +540,6 @@ class TestIndicatorsSurfaceTypes:
         first, second = ind.related
         assert isinstance(first, IndicatorRelated)
         assert first.event_id == 1024
-        assert first.signal_id == "sig-0012"
         assert second.event_id is None
 
     def test_indicator_score_note_without_known_form(
@@ -598,15 +549,9 @@ class TestIndicatorsSurfaceTypes:
             {
                 **sample_indicator_v2,
                 "scoreNote": None,
-                "scoreFactors": [],
-                "scoreResult": None,
-                "scoreCap": None,
             }
         )
         assert ind.score_note is None
-        assert ind.score_factors == []
-        assert ind.score_result is None
-        assert ind.score_cap is None
 
     def test_indicator_actor_with_null_process_fields(
         self, sample_indicator_v2: dict[str, Any]
@@ -624,8 +569,7 @@ class TestIndicatorsSurfaceTypes:
     def test_indicator_overview_row_fields(self, sample_overview_indicator: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_overview_indicator)
         assert ind.id == ""
-        assert ind.finding_source == "dynamic_scan"
-        assert ind.category == [ind.finding_source]
+        assert ind.category == ["dynamic_scan"]
         assert ind.artifacts == ["507f1f77bcf86cd799439015"]
         assert ind.dynamic_indicator_id == "507f1f77bcf86cd799439011"
 
@@ -643,15 +587,6 @@ class TestIndicatorsSurfaceTypes:
     def test_ioc(self, sample_ioc: dict[str, Any]) -> None:
         ioc = IoC.model_validate(sample_ioc)
         assert ioc.type == "domain"
-
-    def test_ioc_without_raw_type(self, sample_ioc: dict[str, Any]) -> None:
-        assert IoC.model_validate(sample_ioc).raw_type is None
-
-    def test_ioc_raw_type(self, sample_ioc: dict[str, Any]) -> None:
-        ioc = IoC.model_validate({**sample_ioc, "type": "ip", "rawType": "IP"})
-        assert ioc.type == "ip"
-        assert ioc.raw_type == "IP"
-        assert IoC.model_validate({**sample_ioc, "rawType": None}).raw_type is None
 
     def test_iocs_response(self, sample_iocs_response: dict[str, Any]) -> None:
         resp = IoCsResponse.model_validate(sample_iocs_response)
@@ -1188,10 +1123,6 @@ class TestKillchainTypes:
         coverage = kc.artifact_inventory_coverage
         assert coverage is not None
         assert coverage.source_status == "available"
-        assert [(c.name, c.value) for c in coverage.counts] == [
-            ("event_file_count", 3),
-            ("sidecar_count", 2),
-        ]
         assert coverage.unretained_rows_omitted == 0
         process = kc.created_processes[0]
         assert isinstance(process, KillchainProcess)
@@ -1207,8 +1138,6 @@ class TestKillchainTypes:
         assert isinstance(dropped, KillchainDroppedFile)
         assert dropped.artifact_id == "65f0aa000000000000000001"
         assert dropped.analysis_status == "analyzed"
-        assert dropped.path_authority == "verified_volume_map"
-        assert dropped.capture_closed is True
         assert dropped.retention == "retained"
         assert dropped.event_seq == 1182
         region = kc.mem_dumps[0].regions[0]
@@ -1226,16 +1155,13 @@ class TestKillchainTypes:
         process = kc.created_processes[0]
         assert process.pid_gen is None
         assert process.origin is None
-        assert process.tid is None
         assert process.timestamp is None
         assert process.work_dir is None
         group = kc.dropped_files[0]
         assert group.pid_gen is None
         dropped = group.files[0]
         assert dropped.artifact_id is None
-        assert dropped.analysis_status is None
-        assert dropped.raw_path is None
-        assert dropped.path_authority is None
+        assert dropped.analysis_status == "not_applicable"
         assert dropped.retention is None
         assert dropped.event_seq is None
 
@@ -1243,7 +1169,6 @@ class TestKillchainTypes:
         payload = sample_killchain
         payload["createdProcesses"][0]["origin"] = "scheduler"
         dropped = payload["droppedFiles"][0]["files"][0]
-        dropped["pathAuthority"] = "future_authority"
         dropped["retention"] = "future_retention"
         dropped["analysisStatus"] = "future_status"
         payload["artifactInventoryCoverage"]["sourceStatus"] = "unavailable"
@@ -1251,7 +1176,6 @@ class TestKillchainTypes:
         kc = Killchain.model_validate(payload)
         assert kc.created_processes[0].origin == "scheduler"
         file = kc.dropped_files[0].files[0]
-        assert file.path_authority == "future_authority"
         assert file.retention == "future_retention"
         assert file.analysis_status == "future_status"
         assert kc.artifact_inventory_coverage is not None
@@ -1617,7 +1541,6 @@ class TestMitreTypes:
         assert first.name == "Process Injection"
         assert first.tactic_ids == ["TA0004", "TA0005"]
         assert first.score == 85
-        assert first.score_maximum == 100
         assert first.in_verdict_chain is True
         assert first.indicator_ids == ["665f1c2e9b1d4a0012ab34cd", "665f1c2e9b1d4a0012ab34ce"]
         assert m.items[1].score == 40.5
@@ -1628,12 +1551,6 @@ class TestMitreTypes:
             {"techniques": [], "items": [], "total": 0, "page": 1, "pageSize": 100, "next": None}
         )
         assert m.items == []
-
-    def test_mitre_item_keeps_an_unknown_score_maximum(
-        self, sample_mitre_response_with_items: dict[str, Any]
-    ) -> None:
-        payload = dict(sample_mitre_response_with_items["items"][0], scoreMaximum=10)
-        assert MitreTechniqueUsage.model_validate(payload).score_maximum == 10
 
     def test_mitre_item_populates_by_name(self) -> None:
         item = MitreTechniqueUsage(
@@ -2083,8 +2000,6 @@ class TestMeTypes:
 
     def test_module_info(self, sample_user_info: dict[str, Any]) -> None:
         m = ModuleInfo.model_validate(sample_user_info["modules"][0])
-        with pytest.warns(DeprecationWarning, match="module_id"):
-            assert m.module_id == "mod-1"
         assert m.module_name == "cdr"
         assert m.end_time == "Unlimited"
 
@@ -2517,8 +2432,6 @@ class TestAiReportTypes:
         pending = AiReportPending.model_validate({"status": status})
         assert pending.status == status
         assert pending.stage is None
-        with pytest.warns(DeprecationWarning, match="job_id"):
-            assert pending.job_id is None
 
     def test_completed_report_reads_the_run_fields(self, sample_ai_report: dict[str, Any]) -> None:
         report = AiReport.model_validate(sample_ai_report)
@@ -2963,7 +2876,6 @@ class TestNetworkEndpointTypes:
         assert endpoint.source == "sample"
         assert endpoint.request_count == 14
         assert endpoint.alert_count == 1
-        assert endpoint.max_alert_severity == "1"
         assert endpoint.process_ids == [1924]
         assert endpoint.attribution_note is None
 
@@ -3058,7 +2970,6 @@ class TestVerdictTypes:
         narrative = verdict.narrative
         assert isinstance(narrative, VerdictNarrative)
         assert narrative.sequence[0].t_offset_seconds == 1.2
-        assert narrative.decisive[0].source == "policy:win.collect.clipboard_policy"
         assert narrative.would_raise == ["an upload of the clipboard data"]
         assert narrative.coverage_note is None
         story = verdict.story
@@ -3116,6 +3027,9 @@ class TestVerdictTypes:
 
 
 class TestRunNotesTypes:
+    def test_run_note_code_may_be_absent(self) -> None:
+        assert RunNote.model_validate({"text": "The sample exited early."}).code is None
+
     def test_run_notes(self, sample_run_notes: dict[str, Any]) -> None:
         notes = RunNotes.model_validate(sample_run_notes)
         java = notes.java_output

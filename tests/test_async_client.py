@@ -1447,7 +1447,6 @@ class TestAsyncDynamicReport:
         params = _call_params(mock)
         assert "os" not in params
 
-    @pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
     async def test_get_behaviours_with_filters(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
@@ -1456,20 +1455,19 @@ class TestAsyncDynamicReport:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_behaviours(
                     "sub-789",
-                    pid=1234,
-                    operation="create",
+                    pids=[1234],
+                    operations=["create"],
                     page=2,
                     page_size=50,
                 )
         params = _call_params(mock)
         assert "os" not in params
-        assert params["pid"] == 1234
-        assert params["operation"] == "create"
+        assert params["pids"] == "1234"
+        assert params["operations"] == "create"
         assert params["page"] == 2
         assert params["pageSize"] == 50
 
-    @pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
-    async def test_get_behaviours_sends_type_and_process_name(
+    async def test_get_behaviours_sends_types_and_process_name_contains(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_behaviours_response))
@@ -1477,15 +1475,15 @@ class TestAsyncDynamicReport:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_behaviours(
                     "sub-789",
-                    type="registry",
-                    process_name="cmd.exe",
+                    types=["registry"],
+                    process_name_contains="cmd.exe",
                 )
         params = _call_params(mock)
         assert "os" not in params
-        assert params["type"] == "registry"
-        assert params["processName"] == "cmd.exe"
+        assert params["types"] == "registry"
+        assert params["processNameContains"] == "cmd.exe"
 
-    async def test_get_behaviours_omits_type_and_process_name_when_none(
+    async def test_get_behaviours_omits_unset_filters(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_behaviours_response))

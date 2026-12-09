@@ -49,7 +49,6 @@ from ._params import (
     syscall_search_params,
     url_indicator_params,
     warn_removed_annotation_route,
-    warn_singular_behaviour_filters,
 )
 from ._streaming import AsyncDownloadResponse
 from .types import (
@@ -1772,10 +1771,6 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        type: str | None = None,
-        pid: int | None = None,
-        operation: str | None = None,
-        process_name: str | None = None,
         page: int | None = None,
         page_size: int | None = None,
         event_ids: Sequence[int] | None = None,
@@ -1805,13 +1800,6 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
-            type: Deprecated: use ``types``. Filter by event type (e.g. registry, file,
-                network, process, mutex).
-            pid: Deprecated: use ``pids``. Filter by process ID.
-            operation: Deprecated: use ``operations``. Filter by operation name.
-            process_name: Deprecated: use ``process_name_contains``. Filter by process
-                name (exact match). The four singular filters warn with
-                ``DeprecationWarning`` and keep working.
             page: 1-indexed page number.
             page_size: Maximum items per page (1-500).
             event_ids: Return only the events with these IDs (at most 500), for example
@@ -1854,30 +1842,23 @@ class AsyncThreatZone:
                 above the heavy-route limit. ``retry_after`` gives the seconds to wait.
             ValueError: When a list filter is empty. The SDK does not send the request.
         """
-        warn_singular_behaviour_filters(
-            type=type, pid=pid, operation=operation, process_name=process_name
-        )
-        singular = {"type": type, "pid": pid, "operation": operation, "processName": process_name}
-        params = {name: value for name, value in singular.items() if value is not None}
-        params.update(
-            behaviour_page_params(
-                page=page,
-                page_size=page_size,
-                text=text,
-                sort=sort,
-                event_ids=event_ids,
-                pids=pids,
-                parent_pids=parent_pids,
-                types=types,
-                operations=operations,
-                statuses=statuses,
-                process_name_contains=process_name_contains,
-                from_timestamp=from_timestamp,
-                to_timestamp=to_timestamp,
-                syscall_line_from=syscall_line_from,
-                syscall_line_to=syscall_line_to,
-                fields=fields,
-            )
+        params = behaviour_page_params(
+            page=page,
+            page_size=page_size,
+            text=text,
+            sort=sort,
+            event_ids=event_ids,
+            pids=pids,
+            parent_pids=parent_pids,
+            types=types,
+            operations=operations,
+            statuses=statuses,
+            process_name_contains=process_name_contains,
+            from_timestamp=from_timestamp,
+            to_timestamp=to_timestamp,
+            syscall_line_from=syscall_line_from,
+            syscall_line_to=syscall_line_to,
+            fields=fields,
         )
         return await self._page(f"/submissions/{uuid}/behaviours", params, BehavioursResponse)
 

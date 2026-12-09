@@ -13,42 +13,6 @@
    "destinationIp": "192.0.2.4",
    "destinationPort": 53,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [
-     "Any"
-    ],
-    "attack_target": [
-     "Client_Endpoint"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [
-     "TA0007"
-    ],
-    "mitre_technique_id": [
-     "T1614"
-    ],
-    "mitre_tactic_name": [
-     "Discovery"
-    ],
-    "mitre_technique_name": [
-     "System_Location_Discovery"
-    ],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "external_ip_lookup"
-    ]
-   },
    "details": {},
    "tls": null,
    "capture": null,
@@ -76,26 +40,6 @@
    "destinationIp": "192.0.2.1",
    "destinationPort": 80,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [],
-    "attack_target": [],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": []
-   },
    "details": {
     "hostname": "redacted",
     "url": "redacted",
@@ -132,26 +76,6 @@
    "destinationIp": "192.0.2.1",
    "destinationPort": 80,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [],
-    "attack_target": [],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": []
-   },
    "details": {
     "hostname": "redacted",
     "url": "redacted",
@@ -188,32 +112,6 @@
    "destinationIp": "192.0.2.4",
    "destinationPort": 53,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [],
-    "attack_target": [
-     "Client_Endpoint"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "redacted"
-    ]
-   },
    "details": {},
    "tls": null,
    "capture": null,
@@ -241,33 +139,6 @@
    "destinationIp": "192.0.2.4",
    "destinationPort": 53,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [],
-    "attack_target": [
-     "Client_Endpoint"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "telegram",
-     "redacted"
-    ]
-   },
    "details": {},
    "tls": null,
    "capture": null,
@@ -295,32 +166,6 @@
    "destinationIp": "192.0.2.2",
    "destinationPort": 443,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "attack_target": [
-     "Client_Endpoint"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Perimeter"
-    ],
-    "performance_impact": [
-     "Low"
-    ],
-    "signature_severity": [
-     "Informational"
-    ],
-    "tag": [
-     "redacted"
-    ],
-    "updated_at": [
-     "redacted"
-    ]
-   },
    "details": {
     "subject": "redacted",
     "issuerdn": "redacted",
@@ -362,36 +207,6 @@
    "destinationIp": "192.0.2.2",
    "destinationPort": 443,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "attack_target": [
-     "Client_Endpoint"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Perimeter"
-    ],
-    "performance_impact": [
-     "Low"
-    ],
-    "signature_severity": [
-     "Informational"
-    ],
-    "tag": [
-     "Telegram",
-     "redacted"
-    ],
-    "tls_state": [
-     "TLSDecrypt"
-    ],
-    "updated_at": [
-     "redacted"
-    ]
-   },
    "details": {
     "subject": "redacted",
     "issuerdn": "redacted",

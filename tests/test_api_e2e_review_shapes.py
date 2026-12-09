@@ -163,14 +163,12 @@ class TestNetworkRowFields:
                 "lastTimeshiftMs": 37770,
                 "requestCount": 2,
                 "alertCount": 1,
-                "maxAlertSeverity": "1",
                 "processIds": [576],
                 "attributionNote": None,
                 "maxAlertSeverityLevel": 1,
             }
         )
         assert endpoint.max_alert_severity_level == 1
-        assert endpoint.max_alert_severity == "1"
 
 
 class TestMitreV20Fields:

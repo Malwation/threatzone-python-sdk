@@ -10,7 +10,7 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-import threatzone.types as T
+from tests._models import _all_models
 from tests.conftest import submission_payload
 from threatzone import AsyncThreatZone, ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, scenarios
@@ -25,8 +25,6 @@ from threatzone.types import (
     Submission,
     ThreatLevel,
 )
-
-REQUEST_ONLY: frozenset[str] = frozenset()
 
 _UNION_ORIGINS = (Union, pytypes.UnionType)
 
@@ -91,17 +89,7 @@ def ai_report_payload(**overrides: Any) -> dict[str, Any]:
     return {**payload, **overrides}
 
 
-def _response_models() -> list[type[BaseModel]]:
-    return [
-        obj
-        for name in T.__all__
-        if isinstance(obj := getattr(T, name), type)
-        and issubclass(obj, BaseModel)
-        and name not in REQUEST_ONLY
-    ]
-
-
-@pytest.mark.parametrize("model", _response_models(), ids=lambda m: m.__name__)
+@pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
 def test_response_literals_are_open(model: type[BaseModel]) -> None:
     closed = [
         f"{model.__name__}.{name}"

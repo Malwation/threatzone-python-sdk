@@ -17,7 +17,6 @@
     "TA0007"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "attempted": false,
    "indicatorIds": [
@@ -32,7 +31,6 @@
     "TA0007"
    ],
    "score": 5,
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "attempted": false,
    "indicatorIds": [
@@ -47,7 +45,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [
@@ -66,7 +63,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [
@@ -82,7 +78,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [

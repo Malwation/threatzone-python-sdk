@@ -13,36 +13,6 @@
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [
-     "Android"
-    ],
-    "attack_target": [
-     "Mobile_Client"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Internal",
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "redacted",
-     "connectivity_check"
-    ]
-   },
    "details": {
     "hostname": "redacted",
     "url": "redacted",
@@ -73,36 +43,6 @@
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [
-     "Android"
-    ],
-    "attack_target": [
-     "Mobile_Client"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Internal",
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "redacted",
-     "connectivity_check"
-    ]
-   },
    "details": {
     "hostname": "redacted",
     "url": "redacted",
@@ -133,36 +73,6 @@
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
    "timeshiftSeconds": 0,
-   "metadata": {
-    "affected_product": [
-     "Android"
-    ],
-    "attack_target": [
-     "Mobile_Client"
-    ],
-    "confidence": [
-     "High"
-    ],
-    "created_at": [
-     "redacted"
-    ],
-    "deployment": [
-     "Internal",
-     "Perimeter"
-    ],
-    "malware_family": [],
-    "mitre_tactic_id": [],
-    "mitre_technique_id": [],
-    "mitre_tactic_name": [],
-    "mitre_technique_name": [],
-    "updated_at": [
-     "redacted"
-    ],
-    "tag": [
-     "redacted",
-     "connectivity_check"
-    ]
-   },
    "details": {
     "hostname": "redacted",
     "url": "redacted",

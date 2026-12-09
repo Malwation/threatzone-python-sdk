@@ -458,16 +458,13 @@ def build_indicators_response(
                 "attackCodes": [seed.attack_code],
                 "eventIds": [100 + idx],
                 "syscallLineNumbers": [200 + idx],
-                "author": "system",
                 "inVerdictChain": seed.level == "malicious",
                 "pidGens": [1 for _ in seed.pids],
-                "ruleSource": f"behavior:{seed.attack_code}",
                 "tOffsetSeconds": 1.5 + idx,
                 "occurrences": 1,
                 "related": [
                     {
                         "eventId": 100 + idx,
-                        "signalId": f"sig-{idx:04d}",
                         "text": f"Process {seed.pids[0]} used {seed.attack_code}",
                     }
                 ]
@@ -645,7 +642,6 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
             {
                 "type": ioc_type,
                 "value": seed.value,
-                "rawType": seed.type,
                 "tier": "ioc",
             }
         )
@@ -907,7 +903,6 @@ def _mitre_items(state: SubmissionState) -> list[dict[str, Any]]:
                 "name": name,
                 "tacticIds": tactic_ids,
                 "score": max((_indicator_score(seed) for _, seed in carriers), default=0),
-                "scoreMaximum": 100,
                 "inVerdictChain": any(seed.level == "malicious" for _, seed in carriers),
                 "attempted": False,
                 "indicatorIds": [f"ind-{idx}" for idx, _ in carriers],
@@ -1144,7 +1139,6 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 "ppid": 1,
                 "pidGen": 0,
                 "origin": "sample",
-                "tid": 1508,
                 "name": "malware.exe",
                 "cmd": "C:\\Users\\test\\malware.exe",
                 "cwd": "C:\\Users\\test",
@@ -1181,7 +1175,6 @@ def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
                 "ppid": 1,
                 "pidGen": 0,
                 "origin": "sample",
-                "tid": 1508,
                 "name": "malware.exe",
                 "cmd": "C:\\Users\\test\\malware.exe",
                 "cwd": "C:\\Users\\test",
@@ -1204,10 +1197,6 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
             "artifactInventoryCoverage": {
                 "sourceStatus": "available",
                 "sourceError": None,
-                "counts": [
-                    {"name": "event_file_count", "value": 1},
-                    {"name": "sidecar_count", "value": 1},
-                ],
                 "unretainedRowsOmitted": 0,
             },
             "createdProcesses": [
@@ -1216,7 +1205,6 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                     "pidGen": 0,
                     "origin": "sample",
                     "ppid": 1,
-                    "tid": 1508,
                     "processName": "malware.exe",
                     "image": "C:\\Users\\test\\malware.exe",
                     "cmd": "C:\\Users\\test\\malware.exe",
@@ -1255,13 +1243,8 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                             "fileSize": 2048,
                             "timestamp": 1700000001.5,
                             "artifactId": artifact_id,
-                            "analysisStatus": "analyzed" if artifact_id else None,
+                            "analysisStatus": "analyzed" if artifact_id else "not_applicable",
                             "analysisReason": None,
-                            "rawPath": "\\Device\\HarddiskVolume3\\Users\\test\\dropped.exe",
-                            "pathAuthority": "verified_volume_map",
-                            "pathAuthorityReason": None,
-                            "sourceActorBound": True,
-                            "captureClosed": True,
                             "retention": "retained",
                             "retentionDetail": None,
                             "pidGen": 0,
@@ -1286,7 +1269,7 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                                     "fileSize": 4096,
                                     "timestamp": 1700000002.0,
                                     "artifactId": None,
-                                    "analysisStatus": None,
+                                    "analysisStatus": "not_applicable",
                                     "analysisReason": None,
                                 }
                             ],
@@ -1780,7 +1763,6 @@ def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
         "destinationIp": _C2_IP,
         "destinationPort": 443,
         "timeshiftSeconds": 0.5,
-        "metadata": {"category": ["test"]},
         "details": {"sid": 1},
         "tls": None,
         "capture": "decrypted_https" if app_proto == "tls" else None,
@@ -1921,7 +1903,6 @@ def _endpoint_row(
         "lastTimeshiftMs": timeshift,
         "requestCount": request_count,
         "alertCount": alert_count,
-        "maxAlertSeverity": max_alert_severity,
         "maxAlertSeverityLevel": int(max_alert_severity) if max_alert_severity else None,
         "processIds": [],
         "attributionNote": None,
@@ -2197,7 +2178,6 @@ def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
     evidence = {"source": "submission", "ref": state.uuid, "label": "Submission"}
     return AiReport.model_validate(
         {
-            "jobId": None,
             "status": "completed",
             "level": state.level,
             "confidence": "high",
@@ -2929,7 +2909,6 @@ def build_user_info() -> UserInfo:
         },
         "modules": [
             {
-                "moduleId": "dynamic",
                 "moduleName": "Dynamic Analysis",
                 "startTime": "1 January 2024",
                 "endTime": "1 January 2099",

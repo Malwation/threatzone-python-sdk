@@ -17,7 +17,6 @@
    "lastTimeshiftMs": 187840,
    "requestCount": 4,
    "alertCount": 3,
-   "maxAlertSeverity": "3",
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": 3
@@ -45,7 +44,6 @@
    "lastTimeshiftMs": 175720,
    "requestCount": 8,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -69,7 +67,6 @@
    "lastTimeshiftMs": 68120,
    "requestCount": 3,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -91,7 +88,6 @@
    "lastTimeshiftMs": 4140,
    "requestCount": 2,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -111,7 +107,6 @@
    "lastTimeshiftMs": 0,
    "requestCount": 1,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null

@@ -105,7 +105,6 @@ from .types import (
     IoCReasonRef,
     IoCsResponse,
     Killchain,
-    KillchainCoverageCount,
     KillchainDroppedFile,
     KillchainDroppedFileGroup,
     KillchainDumpFile,
@@ -374,7 +373,6 @@ __all__ = [
     "AnnotationNote",
     # Types - Kill chain
     "Killchain",
-    "KillchainCoverageCount",
     "KillchainDroppedFile",
     "KillchainDroppedFileGroup",
     "KillchainInventoryCoverage",

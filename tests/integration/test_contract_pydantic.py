@@ -111,21 +111,15 @@ def test_indicator_ioc_artifact_network_contracts(
     assert isinstance(sync_client.get_overview_summary(created.uuid), OverviewSummary)
 
 
-def test_indicator_v2_and_ioc_raw_type_contracts(
-    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
-) -> None:
+def test_indicator_v2_contracts(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
     indicator = sync_client.get_indicators(created.uuid).items[0]
     assert indicator.pid_gens is not None
     assert len(indicator.pid_gens) == len(indicator.pids)
-    assert indicator.rule_source is not None
     assert indicator.actor is not None
     assert indicator.related is not None
     assert indicator.related[0].event_id in indicator.event_ids
-    for ioc in sync_client.get_iocs(created.uuid).items:
-        assert ioc.raw_type is not None
-        assert ioc.type == ioc.raw_type.lower()
 
 
 def test_ioc_tier_and_finalized_contracts(
@@ -152,7 +146,6 @@ def test_mitre_items_contract(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
     assert injection.name == "Process Injection"
     assert injection.tactic_ids == ["TA0004", "TA0005"]
     assert injection.score == 80
-    assert injection.score_maximum == 100
     assert injection.in_verdict_chain is True
     indicator_ids = {indicator.id for indicator in sync_client.get_indicators(created.uuid).items}
     assert set(injection.indicator_ids) <= indicator_ids

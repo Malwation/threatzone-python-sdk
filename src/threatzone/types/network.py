@@ -382,11 +382,6 @@ class NetworkThreat(NetworkRowSource):
     destination_port: int = Field(alias="destinationPort")
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
     """Seconds from the run start to the alert. ``None`` when unknown."""
-    metadata: dict[str, list[str]] | None = Field(
-        default=None,
-        deprecated="metadata is removed from the API in its next release.",
-    )
-    """Deprecated: the Suricata rule metadata. Removed from the API in its next release."""
     details: dict[str, str | int]
     """Rule details of the alert. The TLS fields are in ``tls``, not here."""
     tls: NetworkThreatTls | None = None
@@ -544,16 +539,6 @@ class NetworkEndpoint(BaseModel):
     request_count: int = Field(alias="requestCount")
     """DNS queries, HTTP requests and TCP and UDP flows of the endpoint."""
     alert_count: int = Field(alias="alertCount")
-    max_alert_severity: str | None = Field(
-        default=None,
-        alias="maxAlertSeverity",
-        deprecated=(
-            "max_alert_severity is removed from the API in its next release. "
-            "Read max_alert_severity_level."
-        ),
-    )
-    """Deprecated: read ``max_alert_severity_level``. Highest alert severity as text. ``"1"`` is
-    the highest. ``None`` without alerts."""
     max_alert_severity_level: int | None = Field(default=None, alias="maxAlertSeverityLevel")
     """Highest alert severity, ``1`` (high) to ``4`` (info), on the scale of
     ``NetworkThreat.priority``. ``None`` without alerts."""

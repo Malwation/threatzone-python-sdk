@@ -642,9 +642,7 @@ behaviour index. When no index exists, the server starts the index build and ans
 direct read of the behaviour file. When that read cannot answer, these calls raise
 `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`, a subclass of
 `BehaviourIndexingError`) after the SDK retries; `retry_after` gives the seconds to wait. Older
-servers raise `BehaviourIndexingError` with `409 BEHAVIOUR_INDEXING`. The singular filters
-`type`, `pid`, `operation` and `process_name` are deprecated and warn with
-`DeprecationWarning`; use `types`, `pids`, `operations` and `process_name_contains`.
+servers raise `BehaviourIndexingError` with `409 BEHAVIOUR_INDEXING`.
 `get_behaviours()` without the index parameters (`event_ids` is allowed) reads the behaviour
 file and does not need the index. `get_behaviours()` with an index parameter,
 `get_behaviour_summary()`, `get_behaviour_facets()`, `get_behaviour_matches()`,

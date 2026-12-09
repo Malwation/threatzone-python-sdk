@@ -132,7 +132,6 @@ from .indicators import (
     ExtractedConfigsResponse,
     Indicator,
     IndicatorActor,
-    IndicatorAuthor,
     IndicatorLevel,
     IndicatorLevels,
     IndicatorRelated,
@@ -181,7 +180,7 @@ from .ioc_rows import (
 )
 from .killchain import (
     Killchain,
-    KillchainCoverageCount,
+    KillchainAnalysisStatus,
     KillchainDroppedFile,
     KillchainDroppedFileGroup,
     KillchainDumpFile,
@@ -190,7 +189,6 @@ from .killchain import (
     KillchainInventorySourceError,
     KillchainMemoryDumpGroup,
     KillchainMemoryRegion,
-    KillchainPathAuthority,
     KillchainProcess,
 )
 from .me import (
@@ -494,7 +492,6 @@ __all__ = [
     "CompactIndicator",
     "CompactIndicatorsResponse",
     "IndicatorActor",
-    "IndicatorAuthor",
     "IndicatorLevel",
     "IndicatorLevels",
     "IndicatorRelated",
@@ -579,7 +576,7 @@ __all__ = [
     "Annotations",
     # Kill chain
     "Killchain",
-    "KillchainCoverageCount",
+    "KillchainAnalysisStatus",
     "KillchainDroppedFile",
     "KillchainDroppedFileGroup",
     "KillchainFileRetention",
@@ -588,7 +585,6 @@ __all__ = [
     "KillchainDumpFile",
     "KillchainMemoryDumpGroup",
     "KillchainMemoryRegion",
-    "KillchainPathAuthority",
     "KillchainProcess",
     # Mitre
     "AttackDomain",

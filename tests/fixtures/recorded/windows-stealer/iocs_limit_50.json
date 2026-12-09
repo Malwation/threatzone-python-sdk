@@ -3,31 +3,26 @@
   {
    "type": "sha256",
    "value": "redacted",
-   "rawType": "sha256",
    "tier": "ioc"
   },
   {
    "type": "sha1",
    "value": "redacted",
-   "rawType": "sha1",
    "tier": "ioc"
   },
   {
    "type": "md5",
    "value": "redacted",
-   "rawType": "md5",
    "tier": "ioc"
   },
   {
    "type": "domain",
    "value": "redacted",
-   "rawType": "domain",
    "tier": "ioc"
   },
   {
    "type": "url",
    "value": "redacted",
-   "rawType": "url",
    "tier": "ioc"
   },
   {
@@ -36,7 +31,6 @@
    "ports": [
     443
    ],
-   "rawType": "domain",
    "tier": "ioc"
   }
  ],

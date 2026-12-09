@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from .ai_report import AiConfidence, AiReportStatus
 from .common import (
@@ -118,19 +118,6 @@ class SubmissionOverviewJobs(BaseModel):
     failed: int
     skipped: int
     finished: int
-    completed: int = Field(
-        default=0,
-        deprecated="completed is removed from the API in its next release. Read finished.",
-    )
-    """Deprecated: read ``finished``. Always equal to ``finished``: the value is set from
-    ``finished`` after validation, whatever ``completed`` the server sends. Removed from the
-    API in its next release.
-    """
-
-    @model_validator(mode="after")
-    def _mirror_completed_to_finished(self) -> SubmissionOverviewJobs:
-        self.completed = self.finished
-        return self
 
 
 class SubmissionOverview(BaseModel):

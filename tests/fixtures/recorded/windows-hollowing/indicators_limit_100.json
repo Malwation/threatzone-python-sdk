@@ -34,40 +34,26 @@
     23829,
     23831
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "pidGens": [
     90,
     91
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted",
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 100,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 23857,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 23870,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 28100,
-     "signalId": "redacted",
      "text": "redacted"
     }
    ],
@@ -122,49 +108,33 @@
     34462,
     35211
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted",
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 100,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 31358,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 33498,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 34461,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 35210,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 37753,
-     "signalId": "redacted",
      "text": "redacted"
     }
    ],
@@ -215,15 +185,12 @@
     32023,
     42250
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "pidGens": [
     91,
     96,
     101
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
@@ -233,23 +200,17 @@
    ],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 32022,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 42254,
-     "signalId": "redacted",
      "text": "redacted"
     },
     {
      "eventId": 44206,
-     "signalId": "redacted",
      "text": "redacted"
     }
    ],
@@ -294,13 +255,10 @@
     49800,
     58464
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
@@ -309,9 +267,6 @@
    ],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [],
    "actor": {
     "image": "redacted",
@@ -350,13 +305,10 @@
    "syscallLineNumbers": [
     22389
    ],
-   "author": "system",
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "pidGens": [
     90
    ],
-   "ruleSource": "redacted",
    "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
@@ -365,13 +317,9 @@
    ],
    "outcome": "redacted",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 22388,
-     "signalId": "redacted",
      "text": "redacted"
     }
    ],
@@ -403,9 +351,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000001"
    ]

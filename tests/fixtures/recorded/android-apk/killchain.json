@@ -3,7 +3,6 @@
  "artifactInventoryCoverage": {
   "sourceStatus": "unavailable",
   "sourceError": "redacted",
-  "counts": [],
   "unretainedRowsOmitted": 0
  },
  "createdProcesses": [
@@ -12,7 +11,6 @@
    "pidGen": 1,
    "origin": "sample",
    "ppid": 0,
-   "tid": 0,
    "processName": "redacted",
    "image": "redacted",
    "cmd": "redacted",
