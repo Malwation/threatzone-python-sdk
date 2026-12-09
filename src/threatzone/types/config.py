@@ -48,7 +48,7 @@ class Metafields(BaseModel):
     sandbox: list[MetafieldOption]
     static: list[MetafieldOption]
     cdr: list[MetafieldOption]
-    url: list[MetafieldOption]
+    url_analysis: list[MetafieldOption] = Field(alias="url_analysis")
     open_in_browser: list[MetafieldOption]
 
 

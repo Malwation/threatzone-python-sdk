@@ -80,7 +80,6 @@ def test_string_facts_return_secrets_in_full(
     assert isinstance(facts, StringFacts)
     [token] = [row for row in facts.observables if row.secret]
     assert token.kind == "bot-token"
-    assert token.value == token.display
     assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.value
     assert token.value in token.source
     assert {fact.code for fact in facts.facts} == {"anti-debug", "run-key"}

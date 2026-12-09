@@ -26,8 +26,8 @@ def test_killchain_matches_the_process_list(
     process = sync_client.get_processes(uuid).items[0]
     [step] = killchain.created_processes
     assert (step.pid, step.pid_gen) == (process.pid, process.pid_gen)
-    assert step.work_dir == process.cwd
-    assert step.process_name == process.name
+    assert step.cwd == process.cwd
+    assert step.name == process.name
 
 
 def test_killchain_artifact_id_is_listed_and_downloadable(

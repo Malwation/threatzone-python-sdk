@@ -1130,7 +1130,7 @@ class TestReportEnvelopes:
         with ctx, ThreatZone(api_key=api_key) as client:
             res = client.get_static_scan_results("sub-789")
         assert isinstance(res, StaticScanResponse)
-        assert res.report_format == "exe"
+        assert res.format == "exe"
         assert _call_url(mock).endswith("/submissions/sub-789/static-scan")
 
     def test_get_static_scan_results_409(self, api_key: str) -> None:
@@ -1200,7 +1200,7 @@ class TestReportEnvelopes:
             res = client.get_static_scan_string_facts("sub-789")
         assert isinstance(res, StringFacts)
         assert res.observables[0].secret is True
-        assert res.observables[0].display == sample_string_facts["observables"][0]["value"]
+        assert res.observables[0].value == sample_string_facts["observables"][0]["value"]
         assert _call_url(mock).endswith("/submissions/sub-789/static-scan/string-facts")
 
     def test_get_static_scan_string_facts_409(self, api_key: str) -> None:
@@ -3172,7 +3172,7 @@ URL_DOWNLOAD_CREATED = {
     **CREATED,
     "filename": "setup.exe",
     "detectedType": "exe",
-    "mimetype": "application/vnd.microsoft.portable-executable",
+    "mimeType": "application/vnd.microsoft.portable-executable",
     "sizeBytes": 123456,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "finalUrl": "https://cdn.example.com/setup.exe",

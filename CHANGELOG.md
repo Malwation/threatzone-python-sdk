@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_url_analysis_indicator_evidence()` keyword `scored_at` is a `datetime`. The SDK sends it in UTC with milliseconds, for example `2026-11-12T09:30:00.000Z`.
 - `SignatureCheckResult.artifact` is now `artifact_id` (wire name `artifactId`), and `SignatureCheckResult.data` is the typed `SignatureCheckData`, not a dict.
 - `BehaviourExit.status` is `BehaviourExitStatus` (`succeeded`, `failed`, `signalled`, `unknown`). `Indicator.outcome` is `IndicatorOutcome` (`observed`, `returned`).
+- `FileInfo.mimetype`, `SubmissionListItem.mimetype` and `UrlDownloadSubmission.mimetype` are now `mime_type` (wire name `mimeType`).
+- `StaticScanResponse.report_format` is now `format` (wire name `format`).
+- `KillchainProcess.process_name` and `work_dir` are now `name` and `cwd`, the same names as on `Process`.
+- `Process.method` and `KillchainProcess.method` are `ProcessMethod` (`spawn`, `fork`, `exec`, `adopted`, or a new value).
+- `Metafields.url` is now `url_analysis` (wire name `url_analysis`, the scan-type ID).
+- These keys are now camelCase on the wire; the Python names do not change: `StaticScanFileInfo` `mimeType` and `fileType`, `StringItem.fromSource`, `EmlAnalysisHeaders` `messageId`, `fromEmail`, `toEmails`, `ccEmails` and `bccEmails`, `EmlAnalysisAttachment.mimeType`, and `EmlAnalysis` `otherHeaders` and `qrResults`.
 
 ### Removed
 
@@ -116,6 +122,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PlanInfo.start_time`, `PlanInfo.end_time`, `ModuleInfo.start_time` and `ModuleInfo.end_time` (display text). Read `starts_at` and `ends_at`.
 - `FileLimits.file_size` (display text). Read `FileLimits.size_bytes`.
 - `StaticScanOneNoteEmbeddedFile.filesize` (display text). Read `size_bytes`.
+- `Submission.filename`. Read `Submission.file.name`; `file` is `None` for a URL submission.
+- `FileInfo.extension`. Read `declared_extension` and `real_extension`.
+- `MitreResponse.techniques`. Read `MitreResponse.items`.
+- `StringObservable.display`. Read `value`.
+- The behaviour `details` keys `api`, `function`, `Method`, `semanticOperation`, `args` and `processImage`. They repeated `subject`, `operation` and the process image.
 
 ### Added
 
@@ -155,9 +166,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BehaviourExit.exit_code`, `Indicator.return_value`, and `md5`, `sha1` and `download_link` on `CdrSanitizedFileInfo`.
 - `SignatureCheckData` (`signed`, `verified`, the file version facts, `date_signed`, `verification_time`, `signers`, `counter_signers`, `tags`) and `SignatureCheckCertificate`.
 - `BehaviourExitStatus` and `IndicatorOutcome` in `threatzone.types`.
+- `FileInfo.file_type` (wire name `fileType`), the detected file type, for example `PE32`.
+- `ProcessMethod`, the type of `Process.method` and `KillchainProcess.method`.
 
 ### Changed
 
+- `FakeThreatZoneAPI` sends `total` on the MITRE route as the number of `items`.
 - `KillchainDroppedFile.analysis_status` and `KillchainDumpFile.analysis_status` are `not_applicable`, not `None`, when the file has no stored artifact. Their type is the new `KillchainAnalysisStatus`.
 - `ScoreContributor.points` is now `score`.
 - `ScoreBreakdown.verdict` is now `level` (`ThreatLevel | str`). It can differ from `Submission.level`.

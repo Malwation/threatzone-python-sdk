@@ -15,6 +15,11 @@ ProcessOrigin = Literal["sample", "shell"] | str
 """Who started a process: ``sample`` (the submitted sample tree) or ``shell`` (the analyst on
 the guest desktop). A newer server can send another value."""
 
+ProcessMethod = Literal["spawn", "fork", "exec", "adopted"] | str
+"""How a process came into the process tree: ``spawn`` (a new process), ``fork``, ``exec``
+(a new image in the same process) or ``adopted`` (the sandbox added a running process to the
+tree). A newer server can send another value."""
+
 
 class ProcessRef(BaseModel):
     """The process that a row points at."""
@@ -93,8 +98,9 @@ class Process(BaseModel):
     """Working directory at process start. ``None`` when the sandbox did not capture it."""
     image: str | None = None
     """Full path of the process image as the sandbox observed it."""
-    method: str | None = None
-    """Method that created the process (for example ``NtCreateUserProcess``)."""
+    method: ProcessMethod | None = None
+    """How the process came into the process tree. ``None`` when the sandbox did not record
+    it."""
     timestamp: float | None = None
     """Process start time in unix seconds. The value can have a fraction. ``None`` when the
     sandbox did not record it."""

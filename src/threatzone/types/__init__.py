@@ -262,6 +262,7 @@ from .processes import (
     ProcessesResponse,
     ProcessEventItem,
     ProcessEvents,
+    ProcessMethod,
     ProcessNetwork,
     ProcessNetworkItem,
     ProcessOrigin,
@@ -653,6 +654,7 @@ __all__ = [
     "NetworkConfigListResponse",
     # Processes
     "Process",
+    "ProcessMethod",
     "ProcessOrigin",
     "ProcessesResponse",
     "ProcessEventItem",

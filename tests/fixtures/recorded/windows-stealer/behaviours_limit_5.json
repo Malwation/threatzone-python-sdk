@@ -19,13 +19,7 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
@@ -47,13 +41,7 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
@@ -75,13 +63,7 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
@@ -103,13 +85,7 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
@@ -133,10 +109,7 @@
     "ntstatus": "redacted",
     "cmd": "redacted",
     "childPid": 2604,
-    "childImage": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "SPAWN",
-    "Method": "SPAWN"
+    "childImage": "redacted"
    }
   }
  ],

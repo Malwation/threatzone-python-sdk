@@ -247,7 +247,7 @@ def sample_metafields() -> dict[str, list[dict[str, Any]]]:
         ],
         "static": [],
         "cdr": [],
-        "url": [],
+        "url_analysis": [],
         "open_in_browser": [
             {
                 "key": "timeout",
@@ -331,7 +331,7 @@ def sample_submission_list_item(
         "private": False,
         "tags": [{"type": "malware", "value": "trojan"}],
         "reports": [sample_report_status_completed],
-        "mimetype": "application/octet-stream",
+        "mimeType": "application/octet-stream",
         "sizeBytes": 1024,
         "overview": sample_submission_overview,
         "indicators": sample_indicators_rollup,
@@ -370,7 +370,6 @@ def sample_submission(
     return {
         "uuid": "sub-789",
         "type": "file",
-        "filename": "test.exe",
         "url": None,
         "hashes": {
             "md5": "d41d8cd98f00b204e9800998ecf8427e",
@@ -380,8 +379,7 @@ def sample_submission(
         "file": {
             "name": "test.exe",
             "sizeBytes": 1024,
-            "extension": ".exe",
-            "mimetype": "application/octet-stream",
+            "mimeType": "application/octet-stream",
             "isMimetypeChecked": True,
             "entrypoint": None,
             "source": {"type": "upload", "url": None},
@@ -1076,11 +1074,11 @@ def sample_killchain() -> dict[str, Any]:
                 "pidGen": 4,
                 "origin": "sample",
                 "ppid": 800,
-                "processName": "payload.exe",
+                "name": "payload.exe",
                 "image": "C:\\Users\\analyst\\Desktop\\payload.exe",
                 "cmd": "payload.exe --install",
                 "method": "NtCreateUserProcess",
-                "workDir": "C:\\Users\\Public",
+                "cwd": "C:\\Users\\Public",
                 "timestamp": 1790376279.55,
                 "exitTimestamp": 1790376284.1,
                 "events": {
@@ -1338,7 +1336,7 @@ def sample_static_scan_response() -> dict[str, Any]:
     return {
         "submission": "uuid-1",
         "status": "completed",
-        "reportFormat": "exe",
+        "format": "exe",
         "level": "malicious",
         "score": 92.0,
         "fileInfo": {
@@ -1346,8 +1344,8 @@ def sample_static_scan_response() -> dict[str, Any]:
             "sha1": "b" * 40,
             "sha256": "c" * 64,
             "ssdeep": "x",
-            "mime_type": "application/x-dosexec",
-            "file_type": "PE32",
+            "mimeType": "application/x-dosexec",
+            "fileType": "PE32",
             "entropy": 7.1,
             "sizeBytes": 1048576,
         },
@@ -1392,7 +1390,7 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
     return {
         "submission": "uuid-1",
         "status": "completed",
-        "reportFormat": "onenote",
+        "format": "onenote",
         "level": "malicious",
         "score": 88.0,
         "fileInfo": {
@@ -1400,8 +1398,8 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
             "sha1": "b" * 40,
             "sha256": "c" * 64,
             "ssdeep": "x",
-            "mime_type": "application/onenote",
-            "file_type": "OneNote",
+            "mimeType": "application/onenote",
+            "fileType": "OneNote",
             "entropy": 5.2,
             "sizeBytes": 204800,
             "realFilename": "notepad.exe",
@@ -1447,7 +1445,6 @@ def sample_string_facts() -> dict[str, Any]:
                 "kind": "bot-token",
                 "value": _SAMPLE_BOT_TOKEN_URL,
                 "count": 2,
-                "display": _SAMPLE_BOT_TOKEN_URL,
                 "host": "api.telegram.org",
                 "detail": "Telegram",
                 "source": f'url = "{_SAMPLE_BOT_TOKEN_URL}"',
@@ -1457,7 +1454,6 @@ def sample_string_facts() -> dict[str, Any]:
                 "kind": "ip",
                 "value": "192.0.2.10",
                 "count": 1,
-                "display": "192.0.2.10",
                 "host": "192.0.2.10",
                 "detail": None,
                 "source": "connect 192.0.2.10",
@@ -1485,11 +1481,11 @@ def sample_strings_page() -> dict[str, Any]:
         "items": [
             {
                 "value": "IsDebuggerPresent",
-                "from_source": "ascii",
+                "fromSource": "ascii",
                 "blacklist": True,
                 "hint": "anti-debug",
             },
-            {"value": "kernel32.dll", "from_source": "utf16", "blacklist": False, "hint": None},
+            {"value": "kernel32.dll", "fromSource": "utf16", "blacklist": False, "hint": None},
         ],
         "total": 1423,
         "start": 0,
@@ -1523,25 +1519,25 @@ def sample_signature_check_response() -> dict[str, Any]:
 def sample_eml_analysis() -> dict[str, Any]:
     return {
         "headers": {
-            "message_id": "<msg@example>",
+            "messageId": "<msg@example>",
             "subject": "Hello",
             "date": "2024-01-15",
-            "from_email": "alice@example.com",
-            "to_emails": ["bob@example.com"],
-            "cc_emails": [],
-            "bcc_emails": [],
+            "fromEmail": "alice@example.com",
+            "toEmails": ["bob@example.com"],
+            "ccEmails": [],
+            "bccEmails": [],
         },
-        "other_headers": {"X-Mailer": "Outlook"},
+        "otherHeaders": {"X-Mailer": "Outlook"},
         "attachments": [
             {
                 "filename": "doc.pdf",
                 "sizeBytes": 1024,
                 "extension": ".pdf",
-                "mime_type": "application/pdf",
+                "mimeType": "application/pdf",
                 "hash": {"md5": "abcd", "sha1": "efgh", "sha256": "ijkl"},
             }
         ],
-        "qr_results": [{"data": "https://qr.example.com", "filename": "qr.png"}],
+        "qrResults": [{"data": "https://qr.example.com", "filename": "qr.png"}],
         "artifact": "art-1",
     }
 
@@ -1554,7 +1550,6 @@ def sample_eml_analysis_list(sample_eml_analysis: dict[str, Any]) -> list[dict[s
 @pytest.fixture
 def sample_mitre_response() -> dict[str, Any]:
     return {
-        "techniques": ["T1547.001", "T1071.001"],
         "total": 2,
         "page": 1,
         "pageSize": 100,
@@ -1579,7 +1574,6 @@ def sample_mitre_response() -> dict[str, Any]:
 @pytest.fixture
 def sample_mitre_response_with_items() -> dict[str, Any]:
     return {
-        "techniques": ["T1055", "T1547.001", "T9999"],
         "total": 3,
         "page": 1,
         "pageSize": 2,

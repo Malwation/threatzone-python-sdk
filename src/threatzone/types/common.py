@@ -193,8 +193,10 @@ class FileInfo(BaseModel):
     name: str
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes."""
-    extension: str
-    mimetype: str
+    mime_type: str = Field(alias="mimeType")
+    """MIME type of the file."""
+    file_type: str | None = Field(default=None, alias="fileType")
+    """File type that the server detected, for example ``PE32``. ``None`` when not known."""
     is_mimetype_checked: bool = Field(alias="isMimetypeChecked")
     declared_extension: str | None = Field(default=None, alias="declaredExtension")
     real_extension: str | None = Field(default=None, alias="realExtension")

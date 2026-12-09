@@ -22,7 +22,7 @@ from threatzone import ThreatZone
 def main(client: ThreatZone, submission_uuid: str) -> dict[str, list[str]]:
     """Return MITRE techniques, indicator attack codes, and their intersection."""
     mitre = client.get_mitre_techniques(submission_uuid)
-    mitre_techniques: list[str] = list(mitre.techniques)
+    mitre_techniques: list[str] = [item.technique_id for item in mitre.items]
 
     indicator_attack_codes: list[str] = []
     for indicator in client.iter_indicators(submission_uuid):

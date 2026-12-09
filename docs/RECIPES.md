@@ -727,7 +727,8 @@ for technique_id in sorted(layer):
 
 **Notes.**
 
-- `get_mitre_techniques()` is the fast path for just the de-duplicated technique IDs.
+- `get_mitre_techniques()` is the fast path for the matched techniques: one
+  `MitreTechniqueUsage` in `items` for each technique, with its name and tactics.
   Use `get_indicators()` on top if you want the indicator-to-technique edges.
 - `Indicator.attack_codes` uses the dotted MITRE sub-technique notation
   (e.g. `T1003.001`). You can filter the indicator list by a single technique with

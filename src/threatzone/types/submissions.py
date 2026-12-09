@@ -97,7 +97,7 @@ class UrlDownloadSubmission(SubmissionCreated):
     first 16 characters of the sha256."""
     detected_type: str | None = Field(default=None, alias="detectedType")
     """Content-detected file extension. ``None`` when detection found none."""
-    mimetype: str
+    mime_type: str = Field(alias="mimeType")
     """Content-detected MIME type."""
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Size of the fetched file in bytes."""
@@ -209,7 +209,8 @@ class SubmissionListItem(BaseModel):
     private: bool
     tags: list[Tag]
     reports: list[ReportStatus]
-    mimetype: str | None = None
+    mime_type: str | None = Field(default=None, alias="mimeType")
+    """MIME type of the file. ``None`` for a URL submission."""
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes. ``None`` for a URL submission."""
     hashes: Hashes | None = None
@@ -273,10 +274,11 @@ class Submission(BaseModel):
 
     uuid: str
     type: SubmissionType
-    filename: str | None = None
     url: str | None = None
     hashes: Hashes | None = None
     file: FileInfo | None = None
+    """File of a file submission. ``file.name`` is the file name. ``None`` for a URL
+    submission."""
     level: SubmissionLevel
     score: float | None = None
     """Live threat score (0-100), the same value as the web UI shows.

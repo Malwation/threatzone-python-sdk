@@ -13,7 +13,6 @@
    "timestamp": 1795014745,
    "subject": "redacted",
    "details": {
-    "api": "fork",
     "cmdline": "redacted",
     "command": "redacted",
     "envp": [],
@@ -22,10 +21,7 @@
     "new_pid": 6415,
     "cmd": "redacted",
     "childPid": 6415,
-    "childImage": "redacted",
-    "processImage": null,
-    "semanticOperation": "SPAWN",
-    "Method": "fork"
+    "childImage": "redacted"
    }
   },
   {
@@ -41,19 +37,13 @@
    "timestamp": 1795014746.013,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
@@ -69,19 +59,13 @@
    "timestamp": 1795014746.643,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
@@ -97,19 +81,13 @@
    "timestamp": 1795014746.645,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
@@ -125,19 +103,13 @@
    "timestamp": 1795014746.647,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   }
  ],

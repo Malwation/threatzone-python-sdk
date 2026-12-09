@@ -11,11 +11,11 @@
    "pidGen": 91,
    "origin": "sample",
    "ppid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
+   "cwd": "redacted",
    "timestamp": 1795007275.810112,
    "exitTimestamp": null,
    "events": {

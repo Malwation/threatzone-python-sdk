@@ -44,7 +44,6 @@ class MitreResponse(ListEnvelopeFields):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    techniques: list[str]
     attack_version: str | None = Field(default=None, alias="attackVersion")
     """Version of the ATT&CK catalog, for example ``"20.0"``. ``None`` on older servers."""
     domain: AttackDomain | None = None
@@ -52,5 +51,4 @@ class MitreResponse(ListEnvelopeFields):
     ``None`` on older servers."""
     items: list[MitreTechniqueUsage]
     """One entry for each matched technique that is in the ATT&CK catalog, sorted by
-    ``technique_id``. A code that is not in the catalog is in ``techniques`` but not in
-    ``items``, so ``items`` can be shorter than ``techniques``."""
+    ``technique_id``. A matched code that is not in the catalog is not in ``items``."""

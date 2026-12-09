@@ -1,11 +1,4 @@
 {
- "techniques": [
-  "T1005",
-  "T1033",
-  "redacted",
-  "T1041",
-  "T1071"
- ],
  "total": 25,
  "attackVersion": "20.0",
  "domain": "redacted",

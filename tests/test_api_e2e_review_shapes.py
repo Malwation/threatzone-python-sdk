@@ -290,7 +290,7 @@ def _list_item(**overrides: Any) -> dict[str, Any]:
                 "score": 70,
             }
         ],
-        "mimetype": "application/x-msdownload",
+        "mimeType": "application/x-msdownload",
         "sizeBytes": 257536,
         "overview": {
             "status": "completed",
@@ -449,7 +449,7 @@ class TestSubmissionFields:
                 ],
             )
         )
-        assert (submission.filename, submission.hashes, submission.file) == (None, None, None)
+        assert (submission.hashes, submission.file) == (None, None)
         assert {k: e.value for k, e in submission.reports[0].metafields.items()} == {
             "timeout": 180,
             "record_session": True,

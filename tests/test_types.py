@@ -185,8 +185,7 @@ class TestCommonTypes:
             {
                 "name": "x.exe",
                 "sizeBytes": 1024,
-                "extension": ".exe",
-                "mimetype": "application/octet-stream",
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "entrypoint": None,
                 "source": {"type": "upload", "url": None},
@@ -199,8 +198,7 @@ class TestCommonTypes:
         payload: dict[str, Any] = {
             "name": "x.exe",
             "sizeBytes": 1024,
-            "extension": ".exe",
-            "mimetype": "application/octet-stream",
+            "mimeType": "application/octet-stream",
             "isMimetypeChecked": False,
             "entrypoint": {"filename": "main.exe"},
             "source": {"type": "url", "url": "https://example.com/x.exe"},
@@ -289,8 +287,7 @@ class TestCommonTypes:
             {
                 "name": "x.exe",
                 "sizeBytes": 1024,
-                "extension": "exe",
-                "mimetype": "application/octet-stream",
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload", "url": None},
             }
@@ -302,8 +299,7 @@ class TestCommonTypes:
             {
                 "name": "x.exe",
                 "sizeBytes": 1024,
-                "extension": "exe",
-                "mimetype": "application/octet-stream",
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload", "url": None},
                 "history": {
@@ -1132,8 +1128,8 @@ class TestKillchainTypes:
         process = kc.created_processes[0]
         assert isinstance(process, KillchainProcess)
         assert (process.pid, process.pid_gen) == (1508, 4)
-        assert process.process_name == "payload.exe"
-        assert process.work_dir == "C:\\Users\\Public"
+        assert process.name == "payload.exe"
+        assert process.cwd == "C:\\Users\\Public"
         assert process.exit_timestamp == 1790376284.1
         assert process.events.count == 87
         assert process.network.items[0].port == 443
@@ -1161,7 +1157,7 @@ class TestKillchainTypes:
         assert process.pid_gen is None
         assert process.origin is None
         assert process.timestamp is None
-        assert process.work_dir is None
+        assert process.cwd is None
         group = kc.dropped_files[0]
         assert group.pid_gen is None
         dropped = group.files[0]
@@ -1201,7 +1197,7 @@ class TestKillchainTypes:
         first = Killchain.model_validate(sample_killchain)
         dumped = first.model_dump(by_alias=True)
         assert dumped["droppedFiles"][0]["files"][0]["artifactId"] == "65f0aa000000000000000001"
-        assert dumped["createdProcesses"][0]["workDir"] == "C:\\Users\\Public"
+        assert dumped["createdProcesses"][0]["cwd"] == "C:\\Users\\Public"
         assert Killchain.model_validate(dumped) == first
 
     def test_killchain_requires_the_process_lists(self, sample_killchain: dict[str, Any]) -> None:
@@ -1350,7 +1346,7 @@ class TestStaticScanTypes:
     ) -> None:
         resp = StaticScanResponse.model_validate(sample_static_scan_response)
         assert resp.submission == "uuid-1"
-        assert resp.report_format == "exe"
+        assert resp.format == "exe"
         assert resp.level == "malicious"
         assert resp.score == 92.0
         assert resp.file_info is not None
@@ -1439,9 +1435,8 @@ class TestStringFactsTypes:
         assert token.kind == "bot-token"
         assert token.secret is True
         assert token.value == raw["value"]
-        assert token.display == raw["value"]
         assert token.source == raw["source"]
-        assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.display
+        assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.value
         assert token.host == "api.telegram.org"
         assert token.detail == "Telegram"
         assert ip.secret is False
@@ -1519,7 +1514,7 @@ class TestEmlTypes:
         assert att.hash["md5"] == "abcd"
 
     def test_eml_qr_result(self, sample_eml_analysis: dict[str, Any]) -> None:
-        qr = EmlAnalysisQrResult.model_validate(sample_eml_analysis["qr_results"][0])
+        qr = EmlAnalysisQrResult.model_validate(sample_eml_analysis["qrResults"][0])
         assert qr.data.startswith("https://")
 
     def test_eml_analysis(self, sample_eml_analysis: dict[str, Any]) -> None:
@@ -1533,14 +1528,12 @@ class TestMitreTypes:
     def test_mitre_response(self, sample_mitre_response: dict[str, Any]) -> None:
         m = MitreResponse.model_validate(sample_mitre_response)
         assert m.total == 2
-        assert m.techniques[0] == "T1547.001"
-        assert [item.technique_id for item in m.items] == m.techniques
+        assert [item.technique_id for item in m.items] == ["T1547.001", "T1071.001"]
 
     def test_mitre_response_items(self, sample_mitre_response_with_items: dict[str, Any]) -> None:
         m = MitreResponse.model_validate(sample_mitre_response_with_items)
         assert m.items is not None
         assert len(m.items) == 2
-        assert len(m.items) < len(m.techniques)
         first = m.items[0]
         assert isinstance(first, MitreTechniqueUsage)
         assert first.technique_id == "T1055"
@@ -1942,6 +1935,7 @@ class TestConfigTypes:
         m = Metafields.model_validate(sample_metafields)
         assert len(m.sandbox) == 1
         assert len(m.open_in_browser) == 1
+        assert m.url_analysis == []
 
     def test_environment_option(self, sample_environments: list[dict[str, Any]]) -> None:
         env = EnvironmentOption.model_validate(sample_environments[0])
@@ -3294,7 +3288,7 @@ class TestUrlDownloadTypes:
                 "message": "Submission created successfully",
                 "filename": "setup.exe",
                 "detectedType": "exe",
-                "mimetype": "application/vnd.microsoft.portable-executable",
+                "mimeType": "application/vnd.microsoft.portable-executable",
                 "sizeBytes": 123456,
                 "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "finalUrl": "https://cdn.example.com/setup.exe",

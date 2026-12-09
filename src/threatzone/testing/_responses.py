@@ -133,8 +133,8 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
     return {
         "name": state.filename,
         "sizeBytes": 1024,
-        "extension": extension,
-        "mimetype": "application/octet-stream",
+        "mimeType": "application/octet-stream",
+        "fileType": None,
         "isMimetypeChecked": True,
         "declaredExtension": extension,
         "realExtension": extension,
@@ -235,7 +235,6 @@ def _submission_payload(state: SubmissionState) -> dict[str, Any]:
         **_lifecycle_fields(state),
         "uuid": state.uuid,
         "type": state.type,
-        "filename": state.filename if state.type == "file" else None,
         "url": state.url if state.type == "url" else None,
         "hashes": _hashes_for(state) if state.type == "file" else None,
         "file": _file_info_for(state) if state.type == "file" else None,
@@ -328,7 +327,7 @@ def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
         "private": state.private,
         "tags": [dict(tag) for tag in _TAGS],
         "reports": _report_statuses(state),
-        "mimetype": "application/octet-stream" if state.type == "file" else None,
+        "mimeType": "application/octet-stream" if state.type == "file" else None,
         "sizeBytes": 1024 if state.type == "file" else None,
         "overview": _submission_overview(state),
         "indicators": _indicator_rollup(state),
@@ -382,7 +381,7 @@ def build_url_download_submission(
             "sha256": state.sha256,
             "filename": state.filename,
             "detectedType": state.filename.rsplit(".", 1)[-1] if "." in state.filename else None,
-            "mimetype": mimetype,
+            "mimeType": mimetype,
             "sizeBytes": len(FAKE_URL_DOWNLOAD_BYTES),
             "finalUrl": final_url,
             "tlsError": None,
@@ -855,17 +854,17 @@ def build_eml_analysis(state: SubmissionState) -> list[EmlAnalysis]:
         return []
     payload: dict[str, Any] = {
         "headers": {
-            "message_id": "<test@example.com>",
+            "messageId": "<test@example.com>",
             "subject": "Test phishing",
             "date": "2024-01-01T00:00:00Z",
-            "from_email": "attacker@example.com",
-            "to_emails": ["victim@example.com"],
-            "cc_emails": [],
-            "bcc_emails": [],
+            "fromEmail": "attacker@example.com",
+            "toEmails": ["victim@example.com"],
+            "ccEmails": [],
+            "bccEmails": [],
         },
-        "other_headers": {},
+        "otherHeaders": {},
         "attachments": [],
-        "qr_results": [],
+        "qrResults": [],
         "artifact": state.artifact_ids[0] if state.artifact_ids else "artifact-0",
     }
     return [EmlAnalysis.model_validate(payload)]
@@ -916,8 +915,7 @@ def build_mitre_response(state: SubmissionState) -> MitreResponse:
     the small catalog of the fake, as a server leaves out codes that are not in its catalog."""
     return MitreResponse.model_validate(
         {
-            **all_rows(_mitre_items(state), total=len(state.mitre_techniques)),
-            "techniques": list(state.mitre_techniques),
+            **all_rows(_mitre_items(state)),
             "attackVersion": "20.0",
             "domain": "enterprise",
         }
@@ -930,7 +928,7 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
         {
             "submission": state.uuid,
             "status": "completed",
-            "reportFormat": "exe",
+            "format": "exe",
             "level": state.level,
             "score": 92.0,
             "fileInfo": {
@@ -938,8 +936,8 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
                 "sha1": "0" * 40,
                 "sha256": state.sha256,
                 "ssdeep": "3:aaaa:aaaa",
-                "mime_type": "application/x-dosexec",
-                "file_type": "PE32",
+                "mimeType": "application/x-dosexec",
+                "fileType": "PE32",
                 "entropy": 7.1,
                 "sizeBytes": 1048576,
                 "realFilename": None,
@@ -968,18 +966,18 @@ _FAKE_BOT_TOKEN_URL = (
 )
 
 _FAKE_STRING_ITEMS: tuple[dict[str, Any], ...] = (
-    {"value": "IsDebuggerPresent", "from_source": "ascii", "blacklist": True, "hint": "anti-debug"},
-    {"value": "kernel32.dll", "from_source": "ascii", "blacklist": False, "hint": None},
-    {"value": "VirtualAlloc", "from_source": "ascii", "blacklist": False, "hint": None},
+    {"value": "IsDebuggerPresent", "fromSource": "ascii", "blacklist": True, "hint": "anti-debug"},
+    {"value": "kernel32.dll", "fromSource": "ascii", "blacklist": False, "hint": None},
+    {"value": "VirtualAlloc", "fromSource": "ascii", "blacklist": False, "hint": None},
     {
         "value": f'url = "{_FAKE_BOT_TOKEN_URL}"',
-        "from_source": "utf16",
+        "fromSource": "utf16",
         "blacklist": False,
         "hint": None,
     },
     {
         "value": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
-        "from_source": "ascii",
+        "fromSource": "ascii",
         "blacklist": True,
         "hint": "persistence",
     },
@@ -999,7 +997,6 @@ def build_static_scan_string_facts(state: SubmissionState) -> StringFacts:
                     "kind": "bot-token",
                     "value": _FAKE_BOT_TOKEN_URL,
                     "count": 1,
-                    "display": _FAKE_BOT_TOKEN_URL,
                     "host": "api.telegram.org",
                     "detail": "Telegram",
                     "source": _FAKE_STRING_ITEMS[3]["value"],
@@ -1009,7 +1006,6 @@ def build_static_scan_string_facts(state: SubmissionState) -> StringFacts:
                     "kind": "registry",
                     "value": _FAKE_STRING_ITEMS[4]["value"],
                     "count": 1,
-                    "display": _FAKE_STRING_ITEMS[4]["value"],
                     "host": None,
                     "detail": None,
                     "source": _FAKE_STRING_ITEMS[4]["value"],
@@ -1146,7 +1142,7 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 "cmd": "C:\\Users\\test\\malware.exe",
                 "cwd": "C:\\Users\\test",
                 "image": "C:\\Users\\test\\malware.exe",
-                "method": "NtCreateUserProcess",
+                "method": "spawn",
                 "timestamp": 1700000000.25,
                 "exitTimestamp": None,
                 "network": {
@@ -1208,11 +1204,11 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                     "pidGen": 0,
                     "origin": "sample",
                     "ppid": 1,
-                    "processName": "malware.exe",
+                    "name": "malware.exe",
                     "image": "C:\\Users\\test\\malware.exe",
                     "cmd": "C:\\Users\\test\\malware.exe",
-                    "method": "NtCreateUserProcess",
-                    "workDir": "C:\\Users\\test",
+                    "method": "spawn",
+                    "cwd": "C:\\Users\\test",
                     "timestamp": 1700000000.25,
                     "exitTimestamp": None,
                     "events": {
@@ -2960,7 +2956,7 @@ def build_metafields() -> Metafields:
             "sandbox": sandbox_options,
             "static": static_options,
             "cdr": [],
-            "url": [],
+            "url_analysis": [],
             "open_in_browser": [],
         }
     )
@@ -2973,7 +2969,7 @@ def build_metafields_for(scan_type: str) -> list[MetafieldOption]:
         "sandbox": metafields.sandbox,
         "static": metafields.static,
         "cdr": metafields.cdr,
-        "url": metafields.url,
+        "url": metafields.url_analysis,
         "open_in_browser": metafields.open_in_browser,
     }
     return mapping.get(scan_type, [])

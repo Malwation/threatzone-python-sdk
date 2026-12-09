@@ -112,7 +112,6 @@
  ],
  "createdAt": "2026-11-18T13:13:36.757Z",
  "updatedAt": "2026-11-18T13:18:31.981Z",
- "filename": "redacted",
  "hashes": {
   "md5": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -121,11 +120,10 @@
  "file": {
   "name": "redacted",
   "sizeBytes": 2595690,
-  "extension": "zip",
   "declaredExtension": "zip",
   "realExtension": "zip",
   "isMimetypeMismatched": false,
-  "mimetype": "redacted",
+  "mimeType": "redacted",
   "isMimetypeChecked": true,
   "entrypoint": {
    "filename": "redacted"

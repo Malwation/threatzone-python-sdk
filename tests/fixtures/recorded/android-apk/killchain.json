@@ -11,11 +11,11 @@
    "pidGen": 1,
    "origin": "sample",
    "ppid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "fork",
-   "workDir": "",
+   "cwd": "",
    "timestamp": 1795014745,
    "exitTimestamp": null,
    "events": {

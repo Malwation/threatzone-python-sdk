@@ -1229,7 +1229,7 @@ class TestAsyncReportEnvelopes:
             async with AsyncThreatZone(api_key=api_key) as client:
                 res = await client.get_static_scan_results("sub-789")
         assert isinstance(res, StaticScanResponse)
-        assert res.report_format == "exe"
+        assert res.format == "exe"
         assert _call_url(mock).endswith("/submissions/sub-789/static-scan")
 
     async def test_get_static_scan_results_409(self, api_key: str) -> None:
@@ -1412,7 +1412,7 @@ class TestAsyncDynamicReport:
                 killchain = await client.get_killchain("sub-789")
         assert isinstance(killchain, Killchain)
         assert _call_url(mock).endswith("/submissions/sub-789/killchain")
-        assert killchain.created_processes[0].work_dir == "C:\\Users\\Public"
+        assert killchain.created_processes[0].cwd == "C:\\Users\\Public"
 
     async def test_get_killchain_409(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(409, _409_body()))
@@ -3093,7 +3093,7 @@ URL_DOWNLOAD_CREATED = {
     **CREATED,
     "filename": "setup.exe",
     "detectedType": "exe",
-    "mimetype": "application/vnd.microsoft.portable-executable",
+    "mimeType": "application/vnd.microsoft.portable-executable",
     "sizeBytes": 123456,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "finalUrl": "https://cdn.example.com/setup.exe",
@@ -3416,7 +3416,7 @@ class TestAsyncPublicApi395Parameters:
             "message": "Submission created successfully",
             "sha256": "a" * 64,
             "filename": "a.exe",
-            "mimetype": "application/x-dosexec",
+            "mimeType": "application/x-dosexec",
             "sizeBytes": 10,
             "finalUrl": "https://example.com/a.exe",
             "dynamicSkipped": None,

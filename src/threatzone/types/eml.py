@@ -14,13 +14,13 @@ class EmlAnalysisHeaders(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    message_id: str
+    message_id: str = Field(alias="messageId")
     subject: str
     date: str
-    from_email: str
-    to_emails: list[str]
-    cc_emails: list[str]
-    bcc_emails: list[str]
+    from_email: str = Field(alias="fromEmail")
+    to_emails: list[str] = Field(alias="toEmails")
+    cc_emails: list[str] = Field(alias="ccEmails")
+    bcc_emails: list[str] = Field(alias="bccEmails")
 
 
 class EmlAnalysisAttachment(BaseModel):
@@ -32,7 +32,7 @@ class EmlAnalysisAttachment(BaseModel):
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Attachment size in bytes."""
     extension: str
-    mime_type: str
+    mime_type: str = Field(alias="mimeType")
     hash: dict[str, str]
 
 
@@ -51,7 +51,8 @@ class EmlAnalysis(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     headers: EmlAnalysisHeaders
-    other_headers: dict[str, str]
+    other_headers: dict[str, str] = Field(alias="otherHeaders")
+    """Other headers of the email. The keys are the header names as written."""
     attachments: list[EmlAnalysisAttachment]
-    qr_results: list[EmlAnalysisQrResult]
+    qr_results: list[EmlAnalysisQrResult] = Field(alias="qrResults")
     artifact: str = Field(alias="artifact")

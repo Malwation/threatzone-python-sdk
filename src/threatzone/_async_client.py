@@ -1513,15 +1513,16 @@ class AsyncThreatZone:
 
     async def get_mitre_techniques(self, uuid: str) -> MitreResponse:
         """
-        Get matched MITRE ATT&CK technique IDs for a submission.
+        Get the matched MITRE ATT&CK techniques of a submission.
 
         Args:
             uuid: Submission UUID.
 
         Returns:
-            MITRE response with the matched technique IDs, the total count and ``items``:
-            one ``MitreTechniqueUsage`` (name, tactic IDs, score, verdict chain flag and
-            indicator IDs) for each matched technique that is in the ATT&CK catalog.
+            MITRE response in the list envelope. ``items`` has one ``MitreTechniqueUsage``
+            (technique ID, name, tactic IDs, score, verdict chain flag and indicator IDs) for
+            each matched technique that is in the ATT&CK catalog. ``total`` is the number of
+            items.
         """
         return await self._page(f"/submissions/{uuid}/mitre", None, MitreResponse)
 
@@ -1530,7 +1531,7 @@ class AsyncThreatZone:
         Get static analysis results for a submission.
 
         The response is a per-submission static analysis report, discriminated
-        by ``reportFormat``. Format-specific keys (e.g. ``peExeSections``,
+        by ``format``. Format-specific keys (e.g. ``peExeSections``,
         ``apkInfo``) are inlined at the top level and preserved on
         ``.model_extra``.
 
@@ -1566,7 +1567,7 @@ class AsyncThreatZone:
         """
         Get the observables and facts that the UI shows for the extracted strings.
 
-        Observable ``value``, ``display`` and ``source`` contain the full text.
+        Observable ``value`` and ``source`` contain the full text.
         ``secret`` is a label for filters only. The SDK does not mask values.
         This is a heavy route: each API token can send 30 heavy-route requests
         each minute.

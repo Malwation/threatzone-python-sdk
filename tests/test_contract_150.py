@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import inspect
+import json
 import re
 import types
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Union, get_args, get_origin
 
 import pytest
@@ -53,6 +55,7 @@ from threatzone.types import (
     DnsQuery,
     DynamicSession,
     DynamicVerdictBrief,
+    EmlAnalysis,
     EmlAnalysisAttachment,
     EnvironmentOption,
     ExtractedConfig,
@@ -67,10 +70,13 @@ from threatzone.types import (
     Killchain,
     KillchainDroppedFile,
     KillchainDumpFile,
+    KillchainProcess,
     MediaFile,
     MetafieldEntry,
     MetafieldMap,
     MetafieldOption,
+    Metafields,
+    MitreResponse,
     ModuleInfo,
     NetworkEndpoint,
     NetworkExfilRequest,
@@ -82,6 +88,8 @@ from threatzone.types import (
     NetworkThreatTls,
     OverviewSummary,
     PlanInfo,
+    Process,
+    ProcessMethod,
     ProcessNetworkItem,
     ProcessRef,
     ReportStatus,
@@ -95,6 +103,9 @@ from threatzone.types import (
     StaticScanFileInfo,
     StaticScanOneNoteEmbeddedFile,
     StaticScanResponse,
+    StringItem,
+    StringObservable,
+    StringsPage,
     Submission,
     SubmissionListItem,
     SubmissionOverview,
@@ -1306,3 +1317,212 @@ class TestUnits:
             }
         )
         assert (tls.ja3s_hash, tls.ja3s_string) == (None, None)
+
+
+# Scan-type map keys are snake scan-type IDs (D-108), not DTO field names.
+_SCAN_TYPE_KEYS: dict[type[BaseModel], set[str]] = {Metafields: {"url_analysis", "open_in_browser"}}
+
+
+class TestNames:
+    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    def test_wire_names_are_camel_case(self, model: type[BaseModel]) -> None:
+        exempt = _SCAN_TYPE_KEYS.get(model, set())
+        bad = [
+            n
+            for n, f in model.model_fields.items()
+            if "_" in n.strip("_")
+            and (f.alias is None or "_" in f.alias)
+            and (f.alias or n) not in exempt
+        ]
+        assert bad == []
+
+    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    def test_no_mimetype_spelling(self, model: type[BaseModel]) -> None:
+        bad = [
+            f.alias or n
+            for n, f in model.model_fields.items()
+            if (f.alias or n) in {"mimetype", "mime_type", "file_type"}
+        ]
+        assert bad == []
+
+    def test_file_info_names(self) -> None:
+        assert {"mime_type", "file_type", "size_bytes"} <= set(FileInfo.model_fields)
+        assert {"mimetype", "extension"}.isdisjoint(FileInfo.model_fields)
+        assert "filename" not in Submission.model_fields
+
+    def test_file_info_reads_camel_case_keys(self) -> None:
+        info = FileInfo.model_validate(
+            {
+                "name": "a.exe",
+                "mimeType": "application/x-dosexec",
+                "fileType": "PE32",
+                "isMimetypeChecked": True,
+                "source": {"type": "upload"},
+            }
+        )
+        assert (info.mime_type, info.file_type) == ("application/x-dosexec", "PE32")
+        assert (
+            FileInfo.model_validate(
+                {
+                    "name": "a",
+                    "mimeType": "x",
+                    "isMimetypeChecked": False,
+                    "source": {"type": "upload"},
+                }
+            ).file_type
+            is None
+        )
+
+    def test_list_item_and_url_download_mime_type(self) -> None:
+        assert SubmissionListItem.model_fields["mime_type"].alias == "mimeType"
+        assert UrlDownloadSubmission.model_fields["mime_type"].alias == "mimeType"
+
+    def test_static_scan_format(self) -> None:
+        assert StaticScanResponse.model_fields["format"].alias in (None, "format")
+        assert "report_format" not in StaticScanResponse.model_fields
+
+    def test_static_scan_file_info_names(self) -> None:
+        info = StaticScanFileInfo.model_validate({"mimeType": "text/plain", "fileType": "ASCII"})
+        assert (info.mime_type, info.file_type) == ("text/plain", "ASCII")
+
+    def test_mitre_has_no_techniques_copy(self) -> None:
+        assert "techniques" not in MitreResponse.model_fields
+
+    def test_killchain_process_names(self) -> None:
+        assert {"name", "cwd"} <= set(KillchainProcess.model_fields)
+        assert {"process_name", "work_dir"}.isdisjoint(KillchainProcess.model_fields)
+
+    def test_process_method_is_open(self) -> None:
+        assert set(get_args(get_args(ProcessMethod)[0])) == {"spawn", "fork", "exec", "adopted"}
+        assert Process.model_fields["method"].annotation == ProcessMethod | None
+        assert KillchainProcess.model_fields["method"].annotation == ProcessMethod | None
+
+    def test_eml_keys_are_camel_case(self) -> None:
+        eml = EmlAnalysis.model_validate(
+            {
+                "headers": {
+                    "messageId": "<m@example.org>",
+                    "subject": "s",
+                    "date": "d",
+                    "fromEmail": "a@example.org",
+                    "toEmails": ["b@example.org"],
+                    "ccEmails": [],
+                    "bccEmails": [],
+                },
+                "otherHeaders": {"X-Mailer": "Outlook"},
+                "attachments": [
+                    {
+                        "filename": "a.pdf",
+                        "sizeBytes": 1,
+                        "extension": "pdf",
+                        "mimeType": "application/pdf",
+                        "hash": {},
+                    }
+                ],
+                "qrResults": [],
+                "artifact": "art-1",
+            }
+        )
+        assert eml.headers.message_id == "<m@example.org>"
+        assert eml.other_headers == {"X-Mailer": "Outlook"}
+        assert eml.attachments[0].mime_type == "application/pdf"
+
+    def test_string_names(self) -> None:
+        assert StringItem.model_fields["from_source"].alias == "fromSource"
+        assert "display" not in StringObservable.model_fields
+        assert "items_count" not in StringsPage.model_fields
+
+    def test_metafield_scan_type_keys(self) -> None:
+        assert Metafields.model_fields["open_in_browser"].alias is None
+        assert Metafields.model_fields["url_analysis"].alias == "url_analysis"
+        assert "url" not in Metafields.model_fields
+
+    def test_fake_sends_new_names(self, fake_api: FakeThreatZoneAPI) -> None:
+        uuid = fake_api.default_uuid
+        with fake_api.as_httpx_client() as http:
+            http.headers["Authorization"] = "Bearer test-key"
+
+            def get(path: str) -> Any:
+                return http.get(f"https://fake.threat.zone/public-api{path}").json()
+
+            self._check_fake_payloads(uuid, get)
+
+    def _check_fake_payloads(self, uuid: str, get: Callable[[str], Any]) -> None:
+        detail = get(f"/submissions/{uuid}")
+        assert "filename" not in detail
+        assert "mimeType" in detail["file"]
+        assert {"mimetype", "extension"}.isdisjoint(detail["file"])
+        listed = get("/submissions")["items"][0]
+        assert "mimeType" in listed and "mimetype" not in listed
+        assert "techniques" not in get(f"/submissions/{uuid}/mitre")
+        process = get(f"/submissions/{uuid}/killchain")["createdProcesses"][0]
+        assert {"name", "cwd"} <= set(process) and process["method"] == "spawn"
+        assert {"processName", "workDir"}.isdisjoint(process)
+        assert all(p["method"] == "spawn" for p in get(f"/submissions/{uuid}/processes")["items"])
+        metafields = get("/config/metafields")
+        assert {"url_analysis", "open_in_browser"} <= set(metafields)
+        assert "url" not in metafields
+
+    def test_fake_static_scan_uses_format(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        static = sync_client.create_static_submission(b"PE")
+        scan = sync_client.get_static_scan_results(static.uuid)
+        assert scan.format == "exe"
+        assert scan.file_info is not None
+        assert (scan.file_info.mime_type, scan.file_info.file_type) == (
+            "application/x-dosexec",
+            "PE32",
+        )
+        with fake_api.as_httpx_client() as http:
+            http.headers["Authorization"] = "Bearer test-key"
+            base = f"https://fake.threat.zone/public-api/submissions/{static.uuid}/static-scan"
+            raw = http.get(base).json()
+            facts = http.get(f"{base}/string-facts").json()
+            strings = http.get(f"{base}/strings/items").json()
+        assert raw["format"] == "exe" and "reportFormat" not in raw
+        assert {"mimeType", "fileType"} <= set(raw["fileInfo"])
+        assert facts["observables"] and all("display" not in o for o in facts["observables"])
+        assert strings["items"] and all("fromSource" in item for item in strings["items"])
+        page = sync_client.get_static_scan_strings_page(static.uuid)
+        assert page.items and page.items[0].from_source == "ascii"
+
+    def test_client_parses_fake_new_names(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        uuid = fake_api.default_uuid
+        submission = sync_client.get_submission(uuid)
+        assert submission.file is not None and submission.file.mime_type
+        killchain = sync_client.get_killchain(uuid)
+        assert killchain.created_processes[0].name
+        metafields = sync_client.get_metafields()
+        assert isinstance(metafields, Metafields)
+        assert metafields.url_analysis == [] and metafields.open_in_browser == []
+
+    async def test_async_client_parses_fake_new_names(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        uuid = fake_api.default_uuid
+        submission = await async_client.get_submission(uuid)
+        assert submission.file is not None and submission.file.mime_type
+        killchain = await async_client.get_killchain(uuid)
+        assert killchain.created_processes[0].cwd == "C:\\Users\\test"
+        metafields = await async_client.get_metafields()
+        assert isinstance(metafields, Metafields)
+        assert metafields.url_analysis == []
+
+    def test_behaviour_details_have_no_copies(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        copies = {"api", "function", "Method", "semanticOperation", "args", "processImage"}
+        recorded = Path(__file__).parent / "fixtures" / "recorded"
+        rows = [
+            row
+            for path in sorted(recorded.glob("*/behaviours_limit_5.json"))
+            for row in json.loads(path.read_text())["items"]
+        ]
+        events = sync_client.get_behaviours(fake_api.default_uuid).items
+        assert rows and events
+        assert all(copies.isdisjoint(row["details"]) for row in rows)
+        assert all(copies.isdisjoint(event.details) for event in events)

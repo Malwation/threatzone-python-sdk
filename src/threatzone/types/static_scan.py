@@ -4,7 +4,7 @@ Mirrors the `static-scan.response.dto.ts` DTO in the Threat.Zone Public API.
 
 The `/static-scan` response is a per-format discriminated singleton (not an
 items envelope). Common fields are always present; format-specific keys are
-inlined at the top level and selected by ``reportFormat``, so the response
+inlined at the top level and selected by ``format``, so the response
 model preserves unknown keys (``extra="allow"``) — access them via
 ``.model_extra``.
 """
@@ -43,8 +43,8 @@ class StaticScanFileInfo(BaseModel):
     sha1: str | None = None
     sha256: str | None = None
     ssdeep: str | None = None
-    mime_type: str | None = None
-    file_type: str | None = None
+    mime_type: str | None = Field(default=None, alias="mimeType")
+    file_type: str | None = Field(default=None, alias="fileType")
     entropy: float | None = None
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes."""
@@ -96,10 +96,10 @@ class StaticScanDieResult(BaseModel):
 
 
 class StaticScanResponse(BaseModel):
-    """Per-submission static analysis report, discriminated by ``reportFormat``.
+    """Per-submission static analysis report, discriminated by ``format``.
 
     ``extra="allow"`` preserves the inlined per-format keys (``peExeSections``,
-    ``apkInfo``, ``elfHeader``, ...) which vary by ``reportFormat``; access them
+    ``apkInfo``, ``elfHeader``, ...) which vary by ``format``; access them
     via ``.model_extra``. This mirrors the live DTO's ``additionalProperties:true``
     behavior for the format-specific sections.
     """
@@ -108,7 +108,8 @@ class StaticScanResponse(BaseModel):
 
     submission: str
     status: str
-    report_format: str = Field(alias="reportFormat")
+    format: str
+    """Report format, for example ``exe``, ``apk`` or ``elf``."""
     level: ThreatLevel | str
     score: float
     file_info: StaticScanFileInfo | None = Field(default=None, alias="fileInfo")
@@ -133,7 +134,7 @@ class StaticScanResponse(BaseModel):
 class StringObservable(BaseModel):
     """An observable found in the extracted strings.
 
-    ``value``, ``display`` and ``source`` always contain the full text. The
+    ``value`` and ``source`` always contain the full text. The
     ``secret`` flag is a label for filters only; the SDK does not mask values.
     """
 
@@ -142,7 +143,6 @@ class StringObservable(BaseModel):
     kind: StringObservableKind
     value: str
     count: int
-    display: str
     host: str | None = None
     detail: str | None = None
     source: str
@@ -179,7 +179,8 @@ class StringItem(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     value: str
-    from_source: str
+    from_source: str = Field(alias="fromSource")
+    """Where the engine found the string, for example ``ascii`` or ``utf16``."""
     blacklist: bool
     hint: str | None = None
 

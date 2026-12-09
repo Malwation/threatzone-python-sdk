@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .processes import ProcessEvents, ProcessNetwork, ProcessOrigin
+from .processes import ProcessEvents, ProcessMethod, ProcessNetwork, ProcessOrigin
 
 KillchainAnalysisStatus = (
     Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped", "not_applicable"] | str
@@ -41,13 +41,15 @@ class KillchainProcess(BaseModel):
     origin: ProcessOrigin | None = None
     """Who started the process. ``None`` on reports that do not record it."""
     ppid: int
-    process_name: str | None = Field(default=None, alias="processName")
+    name: str | None = None
+    """Process name. The same value as ``Process.name``."""
     image: str | None = None
     """Full path of the process image."""
     cmd: str | None = None
-    method: str | None = None
-    """Method that created the process (for example ``NtCreateUserProcess``)."""
-    work_dir: str | None = Field(default=None, alias="workDir")
+    method: ProcessMethod | None = None
+    """How the process came into the process tree. ``None`` when the sandbox did not record
+    it."""
+    cwd: str | None = None
     """Working directory at process start. The same value as ``Process.cwd``. ``None`` when the
     sandbox did not capture it."""
     timestamp: float | None = None

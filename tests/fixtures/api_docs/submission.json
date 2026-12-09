@@ -1,7 +1,6 @@
 {
   "uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "type": "file",
-  "filename": "malware_sample.exe",
   "hashes": {
     "md5": "d41d8cd98f00b204e9800998ecf8427e",
     "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
@@ -10,11 +9,10 @@
   "file": {
     "name": "malware_sample.exe",
     "sizeBytes": 245760,
-    "extension": "exe",
     "declaredExtension": "exe",
     "realExtension": "exe",
     "isMimetypeMismatched": false,
-    "mimetype": "application/x-dosexec",
+    "mimeType": "application/x-dosexec",
     "isMimetypeChecked": true,
     "entrypoint": null,
     "source": {

@@ -566,7 +566,7 @@ URL_DOWNLOAD_SUBMISSION_BODY = {
     "message": "Submission created",
     "filename": "setup.exe",
     "detectedType": "exe",
-    "mimetype": "application/vnd.microsoft.portable-executable",
+    "mimeType": "application/vnd.microsoft.portable-executable",
     "sizeBytes": 4,
     "sha256": "ab" * 32,
     "finalUrl": "https://example.org/setup.exe",

@@ -13,14 +13,14 @@ from threatzone.types import MitreResponse
 
 
 def test_mitre_techniques_returned(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    """``get_mitre_techniques`` returns the de-duplicated technique list."""
+    """``get_mitre_techniques`` returns one item for each matched technique."""
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
 
     mitre = sync_client.get_mitre_techniques(created.uuid)
     assert isinstance(mitre, MitreResponse)
-    assert mitre.total == len(mitre.techniques)
-    assert "T1055" in mitre.techniques
+    assert mitre.total == len(mitre.items)
+    assert "T1055" in {item.technique_id for item in mitre.items}
 
 
 def test_build_technique_to_indicator_map(
@@ -51,13 +51,13 @@ def test_filter_indicators_by_attack_code(
         assert "T1547.001" in indicator.attack_codes
 
 
-def test_mitre_total_matches_techniques_length(
+def test_mitre_total_matches_items_length(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    """``MitreResponse.total`` equals the length of the ``techniques`` list."""
+    """``MitreResponse.total`` equals the length of the ``items`` list."""
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
 
     mitre = sync_client.get_mitre_techniques(created.uuid)
-    assert mitre.total == len(mitre.techniques)
+    assert mitre.total == len(mitre.items)
     assert mitre.total >= 3

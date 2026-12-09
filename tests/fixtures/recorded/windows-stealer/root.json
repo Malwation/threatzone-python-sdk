@@ -133,7 +133,6 @@
  ],
  "createdAt": "2026-11-18T15:09:59.246Z",
  "updatedAt": "2026-11-18T15:15:02.021Z",
- "filename": "redacted",
  "hashes": {
   "md5": "11111111111111111111111111111111",
   "sha1": "2222222222222222222222222222222222222222",
@@ -142,11 +141,10 @@
  "file": {
   "name": "redacted",
   "sizeBytes": 3592920,
-  "extension": "exe",
   "declaredExtension": "exe",
   "realExtension": "exe",
   "isMimetypeMismatched": false,
-  "mimetype": "redacted",
+  "mimeType": "redacted",
   "isMimetypeChecked": true,
   "entrypoint": null,
   "source": {

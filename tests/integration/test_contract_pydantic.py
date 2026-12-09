@@ -140,7 +140,12 @@ def test_mitre_items_contract(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
     created = sync_client.create_sandbox_submission(b"PE")
     mitre = sync_client.get_mitre_techniques(created.uuid)
     assert mitre.items is not None
-    assert [item.technique_id for item in mitre.items] == sorted(mitre.techniques)
+    assert [item.technique_id for item in mitre.items] == [
+        "T1055",
+        "T1059.001",
+        "T1112",
+        "T1547.001",
+    ]
     by_id = {item.technique_id: item for item in mitre.items}
     injection = by_id["T1055"]
     assert injection.name == "Process Injection"
@@ -162,9 +167,8 @@ def test_mitre_items_leave_out_codes_outside_the_catalog(
     fake_api.register_sample(sha256="e" * 64, mitre_techniques=["T1055", "T9999"])
     created = sync_client.create_sandbox_submission(b"PE")
     mitre = sync_client.get_mitre_techniques(created.uuid)
-    assert mitre.techniques == ["T1055", "T9999"]
-    assert mitre.items is not None
     assert [item.technique_id for item in mitre.items] == ["T1055"]
+    assert mitre.total == 1
 
 
 def test_artifact_analysis_and_jobs_contract(
