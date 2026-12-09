@@ -226,6 +226,26 @@ def page_params(*, page: int | None, page_size: int | None, **filters: object) -
     return _drop_unset({**filters, "page": page, "pageSize": page_size})
 
 
+def artifact_params(
+    *,
+    source: str | None,
+    type: Sequence[str] | None,
+    analysis_status: Sequence[str] | None,
+    page: int | None,
+    page_size: int | None,
+) -> dict[str, Any]:
+    """Build the ``/artifacts`` parameters. Unset parameters are left out."""
+    return _drop_unset(
+        {
+            "source": source,
+            "type": _join("type", type),
+            "analysisStatus": _join("analysis_status", analysis_status),
+            "page": page,
+            "pageSize": page_size,
+        }
+    )
+
+
 def _date(value: datetime | str | None) -> str | None:
     if not value:
         return None

@@ -467,6 +467,19 @@ for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, page
     for job in client.get_artifact_jobs(uuid, artifact.id):
         print(job.engine_type, job.status, job.error_code)  # error_code: JOB_FAILED, ...
 
+# Memory dumps that no engine analysed, and the process regions each dump came from.
+for dump in client.iter_artifacts(uuid, type=["memory_dump"], analysis_status=["not_analyzed"]):
+    print(dump.filename, dump.analysis_reason, [(o.pid, o.offset_start) for o in dump.dump_origins])
+
+# Join artifact IDs from YARA rules, IoCs, the kill chain and configurations. The SDK reads
+# the artifacts once per client; read the index after the submission is finalized.
+artifacts = client.artifact_index(uuid)
+for rule in client.iter_yara_rules(uuid, level="malicious"):
+    print(rule.rule, rule.tag, rule.family, [artifacts[a].filename for a in rule.artifacts])
+for config in client.iter_extracted_configs(uuid):
+    print(config.family, config.config_hash, [c2.raw for c2 in config.c2s])
+one = client.get_artifact(uuid, next(iter(artifacts)))
+
 # The generated YARA rule of one artifact. The first call starts the generation.
 import time
 

@@ -8,6 +8,7 @@ expected to receive on the wire.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import AsyncIterator, Callable, Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -16,7 +17,7 @@ import httpx
 import pytest
 
 from threatzone import AsyncThreatZone, ThreatZone
-from threatzone.testing import FakeThreatZoneAPI, scenarios
+from threatzone.testing import FakeThreatZoneAPI, _responses, scenarios
 
 # ---------------------------------------------------------------------------
 # Core fixtures
@@ -40,6 +41,17 @@ def fake_api() -> Iterator[FakeThreatZoneAPI]:
     fake = FakeThreatZoneAPI()
     yield fake
     fake.reset()
+
+
+@pytest.fixture
+def pages_of(fake_api: FakeThreatZoneAPI) -> Callable[[str], int]:
+    """Return the number of pages that one ``iter_artifacts(uuid)`` call reads from the fake."""
+
+    def count(uuid: str) -> int:
+        total = _responses.build_artifacts_response(fake_api._states[uuid]).total
+        return max(1, math.ceil(total / 100))
+
+    return count
 
 
 @pytest.fixture
@@ -557,7 +569,9 @@ def sample_iocs_response(sample_ioc: dict[str, Any]) -> dict[str, Any]:
 def sample_yara_rule() -> dict[str, Any]:
     return {
         "rule": "Trojan_Generic",
-        "category": "malicious",
+        "level": "malicious",
+        "tag": "malicious",
+        "family": None,
         "artifacts": ["art-1", "art-2"],
     }
 
@@ -571,8 +585,11 @@ def sample_yara_rules_response(sample_yara_rule: dict[str, Any]) -> dict[str, An
 def sample_extracted_config() -> dict[str, Any]:
     return {
         "family": "AgentTesla",
+        "configHash": "b14a0d48c182116e877a7449f81afd6328b23a3832053c554e040c962e31fffb",
         "config": {"c2": "http://evil.com", "version": "1.0"},
-        "c2s": ["http://evil.com"],
+        "c2s": [
+            {"raw": "http://evil.com", "host": "evil.com", "port": None, "url": "http://evil.com"}
+        ],
         "artifacts": ["art-1"],
     }
 
@@ -612,7 +629,6 @@ def sample_artifact_v2(sample_artifact: dict[str, Any]) -> dict[str, Any]:
         **sample_artifact,
         "id": "507f1f77bcf86cd799439015",
         "source": "dynamic_report",
-        "processAttribution": None,
         "analysisStatus": "skipped",
         "analysisTrigger": "auto",
         "analysisReason": "Artifact exceeds the maximum file size supported for engine analysis.",
@@ -652,9 +668,8 @@ def all_artifact_types() -> list[str]:
         "unpacked_file",
         "yara_rule",
         "unknown",
-        "dropped_file",
         "downloaded_file",
-        "screenshot",
+        "page_source",
     ]
 
 
@@ -1147,7 +1162,7 @@ def sample_killchain() -> dict[str, Any]:
                         "offsetEnd": "0x401000",
                         "dumps": [
                             {
-                                "path": "C:\\dumps\\2244_0x400000.dmp",
+                                "fileName": "C:\\dumps\\2244_0x400000.dmp",
                                 "sha256": (
                                     "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
                                 ),
@@ -2278,6 +2293,12 @@ def ioc_payload(**overrides: Any) -> dict[str, Any]:
 def reason_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of one IoC reason, read from the fake."""
     payload: dict[str, Any] = ioc_payload()["reasons"][0]
+    return {**payload, **overrides}
+
+
+def artifact_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/artifacts`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/artifacts")["items"][0]
     return {**payload, **overrides}
 
 

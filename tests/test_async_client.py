@@ -1053,9 +1053,9 @@ class TestAsyncIndicatorsSurface:
         ctx, mock = _patched_async_client(_make_response(200, sample_yara_rules_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_yara_rules("sub-789", category="malicious", page=1, page_size=20)
+                await client.get_yara_rules("sub-789", level="malicious", page=1, page_size=20)
         params = _call_params(mock)
-        assert params == {"category": "malicious", "page": 1, "pageSize": 20}
+        assert params == {"level": "malicious", "page": 1, "pageSize": 20}
 
     async def test_get_yara_rules_404(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(404, {"message": "no"}))

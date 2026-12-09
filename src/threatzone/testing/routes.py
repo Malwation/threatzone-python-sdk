@@ -52,6 +52,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
         "get_artifact_jobs",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)/jobs$"),
     ),
+    (
+        "get_artifact",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)$"),
+    ),
     ("get_eml_analysis", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/eml-analysis$")),
     ("get_mitre", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/mitre$")),
     (

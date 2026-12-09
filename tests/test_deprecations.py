@@ -165,7 +165,6 @@ def test_api_deprecations_are_marked() -> None:
         "KillchainInventoryCoverage.counts",
         "KillchainProcess.tid",
         "Process.tid",
-        "Artifact.process_attribution",
         "NetworkEndpoint.max_alert_severity",
         "UrlAnalysisResponse.job_id",
         "UrlAnalysisResponse.verdict_provenance",

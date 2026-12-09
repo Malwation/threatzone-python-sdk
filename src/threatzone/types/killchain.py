@@ -63,8 +63,31 @@ class KillchainProcess(BaseModel):
     network: ProcessNetwork
 
 
-class KillchainMemoryDump(BaseModel):
-    """A stored file on the kill chain: a memory dump, or the base of a dropped file."""
+class KillchainDumpFile(BaseModel):
+    """A memory dump file on the kill chain."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    file_name: str = Field(alias="fileName")
+    """Name of the stored dump file, for example
+    ``4712_wannaCry.exe_0x7548e000-0x7548f000.bin``. It is not a path in the analysis
+    machine."""
+    sha256: str | None = None
+    file_size: int | None = Field(default=None, alias="fileSize")
+    timestamp: float | None = None
+    """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
+    stored artifact of the current analysis exists for this dump."""
+    analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
+    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``None`` when
+    ``artifact_id`` is ``None``."""
+    analysis_reason: str | None = Field(default=None, alias="analysisReason")
+    """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
+
+
+class KillchainDroppedFile(BaseModel):
+    """A file that a process wrote during the analysis."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -82,11 +105,6 @@ class KillchainMemoryDump(BaseModel):
     ``artifact_id`` is ``None``."""
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
     """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
-
-
-class KillchainDroppedFile(KillchainMemoryDump):
-    """A file that a process wrote during the analysis."""
-
     raw_path: str | None = Field(
         default=None,
         alias="rawPath",
@@ -167,7 +185,7 @@ class KillchainMemoryRegion(BaseModel):
     """Start address of the region (hex)."""
     offset_end: str = Field(alias="offsetEnd")
     """End address of the region (hex)."""
-    dumps: list[KillchainMemoryDump]
+    dumps: list[KillchainDumpFile]
 
 
 class KillchainMemoryDumpGroup(BaseModel):

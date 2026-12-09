@@ -797,7 +797,7 @@ class FakeThreatZoneAPI:
             NetworkThreatSeed(signature=sig, severity=sev, app_proto=ap)
             for (sig, sev, ap) in (network_threats or [])
         ]
-        seeds_yara = [YaraRuleSeed(rule=r, category=c) for (r, c) in (yara_rules or [])]
+        seeds_yara = [YaraRuleSeed(rule=r, level=lvl) for (r, lvl) in (yara_rules or [])]
         seeds_iocs = [IocSeed(type=t, value=v) for (t, v) in (iocs or [])]
         return SubmissionState(
             uuid=submission_uuid,
@@ -897,6 +897,7 @@ class FakeThreatZoneAPI:
             "get_yara_rules": self._handle_get_yara_rules,
             "get_extracted_configs": self._handle_get_extracted_configs,
             "get_artifacts": self._handle_get_artifacts,
+            "get_artifact": self._handle_get_artifact,
             "get_artifact_jobs": self._handle_get_artifact_jobs,
             "get_eml_analysis": self._handle_get_eml,
             "get_mitre": self._handle_get_mitre,
@@ -973,6 +974,13 @@ class FakeThreatZoneAPI:
             if isinstance(request.url.query, bytes)
             else request.url.query
         )
+
+    @staticmethod
+    def _split(query: dict[str, list[str]], key: str) -> set[str] | None:
+        """Read a multi-value filter sent as a comma list, as repeated keys, or both."""
+        if key not in query:
+            return None
+        return {part for raw in query[key] for part in raw.split(",") if part}
 
     @staticmethod
     def _first(query: dict[str, list[str]], key: str) -> str | None:
@@ -1715,7 +1723,7 @@ class FakeThreatZoneAPI:
             request,
             _responses.build_yara_rules_response(
                 state,
-                category=self._first(query, "category"),
+                level=self._first(query, "level"),
                 page=page,
                 page_size=page_size,
             ),
@@ -1757,9 +1765,30 @@ class FakeThreatZoneAPI:
         return _paged(
             request,
             _responses.build_artifacts_response(
-                state, source=source, page=page, page_size=page_size
+                state,
+                source=source,
+                types=self._split(query, "type"),
+                analysis_statuses=self._split(query, "analysisStatus"),
+                page=page,
+                page_size=page_size,
             ),
         )
+
+    def _handle_get_artifact(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        artifact = _responses.build_artifact(state, match.params["artifact_id"])
+        if artifact is None:
+            return _error(
+                404,
+                "Not Found",
+                "Artifact not found for the given submission.",
+                "ARTIFACT_NOT_FOUND",
+                {"submissionUuid": state.uuid, "artifactId": match.params["artifact_id"]},
+            )
+        return _json(artifact)
 
     def _handle_get_artifact_jobs(
         self, _request: httpx.Request, match: RouteMatch

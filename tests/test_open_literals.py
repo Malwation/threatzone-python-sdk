@@ -24,7 +24,6 @@ from threatzone.types import (
     NetworkExfilRequestKind,
     Submission,
     ThreatLevel,
-    YaraRuleCategoryFilter,
 )
 
 REQUEST_ONLY: frozenset[str] = frozenset()
@@ -163,9 +162,10 @@ def test_level_request_parameters_use_the_closed_threat_level(client: type) -> N
 
 
 @pytest.mark.parametrize("client", [ThreatZone, AsyncThreatZone], ids=lambda c: c.__name__)
-def test_yara_category_request_parameter_is_closed(client: type) -> None:
-    hints = get_type_hints(client.get_yara_rules)
-    assert hints["category"] == YaraRuleCategoryFilter | None
+def test_yara_level_request_parameter_is_closed(client: type) -> None:
+    for name in ("get_yara_rules", "iter_yara_rules"):
+        hints = get_type_hints(getattr(client, name))
+        assert hints["level"] == ThreatLevel | None, name
 
 
 def test_informative_is_a_valid_indicator_level_filter(sync_client: ThreatZone) -> None:

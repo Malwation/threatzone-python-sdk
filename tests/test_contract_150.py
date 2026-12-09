@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import inspect
+from collections.abc import Callable
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
@@ -10,6 +12,7 @@ from pydantic import ValidationError
 import threatzone
 import threatzone.types
 from tests.conftest import (
+    artifact_payload,
     dynamic_verdict_payload,
     ioc_payload,
     reason_payload,
@@ -17,15 +20,23 @@ from tests.conftest import (
     summary_payload,
     verdict_payload,
 )
-from threatzone import AsyncThreatZone, ThreatZone
+from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
 from threatzone._constants import DEFAULT_WAIT_TIMEOUT, WAIT_PADDING_SECONDS
 from threatzone.testing import FakeThreatZoneAPI
 from threatzone.types import (
+    Artifact,
+    ArtifactAnalysisStatusFilter,
+    ArtifactType,
+    ArtifactTypeFilter,
+    ConfigC2,
     DynamicVerdictBrief,
+    ExtractedConfig,
     Indicator,
     IndicatorRelated,
     IoC,
     IoCsResponse,
+    KillchainDroppedFile,
+    KillchainDumpFile,
     OverviewSummary,
     RunAnalysisCutShort,
     RunNotes,
@@ -36,6 +47,7 @@ from threatzone.types import (
     Tag,
     Verdict,
     VerdictNarrative,
+    YaraRule,
 )
 
 
@@ -307,3 +319,214 @@ class TestIoCs:
         assert ioc.network_refs[0].endpoint_key == "evil.example"
         ref = ioc.reasons[0].ref
         assert ref is not None and ref.yara_rule == "Coper_Android"
+
+
+class TestYaraConfigsArtifacts:
+    def test_yara_rule_has_level_tag_family(self) -> None:
+        r = YaraRule.model_validate(
+            {
+                "rule": "Coper_Android",
+                "level": "malicious",
+                "tag": "malware",
+                "family": "Coper",
+                "artifacts": ["a1"],
+            }
+        )
+        assert (r.level, r.tag, r.family) == ("malicious", "malware", "Coper")
+        assert "category" not in YaraRule.model_fields
+
+    def test_yara_rule_accepts_an_unknown_level(self) -> None:
+        r = YaraRule.model_validate({"rule": "x", "level": "unknown", "artifacts": []})
+        assert r.level == "unknown" and r.tag is None and r.family is None
+
+    def test_yara_category_types_are_gone(self) -> None:
+        for name in ("YaraRuleCategory", "YaraRuleCategoryFilter"):
+            assert not hasattr(threatzone.types, name)
+
+    def test_yara_level_filter(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+        sync_client.get_yara_rules(fake_api.default_uuid, level="malicious")
+        assert fake_api.last_request.url.params["level"] == "malicious"
+        assert "category" not in fake_api.last_request.url.params
+
+    def test_iter_yara_rules_level_filter(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        rows = list(sync_client.iter_yara_rules(fake_api.default_uuid, level="suspicious"))
+        assert fake_api.last_request.url.params["level"] == "suspicious"
+        assert all(row.level == "suspicious" for row in rows)
+
+    async def test_async_yara_level_filter(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        page = await async_client.get_yara_rules(fake_api.default_uuid, level="malicious")
+        assert fake_api.last_request.url.params["level"] == "malicious"
+        assert all(row.level == "malicious" for row in page.items)
+        _ = [
+            row async for row in async_client.iter_yara_rules(fake_api.default_uuid, level="benign")
+        ]
+        assert fake_api.last_request.url.params["level"] == "benign"
+
+    def test_config_item_shape(self) -> None:
+        c = ExtractedConfig.model_validate(
+            {
+                "family": None,
+                "configHash": "h1",
+                "config": {},
+                "c2s": [
+                    {"raw": "evil.example:443", "host": "evil.example", "port": 443, "url": None}
+                ],
+                "artifacts": ["a1", "a2"],
+            }
+        )
+        assert c.family is None and c.config_hash == "h1" and c.c2s[0].port == 443
+
+    def test_fake_config_carries_hash_and_parsed_c2s(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        [config] = sync_client.get_extracted_configs(fake_api.default_uuid).items
+        assert config.config_hash
+        assert isinstance(config.c2s[0], ConfigC2) and config.c2s[0].raw
+
+    def test_artifact_type_values(self) -> None:
+        values = set(get_args(get_args(ArtifactType)[0]))
+        assert "page_source" in values and {"dropped_file", "screenshot"}.isdisjoint(values)
+        assert "process_attribution" not in Artifact.model_fields
+
+    def test_artifact_filters_are_closed(self) -> None:
+        assert str not in get_args(ArtifactTypeFilter)
+        assert str not in get_args(ArtifactAnalysisStatusFilter)
+        assert "page_source" in get_args(ArtifactTypeFilter)
+
+    def test_artifact_new_fields(self) -> None:
+        artifact = Artifact.model_validate(
+            {
+                **artifact_payload(),
+                "type": "memory_dump",
+                "analysisReason": "AUTO_ANALYSIS_LIMIT",
+                "dumpOrigins": [
+                    {
+                        "pid": 1912,
+                        "processName": "wannaCry.exe",
+                        "offsetStart": "0x7548e000",
+                        "offsetEnd": "0x7548f000",
+                        "timestamp": 1700000002.0,
+                    }
+                ],
+                "protection": "PAGE_EXECUTE_READWRITE",
+                "regionDetail": "private",
+                "trigger": "periodic",
+                "reason": "rwx_region",
+                "pidGen": 1,
+            }
+        )
+        origin = artifact.dump_origins[0]
+        assert (origin.pid, origin.process_name, origin.offset_start) == (
+            1912,
+            "wannaCry.exe",
+            "0x7548e000",
+        )
+        assert artifact.protection == "PAGE_EXECUTE_READWRITE"
+        assert (artifact.region_detail, artifact.trigger, artifact.reason, artifact.pid_gen) == (
+            "private",
+            "periodic",
+            "rwx_region",
+            1,
+        )
+        plain = Artifact.model_validate(artifact_payload())
+        assert plain.dump_origins == [] and plain.protection is None and plain.pid_gen is None
+
+    def test_artifact_filters_are_sent(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        uuid = fake_api.default_uuid
+        page = sync_client.get_artifacts(
+            uuid, type=["memory_dump", "file_dump"], analysis_status=["analyzed"]
+        )
+        params = fake_api.last_request.url.params
+        assert params["type"] == "memory_dump,file_dump"
+        assert params["analysisStatus"] == "analyzed"
+        assert page.items
+        assert sync_client.get_artifacts(uuid, type=["memory_dump"]).items == []
+        assert sync_client.get_artifacts(uuid, analysis_status=["not_analyzed"]).items == []
+        rows = list(sync_client.iter_artifacts(uuid, type=["pcap"]))
+        assert rows == [] and fake_api.last_request.url.params["type"] == "pcap"
+
+    async def test_async_artifact_filters_are_sent(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        uuid = fake_api.default_uuid
+        await async_client.get_artifacts(uuid, type=["memory_dump"], analysis_status=["failed"])
+        params = fake_api.last_request.url.params
+        assert params["type"] == "memory_dump" and params["analysisStatus"] == "failed"
+        _ = [row async for row in async_client.iter_artifacts(uuid, analysis_status=["skipped"])]
+        assert fake_api.last_request.url.params["analysisStatus"] == "skipped"
+
+    def test_get_artifact_by_id(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+        first = next(sync_client.iter_artifacts(fake_api.default_uuid))
+        assert sync_client.get_artifact(fake_api.default_uuid, first.id) == first
+
+    def test_get_artifact_unknown_id(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        with pytest.raises(NotFoundError) as info:
+            sync_client.get_artifact(fake_api.default_uuid, "no-such-artifact")
+        assert info.value.code == "ARTIFACT_NOT_FOUND"
+
+    def test_artifact_index_reads_once(
+        self,
+        fake_api: FakeThreatZoneAPI,
+        sync_client: ThreatZone,
+        pages_of: Callable[[str], int],
+    ) -> None:
+        index = sync_client.artifact_index(fake_api.default_uuid)
+        again = sync_client.artifact_index(fake_api.default_uuid)
+        assert index is again
+        assert fake_api.requests_for("get_artifacts") == pages_of(fake_api.default_uuid)
+        sync_client.artifact_index(fake_api.default_uuid, refresh=True)
+        assert fake_api.requests_for("get_artifacts") == 2 * pages_of(fake_api.default_uuid)
+        first = next(sync_client.iter_artifacts(fake_api.default_uuid))
+        assert index[first.id] == first
+
+    async def test_async_get_artifact_by_id(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        first = (await async_client.get_artifacts(fake_api.default_uuid)).items[0]
+        assert await async_client.get_artifact(fake_api.default_uuid, first.id) == first
+
+    async def test_async_artifact_index_reads_once(
+        self,
+        fake_api: FakeThreatZoneAPI,
+        async_client: AsyncThreatZone,
+        pages_of: Callable[[str], int],
+    ) -> None:
+        index = await async_client.artifact_index(fake_api.default_uuid)
+        again = await async_client.artifact_index(fake_api.default_uuid)
+        assert index is again
+        assert fake_api.requests_for("get_artifacts") == pages_of(fake_api.default_uuid)
+        await async_client.artifact_index(fake_api.default_uuid, refresh=True)
+        assert fake_api.requests_for("get_artifacts") == 2 * pages_of(fake_api.default_uuid)
+
+    def test_killchain_dump_file(self) -> None:
+        dump = KillchainDumpFile.model_validate(
+            {
+                "fileName": "4712_wannaCry.exe_0x7548e000-0x7548f000.bin",
+                "sha256": None,
+                "fileSize": 4096,
+                "timestamp": 1.5,
+                "artifactId": "a1",
+                "analysisStatus": "not_analyzed",
+                "analysisReason": "AUTO_ANALYSIS_LIMIT",
+            }
+        )
+        assert dump.file_name.startswith("4712_") and dump.file_size == 4096
+        assert "path" not in KillchainDumpFile.model_fields
+        assert not hasattr(threatzone, "KillchainMemoryDump")
+        assert not issubclass(KillchainDroppedFile, KillchainDumpFile)
+        assert "path" in KillchainDroppedFile.model_fields
+
+    def test_fake_killchain_dumps_carry_file_name(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        killchain = sync_client.get_killchain(fake_api.default_uuid)
+        [dump] = killchain.mem_dumps[0].regions[0].dumps
+        assert isinstance(dump, KillchainDumpFile) and dump.file_name

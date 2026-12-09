@@ -29,6 +29,7 @@ from threatzone.types import (
     AiReportRegenerateResult,
     Annotations,
     ApiVersion,
+    Artifact,
     ArtifactJob,
     ArtifactsResponse,
     BehaviourFacets,
@@ -708,19 +709,21 @@ def build_iocs_response(
 def build_yara_rules_response(
     state: SubmissionState,
     *,
-    category: str | None,
+    level: str | None,
     page: int | None,
     page_size: int | None,
 ) -> YaraRulesResponse:
-    """Build the paginated YARA rules response."""
+    """Build the paginated YARA rules response, applying the ``level`` filter."""
     items: list[dict[str, Any]] = []
     for seed in state.yara_rules:
-        if category and seed.category != category:
+        if level and seed.level != level:
             continue
         items.append(
             {
                 "rule": seed.rule,
-                "category": seed.category,
+                "level": seed.level,
+                "tag": None,
+                "family": None,
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
@@ -733,11 +736,22 @@ def build_extracted_configs_response(state: SubmissionState) -> ExtractedConfigs
     """Build the extracted configurations response."""
     items: list[dict[str, Any]] = []
     if state.level == "malicious":
+        config = {"campaign": "fake", "version": "1.0"}
         items.append(
             {
                 "family": "TestFamily",
-                "config": {"campaign": "fake", "version": "1.0"},
-                "c2s": ["malware-c2.example.com"],
+                "configHash": hashlib.sha256(
+                    json.dumps(config, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest(),
+                "config": config,
+                "c2s": [
+                    {
+                        "raw": "malware-c2.example.com:443",
+                        "host": "malware-c2.example.com",
+                        "port": 443,
+                        "url": None,
+                    }
+                ],
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
@@ -758,46 +772,69 @@ ARTIFACT_SOURCES: frozenset[str] = frozenset(
 )
 
 
+def _artifact_item(state: SubmissionState, idx: int, artifact_id: str) -> dict[str, Any]:
+    return {
+        "id": artifact_id,
+        "filename": f"artifact-{idx}.bin",
+        "size": 2048,
+        "type": "file_dump",
+        "source": "dynamic_report",
+        "hashes": {
+            "md5": "1" * 32,
+            "sha1": "1" * 40,
+            "sha256": f"{idx:064x}",
+        },
+        "tags": ["test"],
+        "analysisStatus": "analyzed",
+        "analysisTrigger": "auto",
+        "analysisReason": None,
+        "downloadLink": f"/public-api/submissions/{state.uuid}/download/artifact/{artifact_id}",
+        "writer": {
+            "guestPath": f"C:\\Users\\test\\AppData\\Local\\Temp\\artifact-{idx}.bin",
+            "pid": 1508,
+            "processName": "malware.exe",
+        },
+        "dumpOrigins": [],
+        "protection": None,
+        "regionDetail": None,
+        "trigger": None,
+        "reason": None,
+        "pidGen": None,
+    }
+
+
+def build_artifact(state: SubmissionState, artifact_id: str) -> Artifact | None:
+    """Build one artifact of the submission, or ``None`` when the submission has no artifact
+    with this ID."""
+    if artifact_id not in state.artifact_ids:
+        return None
+    return Artifact.model_validate(
+        _artifact_item(state, state.artifact_ids.index(artifact_id), artifact_id)
+    )
+
+
 def build_artifacts_response(
     state: SubmissionState,
     *,
     source: str | None = None,
+    types: set[str] | None = None,
+    analysis_statuses: set[str] | None = None,
     page: int | None = None,
     page_size: int | None = None,
 ) -> ArtifactsResponse:
-    """Build the artifacts response, applying the ``source`` filter. Without ``page`` and
-    ``page_size`` it holds every artifact, as the API does."""
+    """Build the artifacts response, applying the ``source``, ``type`` and
+    ``analysisStatus`` filters. Without ``page`` and ``page_size`` it holds every artifact,
+    as the API does."""
     items: list[dict[str, Any]] = []
     for idx, artifact_id in enumerate(state.artifact_ids):
-        if source is not None and source != "dynamic_report":
+        item = _artifact_item(state, idx, artifact_id)
+        if source is not None and source != item["source"]:
             continue
-        items.append(
-            {
-                "id": artifact_id,
-                "filename": f"artifact-{idx}.bin",
-                "size": 2048,
-                "type": "dropped_file",
-                "source": "dynamic_report",
-                "hashes": {
-                    "md5": "1" * 32,
-                    "sha1": "1" * 40,
-                    "sha256": f"{idx:064x}",
-                },
-                "tags": ["test"],
-                "processAttribution": None,
-                "analysisStatus": "analyzed",
-                "analysisTrigger": "auto",
-                "analysisReason": None,
-                "downloadLink": (
-                    f"/public-api/submissions/{state.uuid}/download/artifact/{artifact_id}"
-                ),
-                "writer": {
-                    "guestPath": f"C:\\Users\\test\\AppData\\Local\\Temp\\artifact-{idx}.bin",
-                    "pid": 1508,
-                    "processName": "malware.exe",
-                },
-            }
-        )
+        if types is not None and item["type"] not in types:
+            continue
+        if analysis_statuses is not None and item["analysisStatus"] not in analysis_statuses:
+            continue
+        items.append(item)
     if page is None and page_size is None:
         return ArtifactsResponse.model_validate(all_rows(items))
     return ArtifactsResponse.model_validate(
@@ -1245,7 +1282,7 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                             "offsetEnd": "0x401000",
                             "dumps": [
                                 {
-                                    "path": "C:\\dumps\\1508_0x400000.dmp",
+                                    "fileName": "1508_malware.exe_0x400000-0x401000.bin",
                                     "sha256": None,
                                     "fileSize": 4096,
                                     "timestamp": 1700000002.0,

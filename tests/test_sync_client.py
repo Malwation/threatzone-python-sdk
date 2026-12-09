@@ -970,9 +970,9 @@ class TestIndicatorsSurface:
     ) -> None:
         ctx, mock = _patched_client(_make_response(200, sample_yara_rules_response))
         with ctx, ThreatZone(api_key=api_key) as client:
-            client.get_yara_rules("sub-789", category="malicious", page=1, page_size=20)
+            client.get_yara_rules("sub-789", level="malicious", page=1, page_size=20)
         params = _call_params(mock)
-        assert params == {"category": "malicious", "page": 1, "pageSize": 20}
+        assert params == {"level": "malicious", "page": 1, "pageSize": 20}
 
     def test_get_yara_rules_404(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(404, {"message": "no"}))

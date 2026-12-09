@@ -34,6 +34,7 @@ from ._exceptions import (
 from ._lists import envelope_page
 from ._pagination import Rows, aiterate
 from ._params import (
+    artifact_params,
     behaviour_filter_params,
     behaviour_match_params,
     behaviour_page_params,
@@ -58,9 +59,11 @@ from .types import (
     Annotations,
     ApiVersion,
     Artifact,
+    ArtifactAnalysisStatusFilter,
     ArtifactJob,
     ArtifactSource,
     ArtifactsResponse,
+    ArtifactTypeFilter,
     AsyncUrlDownloadFile,
     BehaviourEvent,
     BehaviourEventSort,
@@ -143,7 +146,6 @@ from .types import (
     UserInfo,
     Verdict,
     YaraRule,
-    YaraRuleCategoryFilter,
     YaraRulesResponse,
 )
 
@@ -266,6 +268,7 @@ class AsyncThreatZone:
             verify_ssl=verify_ssl,
         )
         self._http = AsyncHTTPClient(self._config, http_client=http_client)
+        self._artifact_indexes: dict[str, dict[str, Artifact]] = {}
 
     @property
     def _base_url(self) -> str:
@@ -1303,7 +1306,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        category: YaraRuleCategoryFilter | None = None,
+        level: ThreatLevel | None = None,
         page: int | None = None,
         page_size: int | None = None,
     ) -> YaraRulesResponse:
@@ -1312,29 +1315,30 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
-            category: Filter by YARA rule category.
+            level: Only rules of this threat level.
             page: 1-indexed page number.
             page_size: Maximum items per page (1-100).
 
         Returns:
             Paginated YARA rule matches.
         """
-        params = page_params(page=page, page_size=page_size, category=category)
+        params = page_params(page=page, page_size=page_size, level=level)
         return await self._page(f"/submissions/{uuid}/yara-rules", params, YaraRulesResponse)
 
     async def iter_yara_rules(
         self,
         uuid: str,
         *,
-        category: YaraRuleCategoryFilter | None = None,
+        level: ThreatLevel | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[YaraRule]:
-        """Yield every matched YARA rule of a submission.
+        """Yield every matched YARA rule of a submission. ``level`` is the filter of
+        get_yara_rules().
 
         The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
         page.
         """
-        params = page_params(page=None, page_size=page_size, category=category)
+        params = page_params(page=None, page_size=page_size, level=level)
         path = f"/submissions/{uuid}/yara-rules"
         async for row in aiterate(lambda query: self._page(path, query, YaraRulesResponse), params):
             yield row
@@ -1376,6 +1380,8 @@ class AsyncThreatZone:
         uuid: str,
         *,
         source: ArtifactSource | None = None,
+        type: Sequence[ArtifactTypeFilter] | None = None,
+        analysis_status: Sequence[ArtifactAnalysisStatusFilter] | None = None,
         page: int | None = None,
         page_size: int | None = None,
     ) -> ArtifactsResponse:
@@ -1386,6 +1392,9 @@ class AsyncThreatZone:
             uuid: Submission UUID.
             source: Return only the artifacts with this stored source value, for example
                 ``"dynamic_report"``. An unknown value raises ``BadRequestError``.
+            type: Only artifacts of these types, for example ``["memory_dump"]``.
+            analysis_status: Only artifacts in these analysis states, for example
+                ``["not_analyzed"]``.
             page: 1-indexed page number. Without ``page`` and ``page_size`` every
                 artifact is returned.
             page_size: Maximum items per page (1-100). The server default is 20 when
@@ -1395,7 +1404,13 @@ class AsyncThreatZone:
             Artifact list. Each artifact carries nested MD5/SHA1/SHA256 hashes, the engine
             analysis state, the download route path and the process that wrote it.
         """
-        params = page_params(page=page, page_size=page_size, source=source)
+        params = artifact_params(
+            source=source,
+            type=type,
+            analysis_status=analysis_status,
+            page=page,
+            page_size=page_size,
+        )
         return await self._page(f"/submissions/{uuid}/artifacts", params, ArtifactsResponse)
 
     async def iter_artifacts(
@@ -1403,17 +1418,65 @@ class AsyncThreatZone:
         uuid: str,
         *,
         source: ArtifactSource | None = None,
+        type: Sequence[ArtifactTypeFilter] | None = None,
+        analysis_status: Sequence[ArtifactAnalysisStatusFilter] | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[Artifact]:
-        """Yield every artifact of a submission. ``source`` is the filter of get_artifacts().
+        """Yield every artifact of a submission. The filters are those of get_artifacts().
 
         The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
         page.
         """
-        params = page_params(page=None, page_size=page_size, source=source)
+        params = artifact_params(
+            source=source,
+            type=type,
+            analysis_status=analysis_status,
+            page=None,
+            page_size=page_size,
+        )
         path = f"/submissions/{uuid}/artifacts"
         async for row in aiterate(lambda query: self._page(path, query, ArtifactsResponse), params):
             yield row
+
+    async def get_artifact(self, uuid: str, artifact_id: str) -> Artifact:
+        """
+        Get one artifact of a submission.
+
+        Args:
+            uuid: Submission UUID.
+            artifact_id: Artifact ID, for example from get_artifacts().
+
+        Returns:
+            The artifact, the same item as in get_artifacts().
+
+        Raises:
+            NotFoundError: When the artifact does not belong to the submission
+                (``ARTIFACT_NOT_FOUND``).
+        """
+        response = await self._http.get(f"/submissions/{uuid}/artifacts/{artifact_id}")
+        return Artifact.model_validate(response.json())
+
+    async def artifact_index(self, uuid: str, *, refresh: bool = False) -> Mapping[str, Artifact]:
+        """
+        Get every artifact of a submission by ``id``.
+
+        Use it to join the artifact IDs of YARA rule ``artifacts``, IoC ``found_in``, kill
+        chain ``artifact_id`` and configuration ``artifacts``. The SDK reads the artifacts once
+        with iter_artifacts() and keeps the result on this client. Read it after the
+        submission is ``finalized``, because analysis jobs can add artifacts before that.
+
+        Args:
+            uuid: Submission UUID.
+            refresh: ``True`` reads the artifacts again.
+
+        Returns:
+            A mapping of artifact ID to artifact.
+        """
+        if refresh or uuid not in self._artifact_indexes:
+            self._artifact_indexes[uuid] = {
+                artifact.id: artifact async for artifact in self.iter_artifacts(uuid)
+            }
+        return self._artifact_indexes[uuid]
 
     async def get_artifact_jobs(self, uuid: str, artifact_id: str) -> list[ArtifactJob]:
         """

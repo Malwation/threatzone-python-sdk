@@ -41,7 +41,7 @@ class YaraRuleSeed:
     """Seed data for a single matched YARA rule."""
 
     rule: str
-    category: Literal["malicious", "suspicious", "benign"]
+    level: Literal["malicious", "suspicious", "benign"]
 
 
 @dataclass

@@ -2,7 +2,9 @@
  "items": [
   {
    "rule": "SUSP_APK_No_Launcher_Activity_Apr_08",
-   "category": "suspicious",
+   "level": "suspicious",
+   "tag": "suspicious",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]

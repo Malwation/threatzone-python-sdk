@@ -474,17 +474,19 @@ class IoCsResponse(ListEnvelopeFields):
     """Number of labelled values of the submission, whatever the ``labelled`` filter lists."""
 
 
-YaraRuleCategory = Literal["malicious", "suspicious", "benign"] | str
-YaraRuleCategoryFilter = Literal["malicious", "suspicious", "benign"]
-
-
 class YaraRule(BaseModel):
     """A YARA rule that matched against the submission's artifacts."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     rule: str
-    category: YaraRuleCategory
+    level: ThreatLevel | str
+    """Threat level of the rule. A rule class that the server does not map gives
+    ``unknown``."""
+    tag: str | None = None
+    """Class of the rule as the scanning engine names it, for example ``malware``."""
+    family: str | None = None
+    """Malware family that the rule names, or ``None``."""
     artifacts: list[str]
 
 
@@ -496,15 +498,33 @@ class YaraRulesResponse(ListEnvelopeFields):
     items: list[YaraRule]
 
 
-class ExtractedConfig(BaseModel):
-    """An extracted malware family configuration."""
+class ConfigC2(BaseModel):
+    """One C2 address of an extracted configuration."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    family: str
+    raw: str
+    """The address as the configuration holds it: a URL or ``host:port``."""
+    host: str | None = None
+    port: int | None = None
+    url: str | None = None
+    """The address when it is a URL, else ``None``."""
+
+
+class ExtractedConfig(BaseModel):
+    """An extracted malware family configuration. The same configuration on two artifacts is
+    one item with both artifact IDs."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    family: str | None = None
+    """Malware family that the config extractor named, or ``None``."""
+    config_hash: str | None = Field(default=None, alias="configHash")
+    """Hash of the configuration. It identifies the item."""
     # Free-form: shape depends on the malware family.
     config: dict[str, Any]
-    c2s: list[str]
+    c2s: list[ConfigC2]
+    """C2 addresses. Each entry is a URL or ``host:port`` in ``raw``, with the parsed parts."""
     artifacts: list[str]
 
 
@@ -532,15 +552,31 @@ ArtifactType = (
         "email_attachment",
         "embedded_file",
         "unknown",
-        "dropped_file",
         "downloaded_file",
-        "screenshot",
+        "page_source",
     ]
     | str
 )
 
-
-ArtifactProcessAttribution = Literal["unknown"] | str
+ArtifactTypeFilter = Literal[
+    "sample",
+    "compressed_file_entry",
+    "malware_config",
+    "memory_dump",
+    "file_dump",
+    "pcap",
+    "deobfuscated_code",
+    "process_dump",
+    "unpacked_file",
+    "yara_rule",
+    "email_file",
+    "email_attachment",
+    "embedded_file",
+    "unknown",
+    "downloaded_file",
+    "page_source",
+]
+"""Artifact type for the ``type`` filter of ``get_artifacts()``."""
 
 ArtifactSource = (
     Literal[
@@ -558,6 +594,9 @@ ArtifactSource = (
 
 ArtifactAnalysisStatus = Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped"] | str
 
+ArtifactAnalysisStatusFilter = Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped"]
+"""Analysis state for the ``analysis_status`` filter of ``get_artifacts()``."""
+
 ArtifactAnalysisTrigger = Literal["auto", "manual"] | str
 
 
@@ -571,6 +610,21 @@ class ArtifactWriter(BaseModel):
     pid: int
     process_name: str = Field(alias="processName")
     """Image name of the writer."""
+
+
+class ArtifactDumpOrigin(BaseModel):
+    """One process memory region that a memory dump artifact came from."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    pid: int | None = None
+    process_name: str | None = Field(default=None, alias="processName")
+    offset_start: str | None = Field(default=None, alias="offsetStart")
+    """Start address of the region (hex)."""
+    offset_end: str | None = Field(default=None, alias="offsetEnd")
+    """End address of the region (hex)."""
+    timestamp: float | None = None
+    """Capture time in unix seconds."""
 
 
 class ArtifactHashes(BaseModel):
@@ -595,21 +649,31 @@ class Artifact(BaseModel):
     source: ArtifactSource
     hashes: ArtifactHashes
     tags: list[str]
-    process_attribution: ArtifactProcessAttribution | None = Field(
-        default=None,
-        alias="processAttribution",
-        deprecated="process_attribution is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
     analysis_trigger: ArtifactAnalysisTrigger | None = Field(default=None, alias="analysisTrigger")
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
+    """Error code for a ``skipped`` or ``failed`` analysis, never free text. For example
+    ``ARTIFACT_TOO_LARGE``, ``JOB_FAILED``, ``JOB_SKIPPED``, or ``AUTO_ANALYSIS_LIMIT`` when the
+    automatic analysis limit of the submission was full."""
     download_link: str | None = Field(default=None, alias="downloadLink")
     """Path of the artifact download route. The route needs the ``downloadSample`` permission."""
     writer: ArtifactWriter | None = None
     """The process that wrote the file, from the kill chain dropped files; the earliest write
-    when several processes wrote it. ``None`` for the sample, memory dumps, artifacts of other
-    analyses and on older servers. Use it in place of ``process_attribution``."""
+    when several processes wrote it. ``None`` for the sample, memory dumps and artifacts of
+    other analyses."""
+    dump_origins: list[ArtifactDumpOrigin] = Field(default_factory=list, alias="dumpOrigins")
+    """The process memory regions of a ``memory_dump`` artifact. One dump can come from more
+    than one process. Empty for other types."""
+    protection: str | None = None
+    """Memory protection of the dumped region."""
+    region_detail: str | None = Field(default=None, alias="regionDetail")
+    """Detail of the dumped region as the sandbox reports it."""
+    trigger: str | None = None
+    """What made the sandbox take the dump."""
+    reason: str | None = None
+    """Why the sandbox took the dump."""
+    pid_gen: int | None = Field(default=None, alias="pidGen")
+    """Incarnation number of the dumped process. ``(pid, pid_gen)`` identifies one process."""
 
 
 class ArtifactsResponse(ListEnvelopeFields):

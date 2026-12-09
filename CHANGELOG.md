@@ -19,10 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Submission.finalized` is a `bool` (default `False`), not `bool | None`.
 - `IoC.first_seen` is now `IoC.first_seen_seconds` (wire name `firstSeenSeconds`): seconds from the start of the run.
 - The `get_iocs()` `type` parameter takes the closed `IoCTypeFilter`.
+- `YaraRule.category` is now `YaraRule.level` (`ThreatLevel | str`). A rule class that the server does not map gives `unknown`.
+- The `category` parameter of `get_yara_rules()` and `iter_yara_rules()` is now `level` (`ThreatLevel`), sent as `level`.
+- `ExtractedConfig.c2s` is now a list of `ConfigC2` (`raw`, `host`, `port`, `url`), not a list of strings. `raw` is a URL or `host:port`.
+- `ExtractedConfig.family` is `str | None`. A configuration without a family is `None`, not `""`.
+- `ArtifactType` drops `dropped_file` and `screenshot` and adds `page_source`.
+- A kill chain memory dump is now `KillchainDumpFile`, and its `path` is now `file_name` (wire name `fileName`): the name of the stored dump file, not a path in the analysis machine. `KillchainDroppedFile` is a model of its own and keeps `path`.
 
 ### Removed
 
 - `IoC.artifacts`. Read `IoC.found_in` for the files and processes of a value.
+- `Artifact.process_attribution` and `ArtifactProcessAttribution`. Read `Artifact.writer`.
+- `KillchainMemoryDump`. Read `KillchainDumpFile` for memory dumps and `KillchainDroppedFile` for dropped files.
+- `YaraRuleCategory`. Read `YaraRule.level` (`ThreatLevel | str`).
 
 - `SubmissionListItem.source_url`. Read `url`.
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
@@ -45,8 +54,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
 - `get_iocs()` and `iter_iocs()` parameters `artifacts`, `pid` and `search`. `artifacts` is sent as a repeated parameter.
 - `IoCTypeFilter`, the closed type of the `type` parameter of `get_iocs()`.
+- `YaraRule.tag` (the rule class as the engine names it) and `YaraRule.family` (the malware family that the rule names).
+- `ExtractedConfig.config_hash`. The same configuration on two artifacts is one item with both artifact IDs.
+- `Artifact.dump_origins` (`ArtifactDumpOrigin`: `pid`, `process_name`, `offset_start`, `offset_end`, `timestamp`) on `memory_dump` artifacts, and `protection`, `region_detail`, `trigger`, `reason` and `pid_gen`. `Artifact.analysis_reason` is `AUTO_ANALYSIS_LIMIT` when the automatic analysis limit of the submission was full.
+- `get_artifact(uuid, artifact_id)` on both clients (`GET /submissions/{uuid}/artifacts/{artifact_id}`). An unknown ID raises `NotFoundError` (`ARTIFACT_NOT_FOUND`).
+- `artifact_index(uuid, refresh=False)` on both clients: every artifact of a submission by `id`, read once and kept on the client. Use it to join the artifact IDs of YARA rules, IoCs, the kill chain and configurations.
+- `type` and `analysis_status` parameters on `get_artifacts()` and `iter_artifacts()`, sent as `type` and `analysisStatus` (comma-separated). `ArtifactTypeFilter` and `ArtifactAnalysisStatusFilter` are their closed types.
+- `FakeThreatZoneAPI` serves `GET /submissions/{uuid}/artifacts/{artifact_id}`, the YARA `level` filter and the artifact `type` and `analysisStatus` filters.
 - The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
-- `YaraRuleCategoryFilter`, the closed type of the `category` parameter of `get_yara_rules()`.
 - 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 - `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
 - `FakeThreatZoneAPI` returns the envelope on every list route and adds `last_request`, `requests_for(route)`, `force_next(path_and_query)` and the lazy scenarios `default_uuid`, `url_uuid`, `paged_uuid` (23 indicators) and `empty_uuid`.

@@ -67,7 +67,7 @@ from threatzone.types import (
     IoCsResponse,
     Killchain,
     KillchainDroppedFile,
-    KillchainMemoryDump,
+    KillchainDumpFile,
     KillchainProcess,
     LimitsCount,
     ListEnvelope,
@@ -658,7 +658,7 @@ class TestIndicatorsSurfaceTypes:
     def test_yara_rule(self, sample_yara_rule: dict[str, Any]) -> None:
         rule = YaraRule.model_validate(sample_yara_rule)
         assert rule.rule == "Trojan_Generic"
-        assert rule.category == "malicious"
+        assert (rule.level, rule.tag, rule.family) == ("malicious", "malicious", None)
 
     def test_yara_rules_response(self, sample_yara_rules_response: dict[str, Any]) -> None:
         resp = YaraRulesResponse.model_validate(sample_yara_rules_response)
@@ -680,7 +680,13 @@ class TestIndicatorsSurfaceTypes:
     def test_extracted_config(self, sample_extracted_config: dict[str, Any]) -> None:
         cfg = ExtractedConfig.model_validate(sample_extracted_config)
         assert cfg.family == "AgentTesla"
-        assert cfg.c2s == ["http://evil.com"]
+        assert cfg.c2s[0].raw == "http://evil.com"
+        assert (cfg.c2s[0].host, cfg.c2s[0].port, cfg.c2s[0].url) == (
+            "evil.com",
+            None,
+            "http://evil.com",
+        )
+        assert cfg.config_hash is not None
         assert cfg.config["version"] == "1.0"
 
     def test_extracted_configs_response(
@@ -710,9 +716,8 @@ class TestIndicatorsSurfaceTypes:
             "email_attachment",
             "embedded_file",
             "unknown",
-            "dropped_file",
             "downloaded_file",
-            "screenshot",
+            "page_source",
         ],
     )
     def test_artifact_accepts_all_known_types(
@@ -1210,7 +1215,8 @@ class TestKillchainTypes:
         region = kc.mem_dumps[0].regions[0]
         assert (region.offset_start, region.offset_end) == ("0x400000", "0x401000")
         dump = region.dumps[0]
-        assert isinstance(dump, KillchainMemoryDump)
+        assert isinstance(dump, KillchainDumpFile)
+        assert dump.file_name == "C:\\dumps\\2244_0x400000.dmp"
         assert dump.file_size == 4096
         assert dump.analysis_status == "not_analyzed"
 
@@ -2323,19 +2329,10 @@ class TestIndicatorVerdictFields:
 
 
 class TestArtifactProcessAttribution:
-    def test_old_artifact_has_no_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
-        artifact = Artifact.model_validate(sample_artifact)
-        assert artifact.process_attribution is None
-
-    def test_artifact_reads_the_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
+    def test_artifact_has_no_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
         artifact = Artifact.model_validate({**sample_artifact, "processAttribution": "unknown"})
-        assert artifact.process_attribution == "unknown"
-
-    def test_artifact_keeps_an_unknown_process_attribution(
-        self, sample_artifact: dict[str, Any]
-    ) -> None:
-        artifact = Artifact.model_validate({**sample_artifact, "processAttribution": "sample"})
-        assert artifact.process_attribution == "sample"
+        assert "process_attribution" not in Artifact.model_fields
+        assert not hasattr(artifact, "process_attribution")
 
 
 class TestSyscallPagination:
