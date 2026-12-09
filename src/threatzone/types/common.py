@@ -176,7 +176,8 @@ class Tag(BaseModel):
 
     type: str
     value: str
-    origin: TagOrigin | None = None
+    origins: list[TagOrigin] = Field(default_factory=list)
+    """Engines that set the tag. Empty when no engine set it, for example a user tag."""
     author: TagAuthor | None = None
     """``system`` for an analysis engine, ``user`` for a workspace member.
 

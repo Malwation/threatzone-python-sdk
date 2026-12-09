@@ -10,7 +10,9 @@
    "author": "system",
    "type": "suspicious",
    "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "dynamic"
+   ]
   }
  ],
  "reports": [
@@ -154,5 +156,9 @@
    }
   ]
  },
- "finalized": true
+ "finalized": true,
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

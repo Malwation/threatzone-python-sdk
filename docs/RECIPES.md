@@ -331,7 +331,7 @@ find_by_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
   workspaces are not returned.
 - If you want to search across a broader hash list, use `list_submissions(sha256=...)`
   instead &mdash; it shares the same workspace scoping but supports pagination.
-- `search_by_sha256()` returns one page as `ListEnvelope[Submission]`. Read the rows from
+- `search_by_sha256()` returns one page as `ListEnvelope[SubmissionListItem]`. Read the rows from
   `matches.items`. Pass `page=` and `page_size=` for the other pages.
 - The legacy `search_by_hash()` method has been **removed**. Use `search_by_sha256()`.
 

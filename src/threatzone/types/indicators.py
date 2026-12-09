@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ListEnvelopeFields
+from .common import ListEnvelopeFields, ThreatLevel
 from .ioc_rows import (
     IoCBinding,
     IoCGrade,
@@ -23,6 +23,7 @@ from .ioc_rows import (
     IoCState,
 )
 from .network import NetworkAvailability, NetworkSourceScope
+from .submissions import FAMILIES_DESCRIPTION, SubmissionFamily
 from .verdict import DynamicVerdictBrief
 
 IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
@@ -685,7 +686,14 @@ class OverviewSummary(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     score: float | None = None
+    level: ThreatLevel | str | None = None
+    """Submission level, the same value as ``Submission.level``."""
+    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
+    families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
+    config_extracted: bool = Field(default=False, alias="configExtracted")
+    """``True`` when a configuration was extracted from the sample."""
     indicators: SummaryIndicators
     behavior_event_count: int = Field(alias="behaviorEventCount")
     behavior_event_count_available: bool | None = Field(

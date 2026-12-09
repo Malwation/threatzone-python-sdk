@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .ai_report import AiConfidence, AiReportStatus
 from .common import (
     FileInfo,
     Hashes,
@@ -19,6 +20,17 @@ from .common import (
 from .verdict import DynamicVerdictBrief
 
 SubmissionLevel = ThreatLevel | str
+FamilySource = Literal["config_extractor", "yara"] | str
+
+FAMILIES_DESCRIPTION = (
+    "Every malware family found in the submission, one object per family. `families` is a "
+    "list because one file can hold more than one family. Example: one Android APK holds two "
+    "configurations, one for Coper and one for Octo. The submission then has two families, "
+    "`Coper` and `Octo`, both with `source` `config_extractor`. `family` is the first family "
+    "that a configuration named, here `Coper`. `source` tells which engine named the family "
+    "(`config_extractor` or `yara`); `artifacts` and `rules` are the evidence. `config_count` "
+    "counts configurations, not families."
+)
 SubmissionType = Literal["file", "url"] | str
 SubmissionReportStatus = ReportStatusValue
 SubmissionSearchScope = Literal["workspace", "public"]
@@ -140,8 +152,35 @@ class SubmissionIndicatorsRollup(BaseModel):
     artifact_count: int = Field(alias="artifactCount")
 
 
+class SubmissionFamily(BaseModel):
+    """One malware family found in a submission."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str
+    source: FamilySource
+    """Engine that named the family: ``config_extractor`` or ``yara``."""
+    artifacts: list[str] = Field(default_factory=list)
+    """Artifacts that are evidence for the family."""
+    rules: list[str] = Field(default_factory=list)
+    """Rules that are evidence for the family."""
+
+
+class SubmissionAiReportBrief(BaseModel):
+    """AI report state on a list row."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: AiReportStatus
+    level: ThreatLevel | str | None = None
+    confidence: AiConfidence | None = None
+
+
 class SubmissionListItem(BaseModel):
-    """A submission in a list response."""
+    """A submission in a list or SHA-256 search response.
+
+    ``families`` has the same meaning as ``Submission.families``.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -152,21 +191,31 @@ class SubmissionListItem(BaseModel):
     """``None`` for a URL submission."""
     url: str | None = None
     """Submitted URL of a URL submission. For a file submission, the URL that the server
-    fetched the file from (without its username and password). ``None`` for an upload and
-    on older servers."""
-    source_url: str | None = Field(default=None, alias="sourceUrl")
-    """URL that the server fetched the file from. Only the deprecated v2 list sends it, so
-    it is ``None`` on the v1 list that the SDK reads. Read ``url`` instead."""
+    fetched the file from (without its username and password). ``None`` for an upload."""
+    score: float | None = None
+    """Threat score (0-100). ``None`` when no score is available."""
     level: SubmissionLevel
+    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    """Codes that explain ``level``. Empty when the server gives no reason."""
+    family: str | None = None
+    families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
+    config_extracted: bool = Field(default=False, alias="configExtracted")
+    """``True`` when a configuration was extracted from the sample."""
+    config_count: int = Field(default=0, alias="configCount")
+    """Number of extracted configurations. It counts configurations, not families."""
     type: SubmissionType
     private: bool
     tags: list[Tag]
     reports: list[ReportStatus]
     mimetype: str | None = None
     size: int | None = None
+    hashes: Hashes | None = None
+    ai_report: SubmissionAiReportBrief | None = Field(default=None, alias="aiReport")
+    """State of the AI report. ``None`` when the submission has no AI report."""
     overview: SubmissionOverview
     indicators: SubmissionIndicatorsRollup
     created_at: datetime = Field(alias="createdAt")
+    updated_at: datetime | None = Field(default=None, alias="updatedAt")
 
 
 class PaginatedSubmissions(ListEnvelopeFields):
@@ -227,7 +276,14 @@ class Submission(BaseModel):
     A pure URL submission returns ``None`` until the final URL verdict. ``None``
     also when no score is available.
     """
+    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
+    families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
+    config_extracted: bool = Field(default=False, alias="configExtracted")
+    """``True`` when a configuration was extracted from the sample."""
+    config_count: int = Field(default=0, alias="configCount")
+    """Number of extracted configurations. It counts configurations, not families."""
     private: bool
     tags: list[Tag]
     reports: list[ReportStatus]

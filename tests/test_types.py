@@ -2282,21 +2282,21 @@ class TestSubmissionFileAndTagFields:
         assert dumped["declaredExtension"] == "pdf"
         assert dumped["isMimetypeMismatched"] is True
 
-    def test_old_tag_has_no_origin(self) -> None:
+    def test_old_tag_has_no_origins(self) -> None:
         tag = Tag.model_validate({"type": "malware", "value": "trojan"})
-        assert tag.origin is None
+        assert tag.origins == []
 
-    def test_tag_reads_the_origin(self) -> None:
-        tag = Tag.model_validate({"type": "malware", "value": "trojan", "origin": "dynamic"})
-        assert tag.origin == "dynamic"
-
-    def test_tag_keeps_a_null_origin(self) -> None:
-        tag = Tag.model_validate({"type": "user", "value": "triage", "origin": None})
-        assert tag.origin is None
+    def test_tag_reads_the_origins(self) -> None:
+        tag = Tag.model_validate(
+            {"type": "malware", "value": "trojan", "origins": ["dynamic", "yara"]}
+        )
+        assert tag.origins == ["dynamic", "yara"]
 
     def test_tag_keeps_an_unknown_origin(self) -> None:
-        tag = Tag.model_validate({"type": "malware", "value": "trojan", "origin": "future_engine"})
-        assert tag.origin == "future_engine"
+        tag = Tag.model_validate(
+            {"type": "malware", "value": "trojan", "origins": ["future_engine"]}
+        )
+        assert tag.origins == ["future_engine"]
 
 
 class TestIndicatorVerdictFields:
@@ -3546,20 +3546,15 @@ class TestUrlDetectionBreadthFields:
         assert parsed.evidence == []
         assert parsed.evidence_total == 0
 
-    def test_submission_list_item_source_url(
+    def test_submission_list_item_has_no_source_url(
         self, sample_submission_list_item: dict[str, Any]
     ) -> None:
         item = SubmissionListItem.model_validate(sample_submission_list_item)
-        assert item.source_url is None
+        assert not hasattr(item, "source_url")
         fetched = SubmissionListItem.model_validate(
-            {
-                **sample_submission_list_item,
-                "url": "https://files.example/invoice.exe",
-                "sourceUrl": "https://files.example/invoice.exe",
-            }
+            {**sample_submission_list_item, "url": "https://files.example/invoice.exe"}
         )
         assert fetched.url == "https://files.example/invoice.exe"
-        assert fetched.source_url == "https://files.example/invoice.exe"
 
 
 class TestPublicApi395Fields:

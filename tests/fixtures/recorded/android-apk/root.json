@@ -115,5 +115,9 @@
    }
   ]
  },
- "finalized": true
+ "finalized": true,
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

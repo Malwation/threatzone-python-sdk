@@ -35,6 +35,7 @@ from threatzone.types import (
     PaginatedSubmissions,
     ProcessesResponse,
     Submission,
+    SubmissionListItem,
     UrlAnalysisResponse,
 )
 
@@ -133,7 +134,7 @@ def test_recipe_05_search_by_sha256(fake_api: FakeThreatZoneAPI, sync_client: Th
     assert isinstance(result, list)
     assert len(result) >= 1
     for submission in result:
-        assert isinstance(submission, Submission)
+        assert isinstance(submission, SubmissionListItem)
 
 
 def test_recipe_06_export_network_iocs(

@@ -836,6 +836,8 @@ class AsyncThreatZone:
         tags: list[str] | None = None,
         sort: str | None = None,
         order: str | None = None,
+        family: Sequence[str] | None = None,
+        config_extracted: bool | None = None,
     ) -> PaginatedSubmissions:
         """
         List submissions with optional filters.
@@ -853,6 +855,10 @@ class AsyncThreatZone:
             tags: Filter by tags.
             sort: Sort field (e.g. "createdAt").
             order: Sort order ("asc" or "desc").
+            family: Filter by malware family names. The SDK sends one ``family`` parameter
+                for each name.
+            config_extracted: ``True`` keeps submissions with an extracted configuration,
+                ``False`` keeps those without one.
 
         Returns:
             PaginatedSubmissions with items and pagination info.
@@ -870,6 +876,8 @@ class AsyncThreatZone:
             tags=tags,
             sort=sort,
             order=order,
+            family=family,
+            config_extracted=config_extracted,
         )
         return await self._page("/submissions", params, PaginatedSubmissions)
 
@@ -887,6 +895,8 @@ class AsyncThreatZone:
         tags: list[str] | None = None,
         sort: str | None = None,
         order: str | None = None,
+        family: Sequence[str] | None = None,
+        config_extracted: bool | None = None,
     ) -> AsyncIterator[SubmissionListItem]:
         """Yield every submission that matches the filters of list_submissions().
 
@@ -906,6 +916,8 @@ class AsyncThreatZone:
             tags=tags,
             sort=sort,
             order=order,
+            family=family,
+            config_extracted=config_extracted,
         )
         path = "/submissions"
         async for row in aiterate(
@@ -933,7 +945,7 @@ class AsyncThreatZone:
         page: int | None = None,
         page_size: int | None = None,
         scope: SubmissionSearchScope | None = None,
-    ) -> ListEnvelope[Submission]:
+    ) -> ListEnvelope[SubmissionListItem]:
         """
         Search submissions by SHA256 hash.
 
@@ -964,7 +976,7 @@ class AsyncThreatZone:
         """
         params = page_params(page=page, page_size=page_size, scope=scope)
         return await self._page(
-            f"/submissions/search/sha256/{sha256}", params, ListEnvelope[Submission]
+            f"/submissions/search/sha256/{sha256}", params, ListEnvelope[SubmissionListItem]
         )
 
     async def wait_for_completion(

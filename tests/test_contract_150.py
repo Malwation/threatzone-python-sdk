@@ -7,15 +7,26 @@ from pydantic import ValidationError
 
 import threatzone
 import threatzone.types
-from tests.conftest import dynamic_verdict_payload, run_notes_payload, verdict_payload
+from tests.conftest import (
+    dynamic_verdict_payload,
+    run_notes_payload,
+    summary_payload,
+    verdict_payload,
+)
+from threatzone import AsyncThreatZone, ThreatZone
+from threatzone.testing import FakeThreatZoneAPI
 from threatzone.types import (
     DynamicVerdictBrief,
     Indicator,
     IndicatorRelated,
+    OverviewSummary,
     RunAnalysisCutShort,
     RunNotes,
     ScoreBreakdown,
     ScoreContributor,
+    Submission,
+    SubmissionListItem,
+    Tag,
     Verdict,
     VerdictNarrative,
 )
@@ -78,3 +89,100 @@ class TestScoreAndVerdict:
             ScoreContributor.model_validate(
                 {"source": "indicator", "title": "t", "points": 1.0, "level": "benign"}
             )
+
+
+class TestFamiliesAndRows:
+    def test_coper_octo_has_two_families_and_family_is_the_first_config(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        sub = sync_client.get_submission(fake_api.coper_octo_uuid)
+        assert [f.name for f in sub.families] == ["Coper", "Octo"]
+        assert {f.source for f in sub.families} == {"config_extractor"}
+        assert sub.family == "Coper" and sub.config_extracted is True and sub.config_count == 2
+
+    def test_list_row_carries_the_summary_shape(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        assert fake_api.coper_octo_uuid
+        row = next(sync_client.iter_submissions())
+        assert {
+            "score",
+            "level",
+            "level_reasons",
+            "family",
+            "families",
+            "config_extracted",
+            "updated_at",
+            "hashes",
+            "ai_report",
+        } <= set(SubmissionListItem.model_fields)
+        assert "source_url" not in SubmissionListItem.model_fields
+        assert isinstance(row.level_reasons, list)
+        assert row.family == "Coper" and [f.name for f in row.families] == ["Coper", "Octo"]
+
+    def test_search_row_is_the_list_row(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        assert fake_api.coper_octo_uuid
+        sha256 = next(sync_client.iter_submissions()).sha256
+        assert sha256 is not None
+        found = sync_client.search_by_sha256(sha256).items[0]
+        assert isinstance(found, SubmissionListItem)
+        assert [f.name for f in found.families] == ["Coper", "Octo"]
+
+    def test_family_and_config_filters_are_sent(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        sync_client.list_submissions(family=["coper", "octo"], config_extracted=True)
+        params = fake_api.last_request.url.params
+        assert params.get_list("family") == ["coper", "octo"]
+        assert params["configExtracted"] == "true"
+
+    def test_filters_narrow_the_fake_list(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        coper = fake_api.coper_octo_uuid
+        assert fake_api.default_uuid
+        assert [r.uuid for r in sync_client.list_submissions(family=["coper"]).items] == [coper]
+        assert [r.uuid for r in sync_client.list_submissions(config_extracted=True).items] == [
+            coper
+        ]
+        assert len(sync_client.list_submissions(config_extracted=False).items) == 1
+
+    def test_summary_has_level_and_level_reasons(self) -> None:
+        s = OverviewSummary.model_validate(
+            summary_payload(level="benign", levelReasons=["sample_crashed"])
+        )
+        assert s.level == "benign" and s.level_reasons == ["sample_crashed"]
+
+    def test_tag_origins_is_a_list(self) -> None:
+        tag = Tag.model_validate(
+            {
+                "type": "malicious",
+                "value": "coper",
+                "origins": ["config_extractor", "yara"],
+                "author": "system",
+            }
+        )
+        assert tag.origins == ["config_extractor", "yara"]
+        assert "origin" not in Tag.model_fields
+
+    def test_families_docstring_has_the_coper_octo_example(self) -> None:
+        doc = Submission.model_fields["families"].description or ""
+        assert "Coper" in doc and "Octo" in doc
+
+    async def test_async_client_reads_families_and_sends_filters(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        sub = await async_client.get_submission(fake_api.coper_octo_uuid)
+        assert [f.name for f in sub.families] == ["Coper", "Octo"]
+        await async_client.list_submissions(family=["coper", "octo"], config_extracted=False)
+        params = fake_api.last_request.url.params
+        assert params.get_list("family") == ["coper", "octo"]
+        assert params["configExtracted"] == "false"
+        rows = [row async for row in async_client.iter_submissions(family=["octo"])]
+        assert [row.uuid for row in rows] == [fake_api.coper_octo_uuid]
+        sha256 = rows[0].sha256
+        assert sha256 is not None
+        found = (await async_client.search_by_sha256(sha256)).items[0]
+        assert isinstance(found, SubmissionListItem)

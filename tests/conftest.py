@@ -430,8 +430,8 @@ def sample_submission_detail(
             },
         },
         "tags": [
-            {"type": "malware", "value": "trojan", "origin": "yara", "author": "system"},
-            {"type": "campaign", "value": "q3", "origin": None, "author": "user"},
+            {"type": "malware", "value": "trojan", "origins": ["yara"], "author": "system"},
+            {"type": "campaign", "value": "q3", "origins": [], "author": "user"},
         ],
         "reports": reports,
         "overview": {**sample_submission["overview"], "duration": 42.7},
@@ -2253,4 +2253,10 @@ def verdict_payload(**overrides: Any) -> dict[str, Any]:
 def run_notes_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of ``GET /submissions/{uuid}/run``, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("/run")
+    return {**payload, **overrides}
+
+
+def summary_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/summary``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/summary")
     return {**payload, **overrides}

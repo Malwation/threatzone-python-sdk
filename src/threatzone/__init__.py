@@ -175,7 +175,9 @@ from .types import (
     StringObservableKind,
     StringsPage,
     Submission,
+    SubmissionAiReportBrief,
     SubmissionCreated,
+    SubmissionFamily,
     SubmissionLimits,
     SubmissionListItem,
     SubmissionSearchScope,
@@ -419,6 +421,8 @@ __all__ = [
     # Types - Submissions
     "SubmissionCreated",
     "UrlDownloadSubmission",
+    "SubmissionAiReportBrief",
+    "SubmissionFamily",
     "SubmissionListItem",
     "PaginatedSubmissions",
     "Submission",

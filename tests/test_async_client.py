@@ -92,6 +92,7 @@ from threatzone.types import (
     StringsPage,
     Submission,
     SubmissionCreated,
+    SubmissionListItem,
     SyscallSearchResult,
     SyscallsResponse,
     UrlAnalysisBrowserSection,
@@ -829,7 +830,7 @@ class TestAsyncQuerySubmissions:
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 results = await client.search_by_sha256("abc")
-        assert all(isinstance(r, Submission) for r in results.items)
+        assert all(isinstance(r, SubmissionListItem) for r in results.items)
         assert _call_url(mock).endswith("/submissions/search/sha256/abc")
 
     async def test_search_by_sha256_404(self, api_key: str) -> None:

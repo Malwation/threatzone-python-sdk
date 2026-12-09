@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown`.
 
+- `Tag.origin` is now `Tag.origins`, a list. A tag that no engine set has an empty list.
+- `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown` or `mitre_techniques`.
+
 ### Removed
 
+- `SubmissionListItem.source_url`. Read `url`.
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
 - `TotalCountList`. The SDK no longer reads the `X-Total-Count` header.
 - `limit` and `total_pages` on every list model. Use `page_size` and `next`.
@@ -34,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 - `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
 - `FakeThreatZoneAPI` returns the envelope on every list route and adds `last_request`, `requests_for(route)`, `force_next(path_and_query)` and the lazy scenarios `default_uuid`, `url_uuid`, `paged_uuid` (23 indicators) and `empty_uuid`.
+
+- `Submission.families`, `SubmissionListItem.families` and `OverviewSummary.families`: a list of `SubmissionFamily` (`name`, `source`, `artifacts`, `rules`), one for each malware family. `family` stays the first family that a configuration named.
+- `config_extracted`, `config_count` and `level_reasons` on `Submission`, `SubmissionListItem` and `OverviewSummary`. `OverviewSummary.level` is the submission level.
+- `SubmissionListItem` carries `score`, `level_reasons`, `family`, `families`, `config_extracted`, `config_count`, `updated_at`, `hashes` and `ai_report` (`SubmissionAiReportBrief`: `status`, `level`, `confidence`).
+- `family` (repeatable) and `config_extracted` parameters on `list_submissions()` and `iter_submissions()`.
+- `FakeThreatZoneAPI.coper_octo_uuid`: one Android APK with two configurations, Coper and Octo.
 
 ### Changed
 

@@ -10,19 +10,9 @@
    "author": "system",
    "type": "malicious",
    "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "dynamic"
+   ]
   }
  ],
  "reports": [
@@ -168,5 +158,9 @@
    }
   ]
  },
- "finalized": true
+ "finalized": true,
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

@@ -33,5 +33,16 @@
    "coverage": "partial"
   },
   "sourceScope": "submission_ip_scoped"
- }
+ },
+ "level": "malicious",
+ "levelReasons": [],
+ "families": [
+  {
+   "name": "redacted",
+   "source": "yara",
+   "artifacts": [],
+   "rules": []
+  }
+ ],
+ "configExtracted": false
 }

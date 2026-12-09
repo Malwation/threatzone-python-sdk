@@ -17,10 +17,10 @@ import os
 import sys
 
 from threatzone import ThreatZone
-from threatzone.types import Submission
+from threatzone.types import SubmissionListItem
 
 
-def main(client: ThreatZone, sha256: str) -> list[Submission]:
+def main(client: ThreatZone, sha256: str) -> list[SubmissionListItem]:
     """Search workspace submissions by SHA-256, print each, return the list."""
     matches = client.search_by_sha256(sha256).items
     if not matches:

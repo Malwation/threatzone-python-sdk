@@ -38,7 +38,9 @@
       "author": "system",
       "type": "malware_family",
       "value": "emotet",
-      "origin": "yara"
+      "origins": [
+        "yara"
+      ]
     }
   ],
   "reports": [

@@ -96,6 +96,7 @@ from threatzone.types import (
     StringsPage,
     Submission,
     SubmissionCreated,
+    SubmissionListItem,
     SyscallSearchResult,
     SyscallsResponse,
     UrlAnalysisBrowserSection,
@@ -772,7 +773,7 @@ class TestQuerySubmissions:
         ctx, mock = _patched_client(_make_response(200, _envelope([sample_submission])))
         with ctx, ThreatZone(api_key=api_key) as client:
             results = client.search_by_sha256("abc")
-        assert all(isinstance(r, Submission) for r in results.items)
+        assert all(isinstance(r, SubmissionListItem) for r in results.items)
         assert _call_url(mock).endswith("/submissions/search/sha256/abc")
 
     def test_search_by_sha256_404(self, api_key: str) -> None:

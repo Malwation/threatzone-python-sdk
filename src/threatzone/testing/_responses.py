@@ -145,7 +145,7 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
 
 _FAKE_REPORT_DURATION_SECONDS = 42.7
 _TAGS: list[dict[str, Any]] = [
-    {"type": "family", "value": "test", "origin": "config_extractor", "author": "system"}
+    {"type": "family", "value": "test", "origins": ["config_extractor"], "author": "system"}
 ]
 
 
@@ -200,8 +200,27 @@ def _submission_overview(state: SubmissionState) -> dict[str, Any]:
     }
 
 
+def _family_fields(state: SubmissionState) -> dict[str, Any]:
+    return {
+        "levelReasons": list(state.level_reasons),
+        "family": state.family,
+        "families": [
+            {
+                "name": family.name,
+                "source": family.source,
+                "artifacts": list(family.artifacts),
+                "rules": list(family.rules),
+            }
+            for family in state.families
+        ],
+        "configExtracted": state.config_count > 0,
+        "configCount": state.config_count,
+    }
+
+
 def _submission_payload(state: SubmissionState) -> dict[str, Any]:
     return {
+        **_family_fields(state),
         "uuid": state.uuid,
         "type": state.type,
         "filename": state.filename if state.type == "file" else None,
@@ -275,19 +294,20 @@ def build_submission(state: SubmissionState) -> Submission:
     return Submission.model_validate(_submission_detail_payload(state))
 
 
-def build_submission_search_row(state: SubmissionState) -> Submission:
-    """Build one ``GET /submissions/search/sha256/{sha256}`` row.
-
-    The real API sends the detail-only fields (``scoreBreakdown``,
-    ``file.history``, ``reports[].metafields``, ``overview.duration``) only on
-    the detail route.
-    """
-    return Submission.model_validate(_submission_payload(state))
+def build_submission_search_row(state: SubmissionState) -> SubmissionListItem:
+    """Build one ``GET /submissions/search/sha256/{sha256}`` row, the same row as the list."""
+    return SubmissionListItem.model_validate(_submission_list_item_payload(state))
 
 
 def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
+    breakdown = _live_score_breakdown(state)
     return {
+        **_family_fields(state),
         "uuid": state.uuid,
+        "score": breakdown["score"] if breakdown is not None else None,
+        "hashes": _hashes_for(state) if state.type == "file" else None,
+        "aiReport": None,
+        "updatedAt": state.updated_at.isoformat(),
         "filename": state.filename if state.type == "file" else None,
         "sha256": state.sha256 if state.type == "file" else None,
         "url": state.url if state.type == "url" else None,
@@ -370,6 +390,8 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
             "threatCount": len(state.network_threats),
         }
     payload: dict[str, Any] = {
+        **_family_fields(state),
+        "level": state.level,
         "indicators": {
             "total": len(state.indicators),
             "levels": _indicator_level_counts(state.indicators),
@@ -378,7 +400,6 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
         "syscallCount": len(state.indicators) * 8,
         "iocCount": len(state.iocs),
         "yaraRuleCount": len(state.yara_rules),
-        "configCount": 0,
         "artifactCount": len(state.artifact_ids),
         "mitreTechniqueCount": len(state.mitre_techniques),
         "network": network,

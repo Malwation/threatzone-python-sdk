@@ -823,6 +823,8 @@ class ThreatZone:
         tags: list[str] | None = None,
         sort: str | None = None,
         order: str | None = None,
+        family: Sequence[str] | None = None,
+        config_extracted: bool | None = None,
     ) -> PaginatedSubmissions:
         """
         List submissions with optional filters.
@@ -840,6 +842,10 @@ class ThreatZone:
             tags: Filter by tags.
             sort: Sort field (e.g. "createdAt").
             order: Sort order ("asc" or "desc").
+            family: Filter by malware family names. The SDK sends one ``family`` parameter
+                for each name.
+            config_extracted: ``True`` keeps submissions with an extracted configuration,
+                ``False`` keeps those without one.
 
         Returns:
             PaginatedSubmissions with items and pagination info.
@@ -857,6 +863,8 @@ class ThreatZone:
             tags=tags,
             sort=sort,
             order=order,
+            family=family,
+            config_extracted=config_extracted,
         )
         return self._page("/submissions", params, PaginatedSubmissions)
 
@@ -874,6 +882,8 @@ class ThreatZone:
         tags: list[str] | None = None,
         sort: str | None = None,
         order: str | None = None,
+        family: Sequence[str] | None = None,
+        config_extracted: bool | None = None,
     ) -> Iterator[SubmissionListItem]:
         """Yield every submission that matches the filters of list_submissions().
 
@@ -893,6 +903,8 @@ class ThreatZone:
             tags=tags,
             sort=sort,
             order=order,
+            family=family,
+            config_extracted=config_extracted,
         )
         path = "/submissions"
         return iterate(lambda query: self._page(path, query, PaginatedSubmissions), params)
@@ -917,7 +929,7 @@ class ThreatZone:
         page: int | None = None,
         page_size: int | None = None,
         scope: SubmissionSearchScope | None = None,
-    ) -> ListEnvelope[Submission]:
+    ) -> ListEnvelope[SubmissionListItem]:
         """
         Search submissions by SHA256 hash.
 
@@ -947,7 +959,9 @@ class ThreatZone:
                 not valid (``INVALID_QUERY_PARAM``).
         """
         params = page_params(page=page, page_size=page_size, scope=scope)
-        return self._page(f"/submissions/search/sha256/{sha256}", params, ListEnvelope[Submission])
+        return self._page(
+            f"/submissions/search/sha256/{sha256}", params, ListEnvelope[SubmissionListItem]
+        )
 
     def wait_for_completion(
         self,

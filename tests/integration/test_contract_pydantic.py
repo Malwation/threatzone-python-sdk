@@ -75,10 +75,9 @@ def test_submission_detail_fields_contract(
     }
     assert done.tags[0].author == "system"
     [row] = sync_client.search_by_sha256(target_sha).items
-    assert row.score_breakdown is None
     assert row.overview.duration is None
-    assert row.file is not None
-    assert row.file.history is None
+    assert row.hashes is not None and row.hashes.sha256 == target_sha
+    assert not hasattr(row, "score_breakdown") and not hasattr(row, "file")
 
 
 def test_pure_url_submission_has_no_live_score(

@@ -422,6 +422,12 @@ class FakeThreatZoneAPI:
         techniques. The first read seeds it."""
         return self._scenario("empty", self._seed_empty)
 
+    @property
+    def coper_octo_uuid(self) -> str:
+        """UUID of a completed Android APK with two configurations, Coper and Octo
+        (``scenarios.seed_coper_octo_apk``). The first read seeds it."""
+        return self._scenario("coper_octo", self._seed_coper_octo)
+
     def _scenario(self, key: str, seed: Callable[[], str]) -> str:
         if key not in self._scenario_uuids:
             submission_uuid = seed()
@@ -439,6 +445,11 @@ class FakeThreatZoneAPI:
         from . import scenarios
 
         return self._url_to_uuid[scenarios.seed_phishing_url(self)]
+
+    def _seed_coper_octo(self) -> str:
+        from . import scenarios
+
+        return self._activate_pending_seed(scenarios.seed_coper_octo_apk(self)).uuid
 
     def _seed_paged(self) -> str:
         levels: tuple[Literal["malicious", "suspicious", "benign"], ...] = (
@@ -1198,6 +1209,13 @@ class FakeThreatZoneAPI:
         type_filter = self._first(query, "type")
         if type_filter:
             items = [s for s in items if s.type == type_filter]
+        family_filter = {name.lower() for name in query.get("family", [])}
+        if family_filter:
+            items = [s for s in items if family_filter & {f.name.lower() for f in s.families}]
+        config_filter = self._first(query, "configExtracted")
+        if config_filter is not None:
+            wanted = config_filter == "true"
+            items = [s for s in items if (s.config_count > 0) == wanted]
         return _paged(
             request, _responses.build_paginated_submissions(items, page=page, page_size=page_size)
         )

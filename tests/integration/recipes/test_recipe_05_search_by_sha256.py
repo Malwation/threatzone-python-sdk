@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from threatzone import ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, scenarios
-from threatzone.types import ListEnvelope, Submission
+from threatzone.types import ListEnvelope, SubmissionListItem
 
 
 def test_search_by_sha256_happy_path(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
@@ -19,7 +19,7 @@ def test_search_by_sha256_happy_path(fake_api: FakeThreatZoneAPI, sync_client: T
     assert isinstance(matches, ListEnvelope)
     assert matches.total == len(matches.items) >= 1
     for submission in matches.items:
-        assert isinstance(submission, Submission)
+        assert isinstance(submission, SubmissionListItem)
         assert submission.hashes is not None
         assert submission.hashes.sha256 == target_sha
 

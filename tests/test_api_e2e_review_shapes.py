@@ -281,7 +281,7 @@ def _list_item(**overrides: Any) -> dict[str, Any]:
         "level": "malicious",
         "type": "file",
         "private": False,
-        "tags": [{"author": "system", "type": "malicious", "value": "rat", "origin": "dynamic"}],
+        "tags": [{"author": "system", "type": "malicious", "value": "rat", "origins": ["dynamic"]}],
         "reports": [
             {
                 "type": "dynamic",

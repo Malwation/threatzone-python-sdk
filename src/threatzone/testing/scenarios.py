@@ -8,6 +8,7 @@ duplicating boilerplate.
 from __future__ import annotations
 
 from .fake_api import FakeThreatZoneAPI
+from .state import FamilySeed
 
 
 def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> str:
@@ -63,6 +64,27 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
             },
         ],
     }
+    return target_sha
+
+
+def seed_coper_octo_apk(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> str:
+    """Seed one Android APK with two extracted configurations, one for Coper and one for
+    Octo. ``family`` is ``Coper``, the first family that a configuration named."""
+    target_sha = sha256 or ("d" * 64)
+    fake.register_sample(
+        sha256=target_sha,
+        filename="coper-octo.apk",
+        verdict="malicious",
+        advance_after_polls=1,
+        indicators=[("T1417", "malicious", [3001])],
+    )
+    pending = fake._pending_seeds[target_sha]
+    pending.family = "Coper"
+    pending.families = [
+        FamilySeed(name="Coper", artifacts=["config-coper.json"]),
+        FamilySeed(name="Octo", artifacts=["config-octo.json"]),
+    ]
+    pending.config_count = 2
     return target_sha
 
 

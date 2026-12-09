@@ -230,6 +230,8 @@ def submission_list_params(
     tags: list[str] | None,
     sort: str | None,
     order: str | None,
+    family: Sequence[str] | None,
+    config_extracted: bool | None,
 ) -> dict[str, Any]:
     """Build the ``/submissions`` parameters. Unset and empty filters are left out."""
     return _drop_unset(
@@ -246,6 +248,8 @@ def submission_list_params(
             "tags": tags or None,
             "sort": sort,
             "order": order,
+            "family": list(family) if family else None,
+            "configExtracted": config_extracted,
         }
     )
 

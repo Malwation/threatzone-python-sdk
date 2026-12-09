@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from threatzone import ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, scenarios
-from threatzone.types import Connection, ListEnvelope, Submission
+from threatzone.types import Connection, ListEnvelope, SubmissionListItem
 
 
 def _submit(fake_api: FakeThreatZoneAPI, client: ThreatZone) -> str:
@@ -25,7 +25,7 @@ def test_flat_lists_return_the_envelope(
     assert first.next is not None and "skip=2" in first.next
     assert sync_client.get_environments()
     found = sync_client.search_by_sha256("b" * 64)
-    assert all(isinstance(row, Submission) for row in found.items)
+    assert all(isinstance(row, SubmissionListItem) for row in found.items)
     assert found.total == 1
     assert all("envelope" not in r.url.params for r in fake_api.request_log)
 

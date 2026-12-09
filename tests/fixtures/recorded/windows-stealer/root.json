@@ -10,31 +10,18 @@
    "author": "system",
    "type": "malicious",
    "value": "redacted",
-   "origin": "yara"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "yara",
+    "dynamic"
+   ]
   },
   {
    "author": "system",
    "type": "suspicious",
    "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "dynamic"
+   ]
   }
  ],
  "reports": [
@@ -193,5 +180,16 @@
    }
   ]
  },
- "finalized": true
+ "finalized": true,
+ "levelReasons": [],
+ "families": [
+  {
+   "name": "redacted",
+   "source": "yara",
+   "artifacts": [],
+   "rules": []
+  }
+ ],
+ "configExtracted": false,
+ "configCount": 0
 }

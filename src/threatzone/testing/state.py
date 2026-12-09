@@ -51,6 +51,16 @@ class IocSeed:
 
 
 @dataclass
+class FamilySeed:
+    """Seed data for one malware family of a submission."""
+
+    name: str
+    source: Literal["config_extractor", "yara"] = "config_extractor"
+    artifacts: list[str] = field(default_factory=list)
+    rules: list[str] = field(default_factory=list)
+
+
+@dataclass
 class SubmissionState:
     """Mutable per-submission state owned by the fake."""
 
@@ -106,6 +116,10 @@ class SubmissionState:
     )
     annotation_pins: list[dict[str, Any]] = field(default_factory=list)
     annotation_note: dict[str, Any] | None = None
+    family: str | None = None
+    families: list[FamilySeed] = field(default_factory=list)
+    config_count: int = 0
+    level_reasons: list[str] = field(default_factory=list)
     artifact_yara_rules_started: set[str] = field(default_factory=set)
     extra: dict[str, Any] = field(default_factory=dict)
 

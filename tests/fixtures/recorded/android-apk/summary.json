@@ -33,5 +33,9 @@
    "coverage": "partial"
   },
   "sourceScope": "submission_ip_scoped"
- }
+ },
+ "level": "suspicious",
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false
 }
