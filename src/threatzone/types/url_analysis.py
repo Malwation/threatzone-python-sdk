@@ -257,6 +257,15 @@ class UrlAnalysisDownloadedFile(BaseModel):
     limit_reason: UrlDownloadLimitReason | None = Field(default=None, alias="limitReason")
     """The limit that stopped a ``too_large`` file. ``None`` for other states."""
     captured_at: datetime = Field(alias="capturedAt")
+    suggested_filename: str | None = Field(default=None, alias="suggestedFilename")
+    """The filename that the page suggested for the download. ``None`` when it suggested
+    none."""
+    frame_url: str | None = Field(default=None, alias="frameUrl")
+    """URL of the frame that started the download. ``None`` when unknown."""
+    captured_by: str | None = Field(default=None, alias="capturedBy")
+    """What captured the file, for example ``browser``."""
+    child_submission_uuid: str | None = Field(default=None, alias="childSubmissionUuid")
+    """UUID of the submission that analyzes the file. ``None`` when no submission was made."""
 
 
 class UrlAnalysisPrivacyFactor(BaseModel):
@@ -351,6 +360,32 @@ class UrlAnalysisIntelDetection(BaseModel):
     details: str | None = None
 
 
+class UrlAnalysisNavigation(BaseModel):
+    """One main-frame navigation of the live browser."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    url: str | None = None
+    timestamp: datetime | None = None
+    """Time when the navigation committed."""
+
+
+class UrlAnalysisAnalystAction(BaseModel):
+    """One input of the analyst in the live browser."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str | None = None
+    """Client ID of the action. The server stores a retry with the same ID once."""
+    run_id: str | None = Field(default=None, alias="runId")
+    """The interactive run that recorded the action."""
+    at: datetime | None = None
+    """Time of the action on the server clock."""
+    kind: str | None = None
+    """Input kind: ``pointer``, ``keyboard`` or ``wheel``."""
+    detail: str | None = None
+
+
 class UrlAnalysisSession(BaseModel):
     """State of the interactive browser session for a URL submission."""
 
@@ -386,6 +421,13 @@ class UrlAnalysisSession(BaseModel):
     ``network_config`` also carries ``source`` (``submit`` or ``admin_default``)."""
     link: str | None = None
     expired: bool
+    navigations: list[UrlAnalysisNavigation] = Field(default_factory=list)
+    """Main-frame navigations of the live browser in commit order. At most 50."""
+    analyst_actions: list[UrlAnalysisAnalystAction] = Field(
+        default_factory=list, alias="analystActions"
+    )
+    """Inputs of the analyst in the live browser in arrival order. A new capture run starts
+    empty. At most 500."""
 
 
 class UrlAnalysisSessionStop(BaseModel):
@@ -644,3 +686,22 @@ class UrlAnalysisBrowserSection(BaseModel):
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
     # Free-form: the section data follows the report page and can add fields.
     data: dict[str, Any] = Field(default_factory=dict)
+
+
+class SimilarUrlAnalysis(BaseModel):
+    """A page of another URL analysis with the same page fingerprints.
+
+    Only the reports that the caller can open are listed and counted.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    submission_uuid: str | None = Field(default=None, alias="submissionUuid")
+    host: str | None = None
+    level: ThreatLevel | str | None = None
+    """Current level of the similar report."""
+    scored_at: datetime | None = Field(default=None, alias="scoredAt")
+    """Time of the last score of the similar report."""
+    matched_dimensions: list[str] = Field(default_factory=list, alias="matchedDimensions")
+    """The fingerprint dimensions that match: ``dom``, ``phash``, ``favicon``, ``title``,
+    ``form``, ``js`` or ``kit``."""

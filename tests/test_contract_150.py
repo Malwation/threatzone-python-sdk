@@ -18,6 +18,7 @@ import threatzone
 import threatzone.types
 from tests._models import STATIC_SCAN_ENGINE_KEY_MODELS, _all_models
 from tests.conftest import (
+    RequestRecorder,
     artifact_payload,
     connection_payload,
     dns_payload,
@@ -38,10 +39,12 @@ from tests.conftest import (
 )
 from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
 from threatzone._constants import DEFAULT_WAIT_TIMEOUT, WAIT_PADDING_SECONDS
-from threatzone.testing import FakeThreatZoneAPI, scenarios
+from threatzone.testing import FakeThreatZoneAPI, _responses, scenarios
 from threatzone.types import (
     AiReport,
     AiReportPending,
+    AiReportStatusFilter,
+    ArchivePart,
     Artifact,
     ArtifactAnalysisStatusFilter,
     ArtifactType,
@@ -61,6 +64,10 @@ from threatzone.types import (
     ExtractedConfig,
     FileInfo,
     FileLimits,
+    HttpRequest,
+    HumanSimulation,
+    HumanSimulationAction,
+    HumanSimulationIdentity,
     Indicator,
     IndicatorOutcome,
     IndicatorRelated,
@@ -71,12 +78,14 @@ from threatzone.types import (
     KillchainDroppedFile,
     KillchainDumpFile,
     KillchainProcess,
+    ListEnvelope,
     MediaFile,
     MetafieldEntry,
     MetafieldMap,
     MetafieldOption,
     Metafields,
     MitreResponse,
+    MitreTechniqueUsage,
     ModuleInfo,
     NetworkEndpoint,
     NetworkExfilRequest,
@@ -84,6 +93,7 @@ from threatzone.types import (
     NetworkHostFlow,
     NetworkHttpPacket,
     NetworkHttpPacketResponse,
+    NetworkSummary,
     NetworkThreat,
     NetworkThreatTls,
     OverviewSummary,
@@ -93,13 +103,17 @@ from threatzone.types import (
     ProcessNetworkItem,
     ProcessRef,
     ReportStatus,
+    ReportStatusFilter,
+    ReportTypeFilter,
     RunAnalysisCutShort,
     RunJavaOutput,
+    RunNote,
     RunNotes,
     ScoreBreakdown,
     ScoreContributor,
     SessionStateValue,
     SignatureCheckResult,
+    SimilarUrlAnalysis,
     StaticScanFileInfo,
     StaticScanOneNoteEmbeddedFile,
     StaticScanResponse,
@@ -108,13 +122,18 @@ from threatzone.types import (
     StringsPage,
     Submission,
     SubmissionListItem,
+    SubmissionMetrics,
     SubmissionOverview,
+    SubmissionScopeFilter,
     Tag,
+    TypedCredential,
+    UrlAnalysisAnalystAction,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSnapshot,
     UrlAnalysisDownloadedFile,
     UrlAnalysisIntelDetection,
     UrlAnalysisIpInfo,
+    UrlAnalysisNavigation,
     UrlAnalysisNavigationSslCertificate,
     UrlAnalysisNetworkConfigSource,
     UrlAnalysisPrivacyRiskBand,
@@ -1559,3 +1578,477 @@ class TestNames:
         assert rows and events
         assert all(copies.isdisjoint(row["details"]) for row in rows)
         assert all(copies.isdisjoint(event.details) for event in events)
+
+
+_LIST_FILTER_KEYWORDS: dict[str, Any] = {
+    "scope": "workspace",
+    "report_type": "dynamic",
+    "report_status": "completed",
+    "environment": "w10_x64",
+    "ai_report_status": "completed",
+    "search": "invoice",
+    "min_score": 10,
+    "max_score": 90,
+}
+
+_LIST_FILTER_WIRE: dict[str, str] = {
+    "scope": "workspace",
+    "reportType": "dynamic",
+    "reportStatus": "completed",
+    "environment": "w10_x64",
+    "aiReportStatus": "completed",
+    "search": "invoice",
+    "minScore": "10",
+    "maxScore": "90",
+}
+
+_HUMAN_SIMULATION = {
+    "on": True,
+    "identity": {
+        "name": "Jane Doe",
+        "email": "jane@example.org",
+        "password": "Pa55word!",
+        "culture": "en-US",
+    },
+    "extensionSeconds": 60,
+    "loginDetection": "https+local",
+    "pointerMoves": 42,
+    "actions": [{"code": "typed_identity", "text": "Typed the identity.", "atSeconds": 12.5}],
+}
+
+
+def _without(payload: dict[str, Any], *keys: str) -> dict[str, Any]:
+    return {key: value for key, value in payload.items() if key not in keys}
+
+
+class TestAdditive:
+    def test_run_human_simulation(self) -> None:
+        run = RunNotes.model_validate(run_notes_payload(humanSimulation=_HUMAN_SIMULATION))
+        assert run.human_simulation is not None
+        simulation = run.human_simulation
+        assert simulation.on is True
+        assert simulation.identity is not None
+        assert simulation.identity.password == "Pa55word!"
+        assert simulation.identity.culture == "en-US"
+        assert (simulation.extension_seconds, simulation.login_detection) == (60, "https+local")
+        assert simulation.pointer_moves == 42
+        assert simulation.actions[0].code == "typed_identity"
+        assert simulation.actions[0].at_seconds == 12.5
+        absent = RunNotes.model_validate(_without(run_notes_payload(), "humanSimulation"))
+        assert absent.human_simulation is None
+        off = RunNotes.model_validate(
+            run_notes_payload(humanSimulation={"on": False, "identity": None})
+        )
+        assert off.human_simulation is not None
+        assert (off.human_simulation.on, off.human_simulation.identity) == (False, None)
+        assert off.human_simulation.actions == []
+        assert "enabled" not in HumanSimulation.model_fields
+
+    def test_run_note_at_and_until_seconds(self) -> None:
+        note = RunNote.model_validate(
+            {"code": "x", "text": "t", "atSeconds": 1.5, "untilSeconds": 4.0}
+        )
+        assert (note.at_seconds, note.until_seconds) == (1.5, 4.0)
+        bare = RunNote.model_validate({"text": "t"})
+        assert (bare.at_seconds, bare.until_seconds) == (None, None)
+
+    def test_http_request_answered(self) -> None:
+        row = {"id": "h", "host": "a.example", "ip": "192.0.2.1", "port": 80}
+        assert HttpRequest.model_validate({**row, "answered": False}).answered is False
+        assert HttpRequest.model_validate(row).answered is None
+
+    def test_unanswered_http_request_with_null_address(self) -> None:
+        row = HttpRequest.model_validate(
+            {"id": "h", "host": None, "ip": None, "port": None, "answered": False}
+        )
+        assert (row.host, row.ip, row.port, row.answered) == (None, None, None, False)
+        assert HttpRequest.model_validate({"id": "h"}).host is None
+
+    def test_network_summary_typed_credential_count(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        summary = sync_client.get_network_summary(fake_api.default_uuid)
+        rows = sync_client.get_typed_credentials(fake_api.default_uuid)
+        assert summary.typed_credential_count == rows.total > 0
+        bare = summary.model_dump(by_alias=True)
+        bare.pop("typedCredentialCount")
+        assert NetworkSummary.model_validate(bare).typed_credential_count is None
+
+    def test_downloaded_file_new_fields(self) -> None:
+        row = url_analysis_payload()["downloadedFiles"][0]
+        new = {
+            "childSubmissionUuid": "child-1",
+            "frameUrl": "https://example.org/frame",
+            "suggestedFilename": "invoice.html",
+            "capturedBy": "browser",
+        }
+        parsed = UrlAnalysisDownloadedFile.model_validate({**row, **new})
+        assert (
+            parsed.child_submission_uuid,
+            parsed.frame_url,
+            parsed.suggested_filename,
+            parsed.captured_by,
+        ) == ("child-1", "https://example.org/frame", "invoice.html", "browser")
+        bare = UrlAnalysisDownloadedFile.model_validate(_without(row, *new))
+        assert (
+            bare.child_submission_uuid,
+            bare.frame_url,
+            bare.suggested_filename,
+            bare.captured_by,
+        ) == (None, None, None, None)
+
+    def test_session_navigations_and_analyst_actions(self) -> None:
+        session = UrlAnalysisSession.model_validate(
+            session_payload(
+                navigations=[{"url": "https://example.org/", "timestamp": 1765100000000}],
+                analystActions=[
+                    {
+                        "id": "a1",
+                        "runId": "r1",
+                        "at": "2025-12-07T09:33:20.000Z",
+                        "kind": "pointer",
+                        "detail": None,
+                    }
+                ],
+            )
+        )
+        expected = datetime(2025, 12, 7, 9, 33, 20, tzinfo=timezone.utc)
+        assert session.navigations[0].url == "https://example.org/"
+        assert session.navigations[0].timestamp == expected
+        assert session.analyst_actions[0].at == expected
+        assert (session.analyst_actions[0].run_id, session.analyst_actions[0].kind) == (
+            "r1",
+            "pointer",
+        )
+        bare = UrlAnalysisSession.model_validate(
+            _without(session_payload(), "navigations", "analystActions")
+        )
+        assert (bare.navigations, bare.analyst_actions) == ([], [])
+        assert UrlAnalysisNavigation.model_validate({}).url is None
+        assert UrlAnalysisAnalystAction.model_validate({}).id is None
+
+    def test_media_file_url_and_ordinal(self) -> None:
+        row = {"id": "m", "name": "page.png"}
+        media = MediaFile.model_validate({**row, "url": "https://example.org/", "ordinal": 2})
+        assert (media.url, media.ordinal) == ("https://example.org/", 2)
+        bare = MediaFile.model_validate(row)
+        assert (bare.url, bare.ordinal) == (None, None)
+
+    def test_dynamic_session_remaining_seconds_and_extensions(self) -> None:
+        session = DynamicSession.model_validate(
+            {
+                "state": "running",
+                "vncAvailable": True,
+                "remainingSeconds": 300,
+                "extensionsUsed": 1,
+                "extensionsMax": 3,
+            }
+        )
+        assert (session.remaining_seconds, session.extensions_used, session.extensions_max) == (
+            300,
+            1,
+            3,
+        )
+        bare = DynamicSession.model_validate({"state": "unavailable", "vncAvailable": False})
+        assert (bare.remaining_seconds, bare.extensions_used, bare.extensions_max) == (
+            None,
+            None,
+            None,
+        )
+
+    def test_fake_dynamic_session_remaining_seconds(self) -> None:
+        fake = FakeThreatZoneAPI()
+        sha = scenarios.seed_malicious_pe(fake)
+        state = fake._activate_pending_seed(sha)
+        state.report_status_overrides["dynamic"] = "in_progress"
+        session = _responses.build_dynamic_session(state, can_open_live_view=True)
+        assert session.remaining_seconds is not None and session.remaining_seconds >= 0
+        assert (session.extensions_used, session.extensions_max) == (0, 3)
+
+    def test_eml_new_fields(self) -> None:
+        payload: dict[str, Any] = {
+            "headers": {
+                "messageId": "<m@example.org>",
+                "subject": "s",
+                "date": "d",
+                "fromEmail": "a@example.org",
+                "toEmails": [],
+                "ccEmails": [],
+                "bccEmails": [],
+            },
+            "otherHeaders": {},
+            "attachments": [
+                {
+                    "filename": "a.pdf",
+                    "sizeBytes": 1,
+                    "extension": "pdf",
+                    "mimeType": "application/pdf",
+                    "hash": {},
+                    "artifactId": "art-1",
+                }
+            ],
+            "qrResults": [],
+            "artifact": "art-0",
+            "authentication": {
+                "spf": {"result": "pass", "detail": "ok", "smtpMailfrom": "example.org"},
+                "dkim": {"result": "fail", "detail": "bad", "signatureExpired": True},
+                "dmarc": {"result": "none", "detail": "", "spfAligned": False},
+            },
+            "links": [{"url": "https://example.org/login", "text": "Log in"}],
+            "senderDomain": "example.org",
+        }
+        eml = EmlAnalysis.model_validate(payload)
+        assert eml.attachments[0].artifact_id == "art-1"
+        assert eml.authentication is not None
+        assert eml.authentication.spf is not None
+        assert eml.authentication.spf.smtp_mailfrom == "example.org"
+        assert eml.authentication.dkim is not None
+        assert eml.authentication.dkim.signature_expired is True
+        assert eml.authentication.dmarc is not None
+        assert eml.authentication.dmarc.spf_aligned is False
+        assert eml.links[0].url == "https://example.org/login"
+        assert eml.sender_domain == "example.org"
+        bare_attachment = _without(payload["attachments"][0], "artifactId")
+        bare = EmlAnalysis.model_validate(
+            {
+                **_without(payload, "authentication", "links", "senderDomain"),
+                "attachments": [bare_attachment],
+            }
+        )
+        assert bare.attachments[0].artifact_id is None
+        assert (bare.authentication, bare.links, bare.sender_domain) == (None, [], None)
+
+    def test_string_observable_artifact_id_and_offset(self) -> None:
+        row = {
+            "kind": "url",
+            "value": "https://example.org",
+            "count": 1,
+            "source": "https://example.org",
+            "secret": False,
+        }
+        observable = StringObservable.model_validate({**row, "artifactId": "art-1", "offset": 64})
+        assert (observable.artifact_id, observable.offset) == ("art-1", 64)
+        bare = StringObservable.model_validate(row)
+        assert (bare.artifact_id, bare.offset) == (None, None)
+
+    def test_mitre_tactic_and_technique_names(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        item = sync_client.get_mitre_techniques(fake_api.default_uuid).items[0]
+        assert item.technique_name == item.name
+        assert item.tactic_name
+        bare = item.model_dump(by_alias=True)
+        bare.pop("tacticName")
+        bare.pop("techniqueName")
+        parsed = MitreTechniqueUsage.model_validate(bare)
+        assert (parsed.tactic_name, parsed.technique_name) == (None, None)
+
+    def test_new_models_have_optional_fields(self) -> None:
+        for model in (
+            SubmissionMetrics,
+            TypedCredential,
+            SimilarUrlAnalysis,
+            HumanSimulation,
+            HumanSimulationIdentity,
+            HumanSimulationAction,
+            UrlAnalysisNavigation,
+            UrlAnalysisAnalystAction,
+        ):
+            model.model_validate({})
+
+    def test_list_submissions_sends_the_new_filters(
+        self, recorder: RequestRecorder[ThreatZone]
+    ) -> None:
+        recorder.client.list_submissions(**_LIST_FILTER_KEYWORDS)
+        params = recorder.last.url.params
+        assert {key: params[key] for key in _LIST_FILTER_WIRE} == _LIST_FILTER_WIRE
+
+    def test_iter_submissions_sends_the_new_filters(
+        self, recorder: RequestRecorder[ThreatZone]
+    ) -> None:
+        list(recorder.client.iter_submissions(**_LIST_FILTER_KEYWORDS))
+        params = recorder.last.url.params
+        assert {key: params[key] for key in _LIST_FILTER_WIRE} == _LIST_FILTER_WIRE
+
+    async def test_async_list_submissions_sends_the_new_filters(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.list_submissions(**_LIST_FILTER_KEYWORDS)
+        params = async_recorder.last.url.params
+        assert {key: params[key] for key in _LIST_FILTER_WIRE} == _LIST_FILTER_WIRE
+
+    async def test_async_iter_submissions_sends_the_new_filters(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        [row async for row in async_recorder.client.iter_submissions(**_LIST_FILTER_KEYWORDS)]
+        params = async_recorder.last.url.params
+        assert {key: params[key] for key in _LIST_FILTER_WIRE} == _LIST_FILTER_WIRE
+        assert "q" not in params
+
+    def test_list_submissions_sends_no_q(self, recorder: RequestRecorder[ThreatZone]) -> None:
+        recorder.client.list_submissions(search="invoice")
+        assert "q" not in recorder.last.url.params
+        assert recorder.last.url.params["search"] == "invoice"
+
+    def test_list_filter_types_are_closed(self) -> None:
+        hints = inspect.signature(ThreatZone.list_submissions).parameters
+        assert get_args(SubmissionScopeFilter) == ("workspace", "public", "all")
+        assert get_args(ReportTypeFilter) == ("dynamic", "static", "cdr", "url_analysis")
+        assert "completed" in get_args(ReportStatusFilter)
+        assert "skipped_quota" in get_args(AiReportStatusFilter)
+        assert hints["scope"].annotation == "SubmissionScopeFilter | None"
+        assert hints["report_type"].annotation == "ReportTypeFilter | None"
+        assert hints["report_status"].annotation == "ReportStatusFilter | None"
+        assert hints["ai_report_status"].annotation == "AiReportStatusFilter | None"
+        assert hints["environment"].annotation == "str | None"
+        assert get_args(ReportStatusFilter) == (
+            "error",
+            "not_started",
+            "accepted",
+            "in_progress",
+            "clean_up",
+            "completed",
+        )
+        assert get_args(AiReportStatusFilter) == (
+            "completed",
+            "stale",
+            "failed",
+            "skipped_quota",
+            "in_progress",
+        )
+
+    @pytest.mark.parametrize("client_class", [ThreatZone, AsyncThreatZone])
+    def test_metrics_keywords_are_the_list_filters(self, client_class: type) -> None:
+        listed = inspect.signature(client_class.list_submissions).parameters
+        metrics = inspect.signature(client_class.get_submission_metrics).parameters
+        expected = {
+            name: param.annotation
+            for name, param in listed.items()
+            if name not in {"self", "page", "page_size", "sort", "order"}
+        }
+        assert {n: p.annotation for n, p in metrics.items() if n != "self"} == expected
+        assert all(
+            p.kind is inspect.Parameter.KEYWORD_ONLY for n, p in metrics.items() if n != "self"
+        )
+
+    def test_get_submission_metrics(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        assert fake_api.default_uuid
+        assert fake_api.url_uuid
+        metrics = sync_client.get_submission_metrics(type="file")
+        assert isinstance(metrics, SubmissionMetrics)
+        assert metrics.total == sync_client.list_submissions(type="file").total > 0
+        assert sum(metrics.levels.values()) == metrics.total
+        assert fake_api.requests_for("get_submission_metrics") == 1
+        assert fake_api.last_request.url.params["type"] == "file"
+
+    async def test_async_get_submission_metrics(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        assert fake_api.default_uuid
+        metrics = await async_client.get_submission_metrics()
+        assert metrics.total == (await async_client.list_submissions()).total > 0
+        assert fake_api.requests_for("get_submission_metrics") == 1
+
+    def test_get_submission_metrics_sends_the_filters(
+        self, recorder: RequestRecorder[ThreatZone]
+    ) -> None:
+        recorder.client.get_submission_metrics(**_LIST_FILTER_KEYWORDS)
+        assert recorder.last.url.path.endswith("/submissions/metrics")
+        params = recorder.last.url.params
+        assert {key: params[key] for key in _LIST_FILTER_WIRE} == _LIST_FILTER_WIRE
+        assert {"page", "pageSize", "sort", "order"}.isdisjoint(params)
+
+    def test_get_typed_credentials(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        page = sync_client.get_typed_credentials(fake_api.default_uuid)
+        assert isinstance(page, ListEnvelope) and page.items
+        row = page.items[0]
+        assert isinstance(row, TypedCredential)
+        assert row.page_origin and row.sent_to and row.channel
+        assert row.fields and row.level == "malicious"
+        assert isinstance(row.first_seen_at, datetime)
+        assert {"tier", "first_seen"}.isdisjoint(TypedCredential.model_fields)
+        assert list(sync_client.iter_typed_credentials(fake_api.default_uuid)) == page.items
+
+    async def test_async_get_typed_credentials(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        page = await async_client.get_typed_credentials(fake_api.default_uuid)
+        assert page.items and isinstance(page.items[0], TypedCredential)
+        rows = [row async for row in async_client.iter_typed_credentials(fake_api.default_uuid)]
+        assert rows == page.items
+
+    def test_get_typed_credentials_sends_pageSize_and_skip(
+        self, recorder: RequestRecorder[ThreatZone]
+    ) -> None:
+        recorder.client.get_typed_credentials(recorder.uuid, page_size=10, skip=20)
+        params = recorder.last.url.params
+        assert recorder.last.url.path.endswith("/network/typed-credentials")
+        assert (params["pageSize"], params["skip"]) == ("10", "20")
+        assert "limit" not in params
+
+    def test_iter_typed_credentials_follows_next(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        rows = list(sync_client.iter_typed_credentials(fake_api.default_uuid, page_size=1))
+        assert fake_api.requests_for("get_typed_credentials") == len(rows) == 2
+        assert rows == sync_client.get_typed_credentials(fake_api.default_uuid).items
+
+    def test_get_similar_url_analyses(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        page = sync_client.get_similar_url_analyses(fake_api.url_uuid)
+        assert isinstance(page, ListEnvelope) and page.items
+        row = page.items[0]
+        assert isinstance(row, SimilarUrlAnalysis)
+        assert row.submission_uuid and row.host and row.matched_dimensions
+        assert isinstance(row.scored_at, datetime)
+        assert row.level == "malicious"
+        assert "verdict" not in SimilarUrlAnalysis.model_fields
+        assert "pageSize" not in fake_api.last_request.url.params
+
+    async def test_async_get_similar_url_analyses(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        page = await async_client.get_similar_url_analyses(fake_api.url_uuid, page_size=1)
+        assert len(page.items) == 1 and page.page_size == 1
+        assert isinstance(page.items[0], SimilarUrlAnalysis)
+
+    def test_get_similar_url_analyses_sends_pageSize(
+        self, recorder: RequestRecorder[ThreatZone]
+    ) -> None:
+        recorder.client.get_similar_url_analyses(recorder.url_uuid, page_size=5)
+        params = recorder.last.url.params
+        assert recorder.last.url.path.endswith("/url-analysis/similar")
+        assert params["pageSize"] == "5"
+        assert "limit" not in params
+
+    def test_download_archive(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+        with sync_client.download_archive(
+            fake_api.default_uuid, parts=["raw-report", "raw-eve"]
+        ) as archive:
+            body = archive.read()
+            assert archive.content_type == "application/zip"
+        assert body.startswith(b"PK")
+        assert b"report_v2.json" in body and b"eve.json" in body
+        assert fake_api.last_request.url.params["parts"] == "raw-report,raw-eve"
+
+    async def test_async_download_archive(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        async with await async_client.download_archive(
+            fake_api.default_uuid, parts=["raw-network"]
+        ) as archive:
+            body = await archive.read()
+        assert body.startswith(b"PK") and b"network_data.json" in body
+        assert fake_api.last_request.url.params["parts"] == "raw-network"
+
+    def test_download_archive_rejects_no_parts(self, sync_client: ThreatZone) -> None:
+        with pytest.raises(ValueError):
+            sync_client.download_archive("u1", parts=[])
+
+    def test_archive_part_values(self) -> None:
+        assert get_args(ArchivePart) == ("raw-report", "raw-eve", "raw-network")

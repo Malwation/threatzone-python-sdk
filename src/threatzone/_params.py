@@ -6,7 +6,17 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from .types import NetworkAttributionFilter, SortOrder, SubmissionSort, SubmissionTypeFilter
+from .types import (
+    AiReportStatusFilter,
+    ArchivePart,
+    NetworkAttributionFilter,
+    ReportStatusFilter,
+    ReportTypeFilter,
+    SortOrder,
+    SubmissionScopeFilter,
+    SubmissionSort,
+    SubmissionTypeFilter,
+)
 
 
 def _join(name: str, values: Sequence[int | str] | None) -> str | None:
@@ -256,6 +266,14 @@ def submission_list_params(
     order: SortOrder | None,
     family: Sequence[str] | None,
     config_extracted: bool | None,
+    scope: SubmissionScopeFilter | None,
+    report_type: ReportTypeFilter | None,
+    report_status: ReportStatusFilter | None,
+    environment: str | None,
+    ai_report_status: AiReportStatusFilter | None,
+    search: str | None,
+    min_score: float | None,
+    max_score: float | None,
 ) -> dict[str, Any]:
     """Build the ``/submissions`` parameters. Unset and empty filters are left out."""
     return _drop_unset(
@@ -274,8 +292,21 @@ def submission_list_params(
             "order": order,
             "family": list(family) if family else None,
             "configExtracted": config_extracted,
+            "scope": scope,
+            "reportType": report_type,
+            "reportStatus": report_status,
+            "environment": environment or None,
+            "aiReportStatus": ai_report_status,
+            "search": search or None,
+            "minScore": min_score,
+            "maxScore": max_score,
         }
     )
+
+
+def archive_params(*, parts: Sequence[ArchivePart]) -> dict[str, Any]:
+    """Build the ``/download/archive`` parameters. ``parts`` is sent comma-separated."""
+    return {"parts": _join("parts", parts)}
 
 
 def behaviour_page_params(

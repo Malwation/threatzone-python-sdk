@@ -34,6 +34,8 @@ class EmlAnalysisAttachment(BaseModel):
     extension: str
     mime_type: str = Field(alias="mimeType")
     hash: dict[str, str]
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """``Artifact.id`` of the attachment. ``None`` when the attachment has no artifact."""
 
 
 class EmlAnalysisQrResult(BaseModel):
@@ -43,6 +45,68 @@ class EmlAnalysisQrResult(BaseModel):
 
     data: str
     filename: str
+
+
+class EmlAuthenticationSpf(BaseModel):
+    """SPF result of the email."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    result: str | None = None
+    """For example ``pass``, ``fail``, ``neutral`` or ``none``."""
+    detail: str | None = None
+    smtp_mailfrom: str | None = Field(default=None, alias="smtpMailfrom")
+    client_ip: str | None = Field(default=None, alias="clientIp")
+
+
+class EmlAuthenticationDkim(BaseModel):
+    """DKIM result of the email."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    result: str | None = None
+    """For example ``pass``, ``fail``, ``neutral`` or ``none``."""
+    detail: str | None = None
+    selector: str | None = None
+    domain: str | None = None
+    algorithm: str | None = None
+    signature_expired: bool | None = Field(default=None, alias="signatureExpired")
+    expiry_date: str | None = Field(default=None, alias="expiryDate")
+    """Expiry date of the signature (RFC 3339 text)."""
+
+
+class EmlAuthenticationDmarc(BaseModel):
+    """DMARC result of the email."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    result: str | None = None
+    """For example ``pass``, ``fail`` or ``none``."""
+    detail: str | None = None
+    from_domain: str | None = Field(default=None, alias="fromDomain")
+    policy: str | None = None
+    """For example ``none``, ``quarantine`` or ``reject``."""
+    spf_aligned: bool | None = Field(default=None, alias="spfAligned")
+    dkim_aligned: bool | None = Field(default=None, alias="dkimAligned")
+
+
+class EmlAuthentication(BaseModel):
+    """SPF, DKIM and DMARC results of the email."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    spf: EmlAuthenticationSpf | None = None
+    dkim: EmlAuthenticationDkim | None = None
+    dmarc: EmlAuthenticationDmarc | None = None
+
+
+class EmlLink(BaseModel):
+    """One link of the email body."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    url: str | None = None
+    text: str | None = None
 
 
 class EmlAnalysis(BaseModel):
@@ -56,3 +120,9 @@ class EmlAnalysis(BaseModel):
     attachments: list[EmlAnalysisAttachment]
     qr_results: list[EmlAnalysisQrResult] = Field(alias="qrResults")
     artifact: str = Field(alias="artifact")
+    authentication: EmlAuthentication | None = None
+    """``None`` when the email has no authentication results."""
+    links: list[EmlLink] = Field(default_factory=list)
+    """The links of the email body in document order. At most 30."""
+    sender_domain: str | None = Field(default=None, alias="senderDomain")
+    """The domain of the From address. ``None`` when the email names none."""

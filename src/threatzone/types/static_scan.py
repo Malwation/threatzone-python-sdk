@@ -909,6 +909,10 @@ class StringObservable(BaseModel):
     detail: str | None = None
     source: str
     secret: bool
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """``Artifact.id`` of the file that holds the string. ``None`` when unknown."""
+    offset: int | None = None
+    """Byte offset of the string in that file. ``None`` when unknown."""
 
 
 class StringFact(BaseModel):

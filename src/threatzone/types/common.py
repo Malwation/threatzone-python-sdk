@@ -8,10 +8,14 @@ from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-ReportType = Literal["dynamic", "static", "cdr", "url_analysis"] | str
-ReportStatusValue = (
-    Literal["error", "not_started", "accepted", "in_progress", "clean_up", "completed"] | str
-)
+ReportTypeFilter = Literal["dynamic", "static", "cdr", "url_analysis"]
+"""Report type of the ``report_type`` filter of ``list_submissions()``."""
+ReportType = ReportTypeFilter | str
+ReportStatusFilter = Literal[
+    "error", "not_started", "accepted", "in_progress", "clean_up", "completed"
+]
+"""Report status of the ``report_status`` filter of ``list_submissions()``."""
+ReportStatusValue = ReportStatusFilter | str
 ThreatLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"]
 """Threat level. Use it for a request parameter. A response field is ``ThreatLevel | str``,
 so a level that the server adds later does not fail the parse."""

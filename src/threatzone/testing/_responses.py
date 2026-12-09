@@ -24,6 +24,7 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
 from threatzone.types import (
+    LEVEL_PRIORITY,
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
@@ -67,14 +68,17 @@ from threatzone.types import (
     ProcessTreeResponse,
     RunNotes,
     SignatureCheckResponse,
+    SimilarUrlAnalysis,
     StaticScanResponse,
     StringFacts,
     StringsPage,
     Submission,
     SubmissionCreated,
     SubmissionListItem,
+    SubmissionMetrics,
     SyscallSearchResult,
     SyscallsResponse,
+    TypedCredential,
     UrlAnalysisBrowserSection,
     UrlAnalysisIndicatorEvidence,
     UrlAnalysisIndicators,
@@ -353,6 +357,14 @@ def build_paginated_submissions(
         default_size=20,
     )
     return PaginatedSubmissions.model_validate(payload)
+
+
+def build_submission_metrics(items: list[SubmissionState]) -> SubmissionMetrics:
+    """Count the submissions of ``items`` for each level."""
+    levels = dict.fromkeys(LEVEL_PRIORITY, 0)
+    for state in items:
+        levels[state.level] = levels.get(state.level, 0) + 1
+    return SubmissionMetrics.model_validate({"total": len(items), "levels": levels})
 
 
 def build_submission_created(state: SubmissionState) -> SubmissionCreated:
@@ -864,9 +876,44 @@ def build_eml_analysis(state: SubmissionState) -> list[EmlAnalysis]:
         "attachments": [],
         "qrResults": [],
         "artifact": state.artifact_ids[0] if state.artifact_ids else "artifact-0",
+        "authentication": {
+            "spf": {
+                "result": "fail",
+                "detail": "sender not allowed",
+                "smtpMailfrom": "example.com",
+                "clientIp": "192.0.2.25",
+            },
+            "dkim": {
+                "result": "none",
+                "detail": "no signature",
+                "selector": None,
+                "domain": None,
+                "algorithm": None,
+                "signatureExpired": None,
+                "expiryDate": None,
+            },
+            "dmarc": {
+                "result": "fail",
+                "detail": "no aligned pass",
+                "fromDomain": "example.com",
+                "policy": "reject",
+                "spfAligned": False,
+                "dkimAligned": False,
+            },
+        },
+        "links": [{"url": "https://example.com/login", "text": "Verify your account"}],
+        "senderDomain": "example.com",
     }
     return [EmlAnalysis.model_validate(payload)]
 
+
+_MITRE_TACTIC_NAMES: dict[str, str] = {
+    "TA0002": "Execution",
+    "TA0003": "Persistence",
+    "TA0004": "Privilege Escalation",
+    "TA0005": "Defense Evasion",
+    "TA0011": "Command and Control",
+}
 
 _MITRE_CATALOG: dict[str, tuple[str, list[str]]] = {
     "T1055": ("Process Injection", ["TA0004", "TA0005"]),
@@ -898,6 +945,8 @@ def _mitre_items(state: SubmissionState) -> list[dict[str, Any]]:
             {
                 "techniqueId": technique_id,
                 "name": name,
+                "techniqueName": name,
+                "tacticName": _MITRE_TACTIC_NAMES.get(tactic_ids[0]),
                 "tacticIds": tactic_ids,
                 "score": max((_indicator_score(seed) for _, seed in carriers), default=0),
                 "inVerdictChain": any(seed.level == "malicious" for _, seed in carriers),
@@ -1009,6 +1058,8 @@ def build_static_scan_string_facts(state: SubmissionState) -> StringFacts:
                     "detail": "Telegram",
                     "source": _FAKE_STRING_ITEMS[3]["value"],
                     "secret": True,
+                    "artifactId": None,
+                    "offset": 4096,
                 },
                 {
                     "kind": "registry",
@@ -1018,6 +1069,8 @@ def build_static_scan_string_facts(state: SubmissionState) -> StringFacts:
                     "detail": None,
                     "source": _FAKE_STRING_ITEMS[4]["value"],
                     "secret": False,
+                    "artifactId": None,
+                    "offset": None,
                 },
             ],
             "facts": [
@@ -1630,6 +1683,7 @@ def build_network_summary(state: SubmissionState) -> NetworkSummary:
             "threatCount": len(state.network_threats),
             "pcapAvailable": state.has_dynamic_report,
             "exfilRequestCount": len(_exfil_request_payloads(state)),
+            "typedCredentialCount": len(build_typed_credentials(state)),
             "httpsPcapAvailable": state.has_dynamic_report and state.https_pcap_available,
             "hasHttpsInspection": state.https_pcap_available,
             "unattributedPcapAvailable": False,
@@ -1685,9 +1739,49 @@ def build_http_requests(state: SubmissionState) -> list[HttpRequest]:
             "port": 443,
             "country": "US",
             "ipVersion": 4,
+            "answered": True,
         }
     ]
     return [HttpRequest.model_validate(item) for item in items]
+
+
+def build_typed_credentials(state: SubmissionState) -> list[TypedCredential]:
+    """Build the sends of the fake Human Simulation identity to another site."""
+    if not state.has_dynamic_report:
+        return []
+    rows: list[dict[str, Any]] = [
+        {
+            "pageOrigin": "https://login.example.com",
+            "sentTo": _C2_HOST,
+            "channel": "https",
+            "method": "POST",
+            "target": "/gate.php",
+            "fields": ["email", "password"],
+            "passwordSent": True,
+            "serverIp": _C2_IP,
+            "serverPort": 443,
+            "firstSeenAt": state.created_at + timedelta(seconds=12),
+            "score": 80,
+            "level": "malicious",
+            "text": "The sample sent the typed password to malware-c2.example.com.",
+        },
+        {
+            "pageOrigin": "window:stealer.exe",
+            "sentTo": _C2_HOST,
+            "channel": "dns",
+            "method": None,
+            "target": "jane.malware-c2.example.com",
+            "fields": ["email"],
+            "passwordSent": False,
+            "serverIp": None,
+            "serverPort": None,
+            "firstSeenAt": None,
+            "score": 80,
+            "level": "malicious",
+            "text": "The sample sent the typed email address in a DNS name.",
+        },
+    ]
+    return [TypedCredential.model_validate(row) for row in rows]
 
 
 _LOCAL_IP = "10.0.2.15"
@@ -2427,6 +2521,10 @@ def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[
             "state": "completed",
             "limitReason": None,
             "capturedAt": state.created_at.isoformat(),
+            "suggestedFilename": f"download-{index + 1}.exe",
+            "frameUrl": target_url,
+            "capturedBy": "browser",
+            "childSubmissionUuid": None,
         }
         for index, artifact_id in enumerate(state.artifact_ids)
     ]
@@ -2463,6 +2561,8 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             {"state": "unavailable", "vncAvailable": False, "link": None, "expiresAt": None}
         )
     token = uuid.uuid5(uuid.NAMESPACE_URL, f"fake-vnc-token:{state.uuid}")
+    expires_at = state.created_at + timedelta(seconds=FAKE_ANALYSIS_SECONDS)
+    remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
     return DynamicSession.model_validate(
         {
             "state": "running",
@@ -2470,7 +2570,10 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             "link": f"wss://fake.threat.zone/cloudvnc?token={token}"
             if can_open_live_view
             else None,
-            "expiresAt": state.created_at + timedelta(seconds=FAKE_ANALYSIS_SECONDS),
+            "expiresAt": expires_at,
+            "remainingSeconds": max(0, int(remaining)),
+            "extensionsUsed": 0,
+            "extensionsMax": 3,
         }
     )
 
@@ -2504,8 +2607,29 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         if live
         else None,
         "expired": not live,
+        "navigations": [{"url": state.url or "https://example.com", "timestamp": started_at}]
+        if active
+        else [],
+        "analystActions": [],
     }
     return UrlAnalysisSession.model_validate(payload)
+
+
+def build_similar_url_analyses(state: SubmissionState) -> list[SimilarUrlAnalysis]:
+    """Build the pages of other URL analyses with the same page fingerprints."""
+    host = _domain_from_url(state.url or "https://example.com")
+    return [
+        SimilarUrlAnalysis.model_validate(
+            {
+                "submissionUuid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"similar:{state.uuid}:{n}")),
+                "host": host,
+                "level": state.level,
+                "scoredAt": state.created_at - timedelta(days=n + 1),
+                "matchedDimensions": ["dom", "favicon"] if n == 0 else ["title"],
+            }
+        )
+        for n in range(2)
+    ]
 
 
 def build_url_analysis_session_stop(
@@ -2859,9 +2983,11 @@ def build_media_files(state: SubmissionState, source: str | None = None) -> list
                 "sizeBytes": 68,
                 "kind": "screenshot",
                 "downloadLink": f"/public-api/submissions/{state.uuid}/media/{mid}{query}",
+                "url": state.url if state.type == "url" else None,
+                "ordinal": index + 1 if state.type == "url" else None,
             }
         )
-        for mid in state.media_ids
+        for index, mid in enumerate(state.media_ids)
     ]
 
 
@@ -3148,9 +3274,30 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                 {
                     "code": "sample_exited_early",
                     "text": "The submitted program exited on its own 1.1 s after it started.",
+                    "atSeconds": 0.0,
+                    "untilSeconds": 1.1,
                 }
             ],
             "dumpCollectorEnabled": bool(state.metafields.get("dump_collector", False)),
+            "humanSimulation": {
+                "on": True,
+                "identity": {
+                    "name": "Jane Doe",
+                    "email": "jane.doe@example.com",
+                    "password": "Summer2025!",
+                    "culture": "en-US",
+                },
+                "extensionSeconds": 60,
+                "loginDetection": "https+local",
+                "pointerMoves": 18,
+                "actions": [
+                    {
+                        "code": "login_form_filled",
+                        "text": "Human Simulation typed the identity into a login page.",
+                        "atSeconds": 11.2,
+                    }
+                ],
+            },
         }
     )
 

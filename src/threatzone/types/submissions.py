@@ -52,6 +52,9 @@ LIFECYCLE_DESCRIPTION = (
 )
 SubmissionReportStatus = ReportStatusValue
 SubmissionSearchScope = Literal["workspace", "public"]
+SubmissionScopeFilter = Literal["workspace", "public", "all"]
+"""Rows of ``list_submissions()``: ``workspace`` (the submissions of the workspace),
+``public`` (public submissions) or ``all`` (both). The server default is ``all``."""
 """Rows that ``search_by_sha256()`` reads: ``workspace`` (the default) or ``public``."""
 DynamicSkippedReason = Literal["no_environment_in_plan"] | str
 """Why the dynamic analysis did not run. A newer server can send another value."""
@@ -227,6 +230,18 @@ class SubmissionListItem(BaseModel):
     finalized_at: datetime | None = Field(
         default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
     )
+
+
+class SubmissionMetrics(BaseModel):
+    """Counts of the submissions that match the filters of ``list_submissions()``."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    total: int = 0
+    """The number of matching submissions. It equals ``list_submissions().total`` for the same
+    filters."""
+    levels: dict[str, int] = Field(default_factory=dict)
+    """The number of matching submissions for each level, keyed by level."""
 
 
 class PaginatedSubmissions(ListEnvelopeFields):

@@ -261,6 +261,8 @@ class NetworkSummary(BaseModel):
     )
     """Suricata alerts outside the remote addresses of the sample. ``get_network_threats()``
     does not return them. ``None`` when the report has none."""
+    typed_credential_count: int | None = Field(default=None, alias="typedCredentialCount")
+    """The number of rows of ``get_typed_credentials()``."""
 
 
 class NetworkRowSource(BaseModel):
@@ -303,11 +305,19 @@ class HttpRequest(NetworkRowSource):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
-    host: str
-    ip: str
-    port: int
+    host: str | None = None
+    """``None`` when the run did not record the host, for example on a request that got no
+    answer."""
+    ip: str | None = None
+    """``None`` when the run did not record the address, for example on a request that got
+    no answer."""
+    port: int | None = None
+    """``None`` when the run did not record the port."""
     country: str | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
+    answered: bool | None = None
+    """``False`` for a request that the sample tried in a run without internet access. No
+    packet was captured for it. ``None`` when the report does not record it."""
 
 
 class ConnectionPackets(BaseModel):
@@ -689,3 +699,37 @@ class NetworkHostFlows(BaseModel):
     truncated: bool
     """``True`` when the server read only the first 5000 rows of a source. Then the flows,
     totals and alert counts are a lower limit."""
+
+
+class TypedCredential(BaseModel):
+    """A send of the fake identity that Human Simulation typed, to another site.
+
+    Every value is the value that the run recorded. The API does not mask them.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    page_origin: str | None = Field(default=None, alias="pageOrigin")
+    """The page that the identity was typed into, or ``window:<image>`` for a login window."""
+    sent_to: str | None = Field(default=None, alias="sentTo")
+    """The receiver: the host of the request, or the name or address of the server."""
+    channel: str | None = None
+    """How the values left the analysis machine: ``https``, ``http``, ``smtp``, ``ftp``,
+    ``tcp``, ``udp`` or ``dns``."""
+    method: str | None = None
+    """The HTTP method, or the SMTP or FTP command. ``None`` on other channels."""
+    target: str | None = None
+    """The HTTP request target, or the DNS name. ``None`` on other channels."""
+    fields: list[str] = Field(default_factory=list)
+    """The identity values found in the send: ``email``, ``password`` or both."""
+    password_sent: bool | None = Field(default=None, alias="passwordSent")
+    """``True`` when the typed password was in the send."""
+    server_ip: str | None = Field(default=None, alias="serverIp")
+    server_port: int | None = Field(default=None, alias="serverPort")
+    first_seen_at: datetime | None = Field(default=None, alias="firstSeenAt")
+    """Capture time of the first send. ``None`` when unknown."""
+    score: int | None = None
+    level: ThreatLevel | str | None = None
+    """Level of the finding. Every send is ``malicious``."""
+    text: str | None = None
+    """The finding text of the report. Show it, do not parse it."""

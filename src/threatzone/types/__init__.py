@@ -35,6 +35,7 @@ from .ai_report import (
     AiReportRegenerateResult,
     AiReportScreenshot,
     AiReportStatus,
+    AiReportStatusFilter,
     AiReportSummary,
     AiReportTechnique,
     AiScreenshotKind,
@@ -78,8 +79,10 @@ from .common import (
     ReportOperatingSystem,
     ReportRegion,
     ReportStatus,
+    ReportStatusFilter,
     ReportStatusValue,
     ReportType,
+    ReportTypeFilter,
     SessionStateValue,
     SortOrder,
     SubmissionSort,
@@ -98,6 +101,7 @@ from .config import (
     MetafieldScanType,
 )
 from .downloads import (
+    ArchivePart,
     AsyncUrlDownloadFile,
     IocExportFormat,
     MediaFile,
@@ -111,6 +115,11 @@ from .eml import (
     EmlAnalysisAttachment,
     EmlAnalysisHeaders,
     EmlAnalysisQrResult,
+    EmlAuthentication,
+    EmlAuthenticationDkim,
+    EmlAuthenticationDmarc,
+    EmlAuthenticationSpf,
+    EmlLink,
 )
 from .errors import ApiError, ApiErrorCode, ErrorLimit
 from .indicators import (
@@ -259,6 +268,7 @@ from .network import (
     ThreatAppProto,
     ThreatProtocol,
     ThreatSeverity,
+    TypedCredential,
 )
 from .network_configs import NetworkConfigListItem, NetworkConfigListResponse
 from .processes import (
@@ -365,9 +375,11 @@ from .submissions import (
     SubmissionLevel,
     SubmissionLifecycle,
     SubmissionListItem,
+    SubmissionMetrics,
     SubmissionOverview,
     SubmissionOverviewJobs,
     SubmissionReportStatus,
+    SubmissionScopeFilter,
     SubmissionSearchScope,
     SubmissionType,
     SubmissionTypeFilter,
@@ -376,6 +388,8 @@ from .submissions import (
 )
 from .syscalls import SyscallSearchLine, SyscallSearchResult, SyscallsResponse
 from .url_analysis import (
+    SimilarUrlAnalysis,
+    UrlAnalysisAnalystAction,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSectionName,
     UrlAnalysisBrowserSnapshot,
@@ -390,6 +404,7 @@ from .url_analysis import (
     UrlAnalysisIndicators,
     UrlAnalysisIntelDetection,
     UrlAnalysisIpInfo,
+    UrlAnalysisNavigation,
     UrlAnalysisNavigationContext,
     UrlAnalysisNavigationSslCertificate,
     UrlAnalysisPrivacyContext,
@@ -436,6 +451,9 @@ from .url_analysis import (
 )
 from .verdict import (
     DynamicVerdictBrief,
+    HumanSimulation,
+    HumanSimulationAction,
+    HumanSimulationIdentity,
     RunAnalysisCutShort,
     RunCutShortBasis,
     RunJavaOutput,
@@ -472,6 +490,8 @@ __all__ = [
     "DeclineReasonCode",
     "ReportStatusValue",
     "ReportType",
+    "ReportTypeFilter",
+    "ReportStatusFilter",
     "SessionStateValue",
     "SortOrder",
     "SubmissionSort",
@@ -497,6 +517,7 @@ __all__ = [
     "MetafieldScanType",
     # Downloads
     "IocExportFormat",
+    "ArchivePart",
     "MediaFile",
     "PdfReportStatus",
     "PdfReportStatusValue",
@@ -537,6 +558,7 @@ __all__ = [
     "AiReportRegenerateResult",
     "AiReportScreenshot",
     "AiReportStatus",
+    "AiReportStatusFilter",
     "AiReportSummary",
     "AiReportTechnique",
     "AiScreenshotKind",
@@ -614,6 +636,11 @@ __all__ = [
     "EmlAnalysisAttachment",
     "EmlAnalysisHeaders",
     "EmlAnalysisQrResult",
+    "EmlAuthentication",
+    "EmlAuthenticationDkim",
+    "EmlAuthenticationDmarc",
+    "EmlAuthenticationSpf",
+    "EmlLink",
     # Me
     "FileLimits",
     "LimitsCount",
@@ -629,6 +656,9 @@ __all__ = [
     "RunCutShortBasis",
     "RunJavaOutput",
     "RunNote",
+    "HumanSimulation",
+    "HumanSimulationAction",
+    "HumanSimulationIdentity",
     "RunNotes",
     "RunUnfinishedTransfer",
     "Verdict",
@@ -703,6 +733,7 @@ __all__ = [
     "NetworkSubmissionOnlyAlertRow",
     "NetworkSubmissionOnlyAlerts",
     "NetworkSummary",
+    "TypedCredential",
     "NetworkThreat",
     "NetworkThreatCapture",
     "NetworkThreatTls",
@@ -849,6 +880,9 @@ __all__ = [
     "UrlAnalysisScoreState",
     "UrlAnalysisScreenshot",
     "UrlAnalysisSession",
+    "SimilarUrlAnalysis",
+    "UrlAnalysisAnalystAction",
+    "UrlAnalysisNavigation",
     "UrlAnalysisSessionQueueReason",
     "UrlAnalysisSessionStop",
     "UrlAnalysisSslCertificate",
@@ -883,6 +917,7 @@ __all__ = [
     "UrlResultVia",
     # Submissions
     "PaginatedSubmissions",
+    "SubmissionMetrics",
     "ScoreBreakdown",
     "ScoreContributor",
     "Submission",
@@ -904,6 +939,7 @@ __all__ = [
     "SubmissionOverviewJobs",
     "SubmissionReportStatus",
     "SubmissionSearchScope",
+    "SubmissionScopeFilter",
     "SubmissionType",
     "SubmissionTypeFilter",
     "UrlDownloadSubmission",

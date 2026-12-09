@@ -35,6 +35,7 @@ from ._exceptions import (
 from ._lists import envelope_page
 from ._pagination import Rows, iterate
 from ._params import (
+    archive_params,
     artifact_params,
     behaviour_filter_params,
     behaviour_match_params,
@@ -55,7 +56,9 @@ from .types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
+    AiReportStatusFilter,
     ApiVersion,
+    ArchivePart,
     Artifact,
     ArtifactAnalysisStatusFilter,
     ArtifactJob,
@@ -123,8 +126,11 @@ from .types import (
     Process,
     ProcessesResponse,
     ProcessTreeResponse,
+    ReportStatusFilter,
+    ReportTypeFilter,
     RunNotes,
     SignatureCheckResponse,
+    SimilarUrlAnalysis,
     SortOrder,
     StaticScanResponse,
     StringFacts,
@@ -132,12 +138,15 @@ from .types import (
     Submission,
     SubmissionCreated,
     SubmissionListItem,
+    SubmissionMetrics,
+    SubmissionScopeFilter,
     SubmissionSearchScope,
     SubmissionSort,
     SubmissionTypeFilter,
     SyscallSearchResult,
     SyscallsResponse,
     ThreatLevel,
+    TypedCredential,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSectionName,
     UrlAnalysisIndicatorEvidence,
@@ -891,6 +900,14 @@ class ThreatZone:
         order: SortOrder | None = None,
         family: Sequence[str] | None = None,
         config_extracted: bool | None = None,
+        scope: SubmissionScopeFilter | None = None,
+        report_type: ReportTypeFilter | None = None,
+        report_status: ReportStatusFilter | None = None,
+        environment: str | None = None,
+        ai_report_status: AiReportStatusFilter | None = None,
+        search: str | None = None,
+        min_score: float | None = None,
+        max_score: float | None = None,
     ) -> PaginatedSubmissions:
         """
         List submissions with optional filters.
@@ -912,6 +929,15 @@ class ThreatZone:
                 for each name.
             config_extracted: ``True`` keeps submissions with an extracted configuration,
                 ``False`` keeps those without one.
+            scope: Rows to list: "workspace", "public" or "all". The server default is "all".
+            report_type: Keep submissions that have a report of this type.
+            report_status: Keep submissions with a report in this status.
+            environment: Keep submissions that ran in this environment. Read the keys from
+                get_environments().
+            ai_report_status: Keep submissions whose AI report has this status.
+            search: Free text that the server matches against the submissions.
+            min_score: Keep submissions with a score of at least this value (0-100).
+            max_score: Keep submissions with a score of at most this value (0-100).
 
         Returns:
             PaginatedSubmissions with items and pagination info.
@@ -931,6 +957,14 @@ class ThreatZone:
             order=order,
             family=family,
             config_extracted=config_extracted,
+            scope=scope,
+            report_type=report_type,
+            report_status=report_status,
+            environment=environment,
+            ai_report_status=ai_report_status,
+            search=search,
+            min_score=min_score,
+            max_score=max_score,
         )
         return self._page("/submissions", params, PaginatedSubmissions)
 
@@ -950,6 +984,14 @@ class ThreatZone:
         order: SortOrder | None = None,
         family: Sequence[str] | None = None,
         config_extracted: bool | None = None,
+        scope: SubmissionScopeFilter | None = None,
+        report_type: ReportTypeFilter | None = None,
+        report_status: ReportStatusFilter | None = None,
+        environment: str | None = None,
+        ai_report_status: AiReportStatusFilter | None = None,
+        search: str | None = None,
+        min_score: float | None = None,
+        max_score: float | None = None,
     ) -> Iterator[SubmissionListItem]:
         """Yield every submission that matches the filters of list_submissions().
 
@@ -971,9 +1013,74 @@ class ThreatZone:
             order=order,
             family=family,
             config_extracted=config_extracted,
+            scope=scope,
+            report_type=report_type,
+            report_status=report_status,
+            environment=environment,
+            ai_report_status=ai_report_status,
+            search=search,
+            min_score=min_score,
+            max_score=max_score,
         )
         path = "/submissions"
         return iterate(lambda query: self._page(path, query, PaginatedSubmissions), params)
+
+    def get_submission_metrics(
+        self,
+        *,
+        level: Sequence[ThreatLevel] | None = None,
+        type: SubmissionTypeFilter | None = None,
+        sha256: str | None = None,
+        filename: str | None = None,
+        start_date: datetime | str | None = None,
+        end_date: datetime | str | None = None,
+        private: bool | None = None,
+        tags: list[str] | None = None,
+        family: Sequence[str] | None = None,
+        config_extracted: bool | None = None,
+        scope: SubmissionScopeFilter | None = None,
+        report_type: ReportTypeFilter | None = None,
+        report_status: ReportStatusFilter | None = None,
+        environment: str | None = None,
+        ai_report_status: AiReportStatusFilter | None = None,
+        search: str | None = None,
+        min_score: float | None = None,
+        max_score: float | None = None,
+    ) -> SubmissionMetrics:
+        """
+        Count the submissions that match the filters of list_submissions().
+
+        The keywords are the filters of list_submissions() and have the same meaning.
+
+        Returns:
+            SubmissionMetrics with ``total`` and the count of each level in ``levels``.
+        """
+        params = submission_list_params(
+            page=None,
+            page_size=None,
+            level=level,
+            type=type,
+            sha256=sha256,
+            filename=filename,
+            start_date=start_date,
+            end_date=end_date,
+            private=private,
+            tags=tags,
+            sort=None,
+            order=None,
+            family=family,
+            config_extracted=config_extracted,
+            scope=scope,
+            report_type=report_type,
+            report_status=report_status,
+            environment=environment,
+            ai_report_status=ai_report_status,
+            search=search,
+            min_score=min_score,
+            max_score=max_score,
+        )
+        response = self._http.get("/submissions/metrics", params=params)
+        return SubmissionMetrics.model_validate(response.json())
 
     def get_submission(self, uuid: str) -> Submission:
         """
@@ -2211,6 +2318,29 @@ class ThreatZone:
         response = self._http.get(f"/submissions/{uuid}/url-analysis")
         return UrlAnalysisResponse.model_validate(response.json())
 
+    def get_similar_url_analyses(
+        self, uuid: str, *, page_size: int | None = None
+    ) -> ListEnvelope[SimilarUrlAnalysis]:
+        """
+        Get the pages of other URL analyses with the same page fingerprints.
+
+        Only the reports that the caller can open are listed and counted.
+
+        Args:
+            uuid: Submission UUID of a URL analysis.
+            page_size: Number of rows to return, 1 to 50. The server default is 20.
+
+        Returns:
+            The similar pages. ``total`` counts every similar page that the caller can open.
+
+        Raises:
+            ReportUnavailableError: When the URL analysis report is not yet available.
+        """
+        params = page_params(page=None, page_size=page_size)
+        return self._page(
+            f"/submissions/{uuid}/url-analysis/similar", params, ListEnvelope[SimilarUrlAnalysis]
+        )
+
     def get_url_analysis_session(self, uuid: str) -> UrlAnalysisSession:
         """
         Get the interactive browser session state and viewer link for a URL submission.
@@ -2856,6 +2986,54 @@ class ThreatZone:
             lambda query: self._page(path, query, ListEnvelope[NetworkExfilRequest]), params
         )
 
+    def get_typed_credentials(
+        self,
+        uuid: str,
+        *,
+        page_size: int | None = None,
+        skip: int | None = None,
+    ) -> ListEnvelope[TypedCredential]:
+        """
+        Get the sends of the fake Human Simulation identity to another site.
+
+        Each row is one send of the email or the password that Human Simulation typed into a
+        login page or a login window. The values are not masked.
+
+        Args:
+            uuid: Submission UUID.
+            page_size: Maximum number of items to return.
+            skip: Number of items to skip.
+
+        Returns:
+            The rows in report order. ``total`` counts every row; it equals
+            ``get_network_summary().typed_credential_count``. ``next`` is the link of the next
+            page, or ``None`` on the last page.
+
+        Raises:
+            ReportUnavailableError: When the dynamic report is not yet available.
+        """
+        params = network_list_params(page_size=page_size, skip=skip, attribution=None)
+        return self._page(
+            f"/submissions/{uuid}/network/typed-credentials",
+            params,
+            ListEnvelope[TypedCredential],
+        )
+
+    def iter_typed_credentials(
+        self,
+        uuid: str,
+        *,
+        page_size: int = 100,
+    ) -> Iterator[TypedCredential]:
+        """Yield every row of get_typed_credentials().
+
+        The SDK reads ``page_size`` rows for each request and follows ``next`` to the last
+        page.
+        """
+        params = network_list_params(page_size=page_size, skip=None, attribution=None)
+        path = f"/submissions/{uuid}/network/typed-credentials"
+        return iterate(lambda query: self._page(path, query, ListEnvelope[TypedCredential]), params)
+
     def get_http_request_packets(self, uuid: str, request_id: str) -> NetworkHttpPackets:
         """
         Get the stored request and response pairs of one HTTP request entry.
@@ -3179,6 +3357,26 @@ class ThreatZone:
             DownloadResponse for streaming or saving the file.
         """
         return self._http.get_stream(f"/submissions/{uuid}/download/pcap")
+
+    def download_archive(self, uuid: str, *, parts: Sequence[ArchivePart]) -> DownloadResponse:
+        """
+        Download a ZIP archive with raw files of the dynamic analysis.
+
+        Args:
+            uuid: Submission UUID.
+            parts: The raw files to put in the archive: ``raw-report`` (``report_v2.json``),
+                ``raw-eve`` (``eve.json``) and ``raw-network`` (``network_data.json``).
+
+        Returns:
+            DownloadResponse of the ZIP archive.
+
+        Raises:
+            ValueError: When ``parts`` is empty.
+            PermissionDeniedError: When the plan does not have the ``downloadReport``
+                permission.
+        """
+        params = archive_params(parts=parts)
+        return self._http.get_stream(f"/submissions/{uuid}/download/archive", params=params)
 
     def download_https_pcap(self, uuid: str) -> DownloadResponse:
         """

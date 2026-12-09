@@ -223,6 +223,54 @@ class RunNote(BaseModel):
     """A stable snake_case code, for example ``sample_exited_early``. New codes can appear;
     show ``text``, not this code. ``None`` when the server leaves it out."""
     text: str
+    at_seconds: float | None = Field(default=None, alias="atSeconds")
+    """Seconds into the run when the note starts. ``None`` when the note has no time."""
+    until_seconds: float | None = Field(default=None, alias="untilSeconds")
+    """Seconds into the run when the note ends. ``None`` when the note has no end time."""
+
+
+class HumanSimulationIdentity(BaseModel):
+    """The fake identity that Human Simulation typed into login pages and login windows."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str | None = None
+    email: str | None = None
+    password: str | None = None
+    """The password that the run typed, in full. The API returns the identity that the run
+    typed, including the password."""
+    culture: str | None = None
+    """Culture of the identity, for example ``en-US``."""
+
+
+class HumanSimulationAction(BaseModel):
+    """One action of Human Simulation. Show ``text``; new codes can appear."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    code: str | None = None
+    text: str | None = None
+    at_seconds: float | None = Field(default=None, alias="atSeconds")
+    """Seconds from the sample start. ``None`` when the run could not place the action."""
+
+
+class HumanSimulation(BaseModel):
+    """Human Simulation of a dynamic run. It is context only and never changes the score."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    on: bool = False
+    """``True`` when Human Simulation ran."""
+    identity: HumanSimulationIdentity | None = None
+    """The identity that the run typed. ``None`` when the run typed no identity."""
+    extension_seconds: float | None = Field(default=None, alias="extensionSeconds")
+    """Seconds that Human Simulation added to the run."""
+    login_detection: str | None = Field(default=None, alias="loginDetection")
+    """Where the run looked for login forms: ``https+local`` or ``local``."""
+    pointer_moves: int | None = Field(default=None, alias="pointerMoves")
+    """The number of pointer moves that the run counted."""
+    actions: list[HumanSimulationAction] = Field(default_factory=list)
+    """The actions of Human Simulation in run order."""
 
 
 class RunNotes(BaseModel):
@@ -248,6 +296,8 @@ class RunNotes(BaseModel):
     dump_collector_enabled: bool = Field(alias="dumpCollectorEnabled")
     """``True`` when the submission turned on the ``dump_collector`` metafield. It applies to
     legacy reports too."""
+    human_simulation: HumanSimulation | None = Field(default=None, alias="humanSimulation")
+    """Human Simulation of the run. ``None`` when the run did not use it."""
 
 
 class DynamicVerdictBrief(BaseModel):

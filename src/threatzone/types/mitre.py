@@ -25,6 +25,10 @@ class MitreTechniqueUsage(BaseModel):
     """Technique ID (``T####`` or ``T####.###``)."""
     name: str
     """Technique name from the ATT&CK catalog that ships with the platform."""
+    technique_name: str | None = Field(default=None, alias="techniqueName")
+    """Technique name from the ATT&CK catalog. ``None`` when the catalog has no name."""
+    tactic_name: str | None = Field(default=None, alias="tacticName")
+    """Tactic name from the ATT&CK catalog. ``None`` when the catalog has no name."""
     tactic_ids: list[str] = Field(alias="tacticIds")
     """Every tactic ID (``TA####``) of the technique, in ATT&CK matrix order."""
     score: float

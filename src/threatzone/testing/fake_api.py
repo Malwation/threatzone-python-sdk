@@ -9,10 +9,12 @@ Pydantic-validated JSON responses that exactly mirror the real API contract.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import struct
 import uuid
+import zipfile
 import zlib
 from collections import Counter
 from collections.abc import Callable
@@ -44,6 +46,13 @@ _NETWORK_ATTRIBUTIONS: frozenset[str] = frozenset(
     {"sample", "sample_child", "sensor_only", "windows_background"}
 )
 _NETWORK_LIST_MAX_LIMIT = 1000
+_SIMILAR_DEFAULT_PAGE_SIZE = 20
+_SIMILAR_MAX_PAGE_SIZE = 50
+_ARCHIVE_PART_FILES: dict[str, str] = {
+    "raw-report": "report_v2.json",
+    "raw-eve": "eve.json",
+    "raw-network": "network_data.json",
+}
 _NETWORK_ENDPOINT_LIMIT = 300
 _NETWORK_ENDPOINT_MAX_LIMIT = 500
 _NETWORK_HOST_FLOW_LIMIT = 50
@@ -166,6 +175,14 @@ def _build_minimal_zip(filename: str, payload: bytes) -> bytes:
         0,
     )
     return local_entry + central_entry + end_record
+
+
+def _build_zip(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, payload in files.items():
+            archive.writestr(name, payload)
+    return buffer.getvalue()
 
 
 def _deterministic_uuid(seed: str) -> str:
@@ -915,6 +932,7 @@ class FakeThreatZoneAPI:
             "get_device_presets": self._handle_device_presets,
             "list_network_configs": self._handle_list_network_configs,
             "list_submissions": self._handle_list_submissions,
+            "get_submission_metrics": self._handle_get_submission_metrics,
             "get_submission": self._handle_get_submission,
             "search_by_sha256": self._handle_search_by_sha256,
             "create_sandbox": self._handle_create_file,
@@ -959,6 +977,7 @@ class FakeThreatZoneAPI:
             "get_network_udp": self._handle_get_udp,
             "get_network_threats": self._handle_get_network_threats,
             "get_network_exfil_requests": self._handle_get_network_exfil_requests,
+            "get_typed_credentials": self._handle_get_typed_credentials,
             "get_http_request_packets": self._handle_get_http_request_packets,
             "get_tcp_connection_packets": self._handle_get_tcp_connection_packets,
             "get_udp_connection_packets": self._handle_get_udp_connection_packets,
@@ -970,6 +989,7 @@ class FakeThreatZoneAPI:
             "get_run": self._handle_get_run,
             "download_iocs": self._handle_download_iocs,
             "download_pcap": self._handle_download_pcap,
+            "download_archive": self._handle_download_archive,
             "download_https_pcap": self._handle_download_https_pcap,
             "download_sample": self._handle_download_sample,
             "download_artifact": self._handle_download_artifact,
@@ -983,6 +1003,7 @@ class FakeThreatZoneAPI:
             "get_url_analysis": self._handle_get_url_analysis,
             "get_url_analysis_session": self._handle_get_url_analysis_session,
             "get_url_analysis_indicators": self._handle_get_url_analysis_indicators,
+            "get_similar_url_analyses": self._handle_get_similar_url_analyses,
             "get_url_analysis_indicator_evidence": (
                 self._handle_get_url_analysis_indicator_evidence
             ),
@@ -1344,6 +1365,12 @@ class FakeThreatZoneAPI:
                 "INVALID_QUERY_PARAM",
                 {"param": "page"},
             )
+        items = self._filtered_submissions(query)
+        return _paged(
+            request, _responses.build_paginated_submissions(items, page=page, page_size=page_size)
+        )
+
+    def _filtered_submissions(self, query: dict[str, list[str]]) -> list[SubmissionState]:
         items = list(self._states.values())
         sha_filter = self._first(query, "sha256")
         if sha_filter:
@@ -1358,9 +1385,14 @@ class FakeThreatZoneAPI:
         if config_filter is not None:
             wanted = config_filter == "true"
             items = [s for s in items if (s.config_count > 0) == wanted]
-        return _paged(
-            request, _responses.build_paginated_submissions(items, page=page, page_size=page_size)
-        )
+        return items
+
+    def _handle_get_submission_metrics(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        del match
+        items = self._filtered_submissions(self._query(request))
+        return _json(_responses.build_submission_metrics(items))
 
     def _handle_get_submission(self, _request: httpx.Request, match: RouteMatch) -> httpx.Response:
         uuid_param = match.params["uuid"]
@@ -2307,6 +2339,18 @@ class FakeThreatZoneAPI:
             list(_responses.build_network_exfil_requests(state, page_size=None, skip=None)),
         )
 
+    def _handle_get_typed_credentials(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        guard = self._require_dynamic(state)
+        if guard is not None:
+            return guard
+        return self._network_page(request, list(_responses.build_typed_credentials(state)))
+
     def _network_page(self, request: httpx.Request, rows: list[BaseModel]) -> httpx.Response:
         try:
             query = self._query(request)
@@ -2568,6 +2612,23 @@ class FakeThreatZoneAPI:
             return guard
         return _binary(b"FAKE-PCAP-BYTES", "application/vnd.tcpdump.pcap")
 
+    def _handle_download_archive(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        guard = self._require_download_report(state)
+        if guard is not None:
+            return guard
+        parts = self._text_list(self._query(request), "parts")
+        if not parts or not set(parts) <= set(_ARCHIVE_PART_FILES):
+            return self._bad_query_param(
+                "parts", "parts must list raw-report, raw-eve or raw-network."
+            )
+        return _binary(
+            _build_zip({_ARCHIVE_PART_FILES[part]: b"{}" for part in parts}), "application/zip"
+        )
+
     def _handle_download_https_pcap(
         self, _request: httpx.Request, match: RouteMatch
     ) -> httpx.Response:
@@ -2817,6 +2878,32 @@ class FakeThreatZoneAPI:
         disposition = self._first(self._query(request), "disposition")
         dispositions = frozenset(disposition.split(",")) if disposition else None
         return _json(_responses.build_url_analysis_indicators(state, dispositions))
+
+    def _handle_get_similar_url_analyses(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        guard = self._require_url_analysis(state)
+        if guard is not None:
+            return guard
+        try:
+            page_size = self._page_size(self._query(request))
+        except _BadQueryParam as exc:
+            return self._bad_query_param(exc.param)
+        if page_size is not None and not 1 <= page_size <= _SIMILAR_MAX_PAGE_SIZE:
+            return self._bad_query_param("pageSize")
+        rows = [
+            row.model_dump(mode="json", by_alias=True)
+            for row in _responses.build_similar_url_analyses(state)
+        ]
+        return _json_payload(
+            _responses.page_rows(
+                rows, page=1, page_size=page_size, default_size=_SIMILAR_DEFAULT_PAGE_SIZE
+            )
+        )
 
     def _handle_get_url_analysis_indicator_evidence(
         self, request: httpx.Request, match: RouteMatch

@@ -36,6 +36,7 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ("get_device_presets", re.compile(r"^/config/device-presets$")),
     ("list_network_configs", re.compile(r"^/(?:v1/)?network-configs$")),
     ("list_submissions", re.compile(r"^/submissions$")),
+    ("get_submission_metrics", re.compile(r"^/submissions/metrics$")),
     (
         "search_by_sha256",
         re.compile(rf"^/submissions/search/sha256/(?P<sha256>{_SHA})$"),
@@ -134,6 +135,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/exfil-requests$"),
     ),
     (
+        "get_typed_credentials",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/typed-credentials$"),
+    ),
+    (
         "get_http_request_packets",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/http/(?P<row_id>[^/]+)/packets$"),
     ),
@@ -163,6 +168,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     (
         "download_pcap",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/pcap$"),
+    ),
+    (
+        "download_archive",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/archive$"),
     ),
     (
         "download_https_pcap",
@@ -221,6 +230,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis$"),
     ),
     (
+        "get_similar_url_analyses",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/similar$"),
+    ),
+    (
         "get_url_analysis_indicators",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/indicators$"),
     ),
@@ -276,11 +289,13 @@ LIST_ROUTES: frozenset[str] = frozenset(
         "get_network_udp",
         "get_network_threats",
         "get_network_exfil_requests",
+        "get_typed_credentials",
         "get_http_request_packets",
         "get_tcp_connection_packets",
         "get_udp_connection_packets",
         "get_network_endpoints",
         "get_network_host_flows",
+        "get_similar_url_analyses",
         "list_media",
     }
 )

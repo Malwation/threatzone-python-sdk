@@ -41,7 +41,8 @@ def main(client: ThreatZone, submission_uuid: str) -> dict[str, list[str]]:
             domains.append(http.host)
         if http.ip and http.ip not in ips:
             ips.append(http.ip)
-        urls.append(f"http://{http.host}:{http.port}")
+        if http.host is not None and http.port is not None:
+            urls.append(f"http://{http.host}:{http.port}")
 
     for conn in client.iter_tcp_connections(submission_uuid):
         if conn.destination_ip and conn.destination_ip not in ips:

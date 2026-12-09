@@ -116,7 +116,8 @@ The iterators are `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara
 `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`,
 `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`,
 `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`,
-`iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. An iterator
+`iter_network_endpoints`, `iter_network_host_flows`, `iter_network_configs` and
+`iter_typed_credentials`. An iterator
 raises `ThreatZoneError` when the server sends the same `next` twice.
 
 ## Quick usage

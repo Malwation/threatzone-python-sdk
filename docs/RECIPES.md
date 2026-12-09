@@ -379,7 +379,9 @@ def export_network_iocs(submission_uuid: str) -> List[NetIoc]:
             rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.rcode}"))
 
         for http in client.iter_http_requests(submission_uuid):
-            rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip))
+            if http.host is None or http.port is None:
+                continue
+            rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip or "-"))
 
         for conn in client.iter_tcp_connections(submission_uuid):
             target = f"{conn.destination_ip}:{conn.destination_port}"
@@ -489,7 +491,9 @@ with ThreatZone() as client:
 **Notes.**
 
 - `list_submissions()` also accepts `level`, `type`, `sha256`, `filename`, `start_date`,
-  `end_date`, `private`, and `tags` for server-side filtering.
+  `end_date`, `private`, `tags`, `scope`, `report_type`, `report_status`, `environment`,
+  `ai_report_status`, `search`, `min_score` and `max_score` for server-side filtering.
+  `get_submission_metrics()` takes the same filters and returns the counts.
 - Each `SubmissionListItem` carries the full indicator rollup
   (`item.indicators.levels.malicious`) and the aggregated `item.overview.status`, so
   you rarely need to call `get_submission()` afterwards just to filter.

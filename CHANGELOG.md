@@ -164,7 +164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ip_version` (`4` or `6`) on the network rows, `NetworkFlowPackets`, `NetworkHostFlow`, `NetworkSubmissionOnlyAlertRow` and `ProcessNetworkItem`.
 - `ProcessRef`, the process that a row points at: `pid`, `pid_gen`, `name`, `image`, `cwd`.
 - The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
-- 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
+- 19 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows`, `iter_network_configs` and `iter_typed_credentials`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 - `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
 - `FakeThreatZoneAPI` returns the envelope on every list route and adds `last_request`, `requests_for(route)`, `force_next(path_and_query)` and the lazy scenarios `default_uuid`, `url_uuid`, `paged_uuid` (23 indicators) and `empty_uuid`.
 
@@ -198,9 +198,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `NetworkConfigListItem.type` and `protocol`, `ProcessEventItem.type` and `mode`, `PlanInfo.subs_time`, `ModuleInfo.module_name`, `Tag.type` and `StaticScanResponse.level` are typed as `Literal[...] | str`.
 - Typed static-scan models: `StaticScanResponse.pe` (`exe`, `dotnet`), `.elf`, `.office`, `.pdf` and `.apk` return `StaticScanPe`, `StaticScanElf`, `StaticScanOffice`, `StaticScanPdf` and `StaticScanApk`, or `None` for another format. The keys of other formats stay in `.model_extra`.
 
+- `get_submission_metrics()` on both clients (`GET /submissions/metrics`) returns `SubmissionMetrics` (`total`, `levels`). It takes the filters of `list_submissions()` without `page`, `page_size`, `sort` and `order`.
+- `scope`, `report_type`, `report_status`, `environment`, `ai_report_status`, `search`, `min_score` and `max_score` parameters on `list_submissions()` and `iter_submissions()`, sent as `scope`, `reportType`, `reportStatus`, `environment`, `aiReportStatus`, `search`, `minScore` and `maxScore`. `SubmissionScopeFilter`, `ReportTypeFilter`, `ReportStatusFilter` and `AiReportStatusFilter` are their closed types.
+- `get_typed_credentials(uuid, page_size=None, skip=None)` and `iter_typed_credentials()` on both clients (`GET /submissions/{uuid}/network/typed-credentials`, query `pageSize` and `skip`) return `TypedCredential` rows: the sends of the fake Human Simulation identity to another site. `NetworkSummary.typed_credential_count` counts them.
+- `get_similar_url_analyses(uuid, page_size=None)` on both clients (`GET /submissions/{uuid}/url-analysis/similar`) returns `ListEnvelope[SimilarUrlAnalysis]`. It sends `pageSize` only when set; the server default is 20 and the maximum is 50.
+- `download_archive(uuid, parts=...)` on both clients (`GET /submissions/{uuid}/download/archive`) streams a ZIP archive with the raw files that `parts` names. `ArchivePart` is `raw-report`, `raw-eve` or `raw-network`.
+- `RunNotes.human_simulation` (`HumanSimulation`: `on`, `identity`, `extension_seconds`, `login_detection`, `pointer_moves`, `actions`; `HumanSimulationIdentity`: `name`, `email`, `password`, `culture`; `HumanSimulationAction`: `code`, `text`, `at_seconds`). The API returns the identity that the run typed, including the password.
+- `RunNote.at_seconds` and `RunNote.until_seconds`.
+- `HttpRequest.answered`: `False` for a request that the sample tried in a run without internet access.
+- `MitreTechniqueUsage.technique_name` and `tactic_name`.
+- `UrlAnalysisDownloadedFile` `suggested_filename`, `frame_url`, `captured_by` and `child_submission_uuid`.
+- `UrlAnalysisSession.navigations` (`UrlAnalysisNavigation`) and `analyst_actions` (`UrlAnalysisAnalystAction`).
+- `MediaFile.url` and `MediaFile.ordinal`.
+- `DynamicSession.remaining_seconds` (whole seconds left at the time of the response), `extensions_used` and `extensions_max`.
+- `EmlAnalysis.authentication` (`EmlAuthentication`: `spf`, `dkim`, `dmarc`), `links` (`EmlLink`: `url`, `text`) and `sender_domain`, and `EmlAnalysisAttachment.artifact_id`.
+- `StringObservable.artifact_id` and `StringObservable.offset`.
+- `FakeThreatZoneAPI` serves `GET /submissions/metrics`, `GET /submissions/{uuid}/network/typed-credentials`, `GET /submissions/{uuid}/url-analysis/similar` and `GET /submissions/{uuid}/download/archive`, and sends the new response fields.
+
 ### Changed
 
 - `FakeThreatZoneAPI` sends `total` on the MITRE route as the number of `items`.
+- `HttpRequest.host`, `ip` and `port` are `str | None` and `int | None`. A request that the sample tried in a run without internet access (`answered` is `False`) can have no host, address or port.
+- `list_submissions()` and `iter_submissions()` without `scope` return the rows of the server default `all`: the workspace submissions and the public submissions. Pass `scope="workspace"` for the workspace submissions only.
 - The SDK calls the canonical paths: `create_url_submission()` posts to `/submissions/url-analysis`, `create_open_in_browser_submission()` to `/submissions/open-in-browser`, `create_url_download_submission()` and `download_url()` to `/submissions/url-download`, `restart_url_analysis()` to `/submissions/{uuid}/url-analysis/restart`, and `list_network_configs()` and `iter_network_configs()` read `/network-configs`.
 - `create_static_submission()` and `create_cdr_submission()` send `dynamic_mimetype_check` as the form field `dynamicMimetypeCheck`.
 - Every create method drops a metafield whose value is `None` before it sends the request. An empty string stays.

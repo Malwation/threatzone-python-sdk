@@ -31,3 +31,10 @@ class DynamicSession(BaseModel):
     expires_at: datetime | None = Field(default=None, alias="expiresAt")
     """Time when the analysis ends and the VM stops. Extend Time and Human
     Simulation can move it later. ``None`` when the end time is not recorded."""
+    remaining_seconds: int | None = Field(default=None, alias="remainingSeconds")
+    """Whole seconds left until ``expires_at`` at the time of the response. Never negative.
+    ``None`` when the end time is not recorded."""
+    extensions_used: int | None = Field(default=None, alias="extensionsUsed")
+    """The number of time extensions that the run used."""
+    extensions_max: int | None = Field(default=None, alias="extensionsMax")
+    """The maximum number of time extensions of the run."""

@@ -16,6 +16,10 @@ PdfReportStatusValue = (
     Literal["analysis_in_progress", "queued", "generating", "ready", "failed"] | str
 )
 
+ArchivePart = Literal["raw-report", "raw-eve", "raw-network"]
+"""A raw file of ``download_archive()``: ``raw-report`` (``report_v2.json``), ``raw-eve``
+(``eve.json``) or ``raw-network`` (``network_data.json``)."""
+
 IocExportFormat = Literal["csv", "text", "stix", "misp"]
 """File format of ``download_iocs()``. ``stix`` and ``misp`` need the ``stixReport`` plan
 permission."""
@@ -35,6 +39,11 @@ class MediaFile(BaseModel):
     download_link: str | None = Field(default=None, alias="downloadLink")
     """Path of the ``get_media_file()`` route for this file, with the ``source`` it was listed
     from. ``None`` on older servers."""
+    url: str | None = None
+    """The page URL of a ``page``, ``interaction`` or ``linked_visit`` capture of a URL
+    analysis. ``None`` for other files."""
+    ordinal: int | None = None
+    """Order of the capture among the captures of its kind. ``None`` for other files."""
 
 
 class PdfReportStatus(BaseModel):

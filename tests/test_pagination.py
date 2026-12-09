@@ -34,6 +34,7 @@ ITER_METHODS = [
     "iter_network_endpoints",
     "iter_network_host_flows",
     "iter_network_configs",
+    "iter_typed_credentials",
 ]
 
 
