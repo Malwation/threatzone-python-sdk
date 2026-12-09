@@ -44,4 +44,3 @@ class CdrResponse(BaseModel):
         default=None, alias="sanitizedFileInfo"
     )
     elapsed_time: str | None = Field(default=None, alias="elapsedTime")
-    metafields: dict[str, object] | None = None

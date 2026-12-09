@@ -114,7 +114,6 @@ class StaticScanResponse(BaseModel):
     strings: StaticScanStrings | None = None
     die_results: list[StaticScanDieResult] = Field(default_factory=list, alias="dieResults")
     analysis_time: str | None = Field(default=None, alias="analysisTime")
-    metafields: dict[str, object] | None = None
 
     @property
     def one_note_embedded_files(self) -> list[StaticScanOneNoteEmbeddedFile] | None:

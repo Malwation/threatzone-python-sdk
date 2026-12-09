@@ -19,30 +19,47 @@
    },
    "score": 0,
    "metafields": {
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Work Path": "Desktop",
-    "HTTPS Inspection": "True",
-    "Internet Connection": "True",
-    "Fast Bootup": "True",
-    "Bypass Sleep Evasion": "False",
-    "Smart Tracing": "True",
-    "Dump Collector": "False",
-    "Trace Profile": "redacted"
-   },
-   "metafieldValues": {
-    "ai_report": false,
-    "timeout": 180,
-    "work_path": "desktop",
-    "https_inspection": true,
-    "internet_connection": true,
-    "snapshot": true,
-    "sleep_evasion": false,
-    "smart_tracing": true,
-    "dump_collector": false,
-    "trace_profile": "65f0aa000000000000000015"
-   },
-   "executionDurationSeconds": 180
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "True"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "True"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "True"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "False"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "dump_collector": {
+     "value": false,
+     "label": "False"
+    },
+    "trace_profile": {
+     "value": "65f0aa000000000000000015",
+     "label": "redacted"
+    }
+   }
   },
   {
    "type": "static",
@@ -50,11 +67,8 @@
    "level": "suspicious",
    "duration": 8.8,
    "format": "apk",
-   "operatingSystem": null,
    "score": 55,
-   "metafields": null,
-   "metafieldValues": null,
-   "executionDurationSeconds": null
+   "metafields": null
   }
  ],
  "overview": {

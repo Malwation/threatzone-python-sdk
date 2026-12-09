@@ -4,5 +4,5 @@
  "networkNotes": [],
  "submissionHints": [],
  "runNotes": [],
- "isDumpCollectorActivated": false
+ "dumpCollectorEnabled": false
 }

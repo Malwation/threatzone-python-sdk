@@ -494,7 +494,7 @@ class FakeThreatZoneAPI:
 
     def _seed_stuck_timeout_300(self) -> str:
         state = self._seed_lifecycle_sample("stuck-timeout-300", advance_after_polls=_NEVER)
-        state.execution_duration_seconds = 300
+        state.report_metafields = {"dynamic": {"timeout": {"value": 300, "label": "5 minutes"}}}
         return state.uuid
 
     def _seed_stuck_static(self) -> str:

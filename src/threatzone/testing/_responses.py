@@ -156,17 +156,18 @@ def _report_statuses(state: SubmissionState) -> list[dict[str, Any]]:
         raw_status = state.report_status_for(report_type)
         completed = raw_status == "completed"
         level: str | None = state.level if completed else None
-        statuses.append(
-            {
-                "type": report_type,
-                "status": raw_status,
-                "level": level,
-                "score": None,
-                "duration": _FAKE_REPORT_DURATION_SECONDS if completed else None,
-                "format": None,
-                "operatingSystem": None,
-            }
-        )
+        row: dict[str, Any] = {
+            "type": report_type,
+            "status": raw_status,
+            "level": level,
+            "score": None,
+            "duration": _FAKE_REPORT_DURATION_SECONDS if completed else None,
+            "format": None,
+        }
+        if report_type == "dynamic":
+            row["operatingSystem"] = None
+            row["region"] = None
+        statuses.append(row)
     return statuses
 
 
@@ -270,8 +271,6 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     reports: list[dict[str, Any]] = payload["reports"]
     for report in reports:
         report["metafields"] = state.report_metafields.get(report["type"])
-        if report["type"] == "dynamic":
-            report["executionDurationSeconds"] = state.execution_duration_seconds
     durations = [r["duration"] for r in reports if r["duration"] is not None]
     payload["overview"]["duration"] = max(durations) if durations else None
     if payload["file"] is not None:
@@ -954,7 +953,6 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
             "strings": {"totalCount": 1234},
             "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
             "analysisTime": "00:00:02",
-            "metafields": None,
             "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
             "peExeSections": [{"name": ".text", "entropy": 6.5}],
         }
@@ -1120,7 +1118,6 @@ def build_cdr_response(state: SubmissionState) -> CdrResponse:
                 ],
             },
             "elapsedTime": "00:00:43",
-            "metafields": None,
         }
     )
 
@@ -1203,7 +1200,7 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
     artifact_id = state.artifact_ids[0] if state.artifact_ids else None
     return Killchain.model_validate(
         {
-            "dumpCollectorActive": True,
+            "dumpCollectorEnabled": True,
             "artifactInventoryCoverage": {
                 "sourceStatus": "available",
                 "sourceError": None,
@@ -3016,6 +3013,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": True,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": ["dynamic"],
         },
         {
             "key": "w11_64",
@@ -3024,6 +3024,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": False,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": [],
         },
         {
             "key": "ub22",
@@ -3032,6 +3035,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": False,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": [],
         },
     ]
     return [EnvironmentOption.model_validate(item) for item in items]
@@ -3164,7 +3170,7 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                     "text": "The submitted program exited on its own 1.1 s after it started.",
                 }
             ],
-            "isDumpCollectorActivated": bool(state.metafields.get("dump_collector", False)),
+            "dumpCollectorEnabled": bool(state.metafields.get("dump_collector", False)),
         }
     )
 

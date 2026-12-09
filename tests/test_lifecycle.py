@@ -48,7 +48,7 @@ def test_requested_analysis_seconds_reads_the_dynamic_row() -> None:
     payload = submission_payload()
     for report in payload["reports"]:
         if report["type"] == "dynamic":
-            report["executionDurationSeconds"] = 300
+            report["metafields"] = {"timeout": {"value": 300, "label": "5 minutes"}}
     assert requested_analysis_seconds(Submission.model_validate(payload)) == 300.0
 
 

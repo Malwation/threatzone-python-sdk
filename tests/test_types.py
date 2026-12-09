@@ -267,17 +267,22 @@ class TestCommonTypes:
         assert status.level is None
         assert status.score is None
         assert status.operating_system is None
-        assert status.metafields is None
+        assert status.metafields == {}
+        assert status.region is None
 
     def test_report_status_metafields(self) -> None:
         status = ReportStatus.model_validate(
             {
                 "type": "dynamic",
                 "status": "completed",
-                "metafields": {"Work Path": "Desktop", "Timeout": "120"},
+                "metafields": {
+                    "work_path": {"value": "desktop", "label": "Desktop"},
+                    "timeout": {"value": 120, "label": "120 Seconds"},
+                },
             }
         )
-        assert status.metafields == {"Work Path": "Desktop", "Timeout": "120"}
+        assert status.metafields["work_path"].label == "Desktop"
+        assert status.metafields["timeout"].value == 120
 
     def test_file_info_without_history(self) -> None:
         info = FileInfo.model_validate(
@@ -413,7 +418,7 @@ class TestSubmissionTypes:
         assert sub.overview.duration is None
         assert sub.file is not None
         assert sub.file.history is None
-        assert all(report.metafields is None for report in sub.reports)
+        assert all(report.metafields == {} for report in sub.reports)
         assert all(tag.author is None for tag in sub.tags)
 
     def test_submission_detail_fields(self, sample_submission_detail: dict[str, Any]) -> None:
@@ -423,11 +428,9 @@ class TestSubmissionTypes:
         assert sub.file.history is not None
         assert sub.file.history.filenames == ["test.exe", "invoice.exe"]
         assert sub.file.history.last_received_at == 1718447400000
-        assert sub.reports[0].metafields == {
-            "Work Path": "Desktop",
-            "Enable Memory Dumps": "Enabled",
-        }
-        assert sub.reports[1].metafields is None
+        assert sub.reports[0].metafields["work_path"].value == "desktop"
+        assert sub.reports[0].metafields["dump_collector"].label == "Enabled"
+        assert sub.reports[1].metafields == {}
         assert [tag.author for tag in sub.tags] == ["system", "user"]
 
     def test_submission_score_breakdown(self, sample_submission_detail: dict[str, Any]) -> None:
@@ -1181,7 +1184,7 @@ class TestProcessTypes:
 class TestKillchainTypes:
     def test_killchain(self, sample_killchain: dict[str, Any]) -> None:
         kc = Killchain.model_validate(sample_killchain)
-        assert kc.dump_collector_active is True
+        assert kc.dump_collector_enabled is True
         coverage = kc.artifact_inventory_coverage
         assert coverage is not None
         assert coverage.source_status == "available"
@@ -1352,7 +1355,7 @@ class TestCdrTypes:
         assert resp.sanitized_file_info.file_size == 1024
         assert resp.sanitized_file_info.details[0].action == "removed"
         assert resp.elapsed_time == "00:00:43"
-        assert resp.metafields is None
+        assert "metafields" not in type(resp).model_fields
 
     def test_cdr_detail_data_as_a_string_list(self, sample_cdr_response: dict[str, Any]) -> None:
         sample_cdr_response["sanitizedFileInfo"]["details"] = [
@@ -1427,7 +1430,7 @@ class TestStaticScanTypes:
         assert resp.strings.total_count == 1234
         assert resp.die_results[0].name == "PE"
         assert resp.analysis_time == "00:00:02"
-        assert resp.metafields is None
+        assert "metafields" not in type(resp).model_fields
         assert resp.model_extra is not None
         assert resp.model_extra["peExeSections"][0]["name"] == ".text"
         assert resp.model_extra["imports"][0]["library"] == "kernel32.dll"
@@ -3135,14 +3138,14 @@ class TestRunNotesTypes:
         assert notes.submission_hints == []
         assert isinstance(notes.run_notes[0], RunNote)
         assert notes.run_notes[0].code == "sample_exited_early"
-        assert notes.is_dump_collector_activated is True
+        assert notes.dump_collector_enabled is True
 
     def test_legacy_run_notes(self, sample_run_notes_legacy: dict[str, Any]) -> None:
         notes = RunNotes.model_validate(sample_run_notes_legacy)
         assert notes.java_output is None
         assert notes.analysis_cut_short is None
         assert notes.run_notes == []
-        assert notes.is_dump_collector_activated is False
+        assert notes.dump_collector_enabled is False
 
     def test_unknown_basis_is_kept(self, sample_run_notes: dict[str, Any]) -> None:
         payload = dict(sample_run_notes)
@@ -3539,7 +3542,6 @@ class TestPublicApi395Fields:
     ) -> None:
         older = ReportStatus.model_validate(sample_report_status_completed)
         assert older.decline_reason is None
-        assert older.metafield_value_labels is None
         declined = ReportStatus.model_validate(
             {
                 **sample_report_status_completed,
@@ -3548,12 +3550,10 @@ class TestPublicApi395Fields:
                     "code": "vpn_credentials_missing",
                     "text": "The OpenVPN profile needs a username and a password.",
                 },
-                "metafieldValueLabels": {"trace_profile": "Heavy"},
             }
         )
         assert declined.decline_reason is not None
         assert declined.decline_reason.code == "vpn_credentials_missing"
-        assert declined.metafield_value_labels == {"trace_profile": "Heavy"}
         dumped = declined.model_dump(by_alias=True)
         assert dumped["declineReason"]["code"] == "vpn_credentials_missing"
 

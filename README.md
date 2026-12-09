@@ -159,9 +159,9 @@ if detail.score_breakdown is not None:
 - `dynamic_verdict` (also on `get_overview_summary()`) is the verdict of the behaviour run
   alone: `level`, `score`, `summary` and `run_notes`. It is `None` until the run is published.
 - The detail response also carries `overview.duration`, `file.history` (other names of the
-  same sample), `reports[].metafields` (the analysis options), `reports[].metafield_value_labels`
-  (the names of options stored as database ids, such as `trace_profile`), `tags[].author` and
-  `dynamic_skipped`.
+  same sample), `reports[].metafields` (the analysis options: each key maps to a `value` and a
+  `label`), `reports[].region`, `tags[].author` and `dynamic_skipped`. Option values are slugs,
+  for example `heavy`, `linux_light`, `tr` and `desktop`.
 - A dynamic report with `status == "error"` carries `decline_reason` (`code`, `text`) when the
   submitter can fix the cause, for example an OpenVPN profile without credentials, or with
   `code == "ended_without_behaviour"` when the run ended without recording any behaviour. Show
@@ -656,7 +656,7 @@ parameter (at most 200 texts, 2 to 260 characters each), so a comma is part of t
 `complete` is `False` when the read limit stopped the scan; then the counts are too low. An empty
 list filter (for example `pids=[]`) raises `ValueError` before the SDK sends the request; pass
 `None` to leave out a filter.
-`get_killchain()` returns `artifact_id` instead of a download link. `dump_collector_active` is
+`get_killchain()` returns `artifact_id` instead of a download link. `dump_collector_enabled` is
 `False` when the memory dump collector did not run; then an empty `mem_dumps` does not tell that
 no dump was possible.
 

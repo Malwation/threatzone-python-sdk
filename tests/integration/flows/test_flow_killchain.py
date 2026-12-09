@@ -22,7 +22,7 @@ def test_killchain_matches_the_process_list(
     uuid = _submit(fake_api, sync_client)
     killchain = sync_client.get_killchain(uuid)
     assert isinstance(killchain, Killchain)
-    assert killchain.dump_collector_active is True
+    assert killchain.dump_collector_enabled is True
     process = sync_client.get_processes(uuid).items[0]
     [step] = killchain.created_processes
     assert (step.pid, step.pid_gen) == (process.pid, process.pid_gen)

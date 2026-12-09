@@ -17,12 +17,15 @@ from tests.conftest import (
     connection_payload,
     dns_payload,
     dynamic_verdict_payload,
+    environment_payload,
     exfil_payload,
     ioc_payload,
     reason_payload,
+    report_row_payload,
     run_notes_payload,
     session_payload,
     ssl_payload,
+    submission_payload,
     summary_payload,
     threat_payload,
     url_analysis_payload,
@@ -36,20 +39,24 @@ from threatzone.types import (
     ArtifactAnalysisStatusFilter,
     ArtifactType,
     ArtifactTypeFilter,
+    CdrResponse,
     ConfigC2,
     Connection,
     DnsQuery,
     DynamicSession,
     DynamicVerdictBrief,
+    EnvironmentOption,
     ExtractedConfig,
     Indicator,
     IndicatorRelated,
     IoC,
     IoCsResponse,
+    Killchain,
     KillchainDroppedFile,
     KillchainDumpFile,
     MetafieldEntry,
     MetafieldMap,
+    MetafieldOption,
     NetworkEndpoint,
     NetworkExfilRequest,
     NetworkHostAlert,
@@ -60,11 +67,13 @@ from threatzone.types import (
     OverviewSummary,
     ProcessNetworkItem,
     ProcessRef,
+    ReportStatus,
     RunAnalysisCutShort,
     RunNotes,
     ScoreBreakdown,
     ScoreContributor,
     SessionStateValue,
+    StaticScanResponse,
     Submission,
     SubmissionListItem,
     Tag,
@@ -93,6 +102,7 @@ from threatzone.types import (
     VerdictNarrative,
     YaraRule,
 )
+from threatzone.types.submissions import requested_analysis_seconds
 
 
 class TestScoreAndVerdict:
@@ -960,3 +970,63 @@ class TestUrlAnalysis:
         assert report.threat_analysis is not None
         [overview] = report.threat_analysis.url_results[0].overview
         assert (overview.source, overview.source_label) == ("fake_feed", "Fake Feed")
+
+
+class TestReportRows:
+    def test_report_row_metafields_and_region(self) -> None:
+        row = ReportStatus.model_validate(
+            report_row_payload(
+                metafields={"timeout": {"value": 300, "label": "5 minutes"}},
+                region={"key": "tr", "label": "Turkey", "countryCode": "TR"},
+            )
+        )
+        assert row.metafields["timeout"].value == 300
+        assert row.region is not None and row.region.country_code == "TR"
+        assert {
+            "metafield_values",
+            "metafield_value_labels",
+            "execution_duration_seconds",
+        }.isdisjoint(ReportStatus.model_fields)
+
+    def test_a_null_report_metafields_reads_as_an_empty_map(self) -> None:
+        row = ReportStatus.model_validate(report_row_payload(metafields=None))
+        assert row.metafields == {} and row.region is None
+
+    def test_one_dump_collector_flag_name(self) -> None:
+        assert RunNotes.model_fields["dump_collector_enabled"].alias == "dumpCollectorEnabled"
+        assert Killchain.model_fields["dump_collector_enabled"].alias == "dumpCollectorEnabled"
+
+    def test_static_and_cdr_have_no_metafields(self) -> None:
+        assert "metafields" not in StaticScanResponse.model_fields
+        assert "metafields" not in CdrResponse.model_fields
+
+    def test_environment_formats_and_default_for(self) -> None:
+        env = EnvironmentOption.model_validate(
+            environment_payload(formats=["dynamic"], architecture="x64", defaultFor=["dynamic"])
+        )
+        assert env.formats == ["dynamic"] and env.architecture == "x64"
+        assert env.default_for == ["dynamic"]
+
+    def test_metafield_option_defaults_per_environment(self) -> None:
+        option = MetafieldOption.model_validate(
+            {
+                "key": "timeout",
+                "label": "Timeout",
+                "description": "d",
+                "type": "number",
+                "default": 120,
+                "active": True,
+                "accessible": True,
+                "defaults": {"w10_64": 120, "ub22": 90.5},
+            }
+        )
+        assert option.defaults == {"w10_64": 120, "ub22": 90.5}
+
+    def test_requested_analysis_seconds_reads_the_value(self) -> None:
+        payload = submission_payload()
+        payload["reports"] = [
+            report_row_payload(
+                type="dynamic", metafields={"timeout": {"value": 300, "label": "5 minutes"}}
+            )
+        ]
+        assert requested_analysis_seconds(Submission.model_validate(payload)) == 300.0

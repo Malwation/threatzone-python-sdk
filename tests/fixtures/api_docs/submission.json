@@ -56,14 +56,15 @@
         "platform": "windows"
       },
       "metafields": {
-        "Work Path": "Desktop",
-        "Execution Duration": "120 Seconds"
+        "work_path": {
+          "value": "desktop",
+          "label": "Desktop"
+        },
+        "timeout": {
+          "value": 120,
+          "label": "120 Seconds"
+        }
       },
-      "metafieldValues": {
-        "work_path": "desktop",
-        "timeout": 120
-      },
-      "executionDurationSeconds": 120,
       "declineReason": null
     }
   ],

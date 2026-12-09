@@ -350,6 +350,13 @@ def requested_analysis_seconds(submission: Submission) -> float | None:
     (its ``timeout`` option). ``None`` when the submission has no dynamic report or the report
     has no ``timeout`` value."""
     for report in submission.reports:
-        if report.type == "dynamic" and report.execution_duration_seconds is not None:
-            return report.execution_duration_seconds
+        if report.type != "dynamic":
+            continue
+        entry = report.metafields.get("timeout")
+        if (
+            entry is not None
+            and isinstance(entry.value, (int, float))
+            and not isinstance(entry.value, bool)
+        ):
+            return float(entry.value)
     return None

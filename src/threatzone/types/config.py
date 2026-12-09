@@ -35,6 +35,9 @@ class MetafieldOption(BaseModel):
     active: bool
     accessible: bool
     options: list[MetafieldOptionValue] | None = None
+    defaults: dict[str, bool | int | float | str] | None = None
+    """Default value of the option for each environment, keyed by the environment key.
+    ``None`` when the default does not depend on the environment."""
 
 
 class Metafields(BaseModel):
@@ -60,6 +63,12 @@ class EnvironmentOption(BaseModel):
     default: bool
     active: bool
     accessible: bool
+    formats: list[str] = Field(default_factory=list)
+    """Report formats that run in this environment, for example ``dynamic``."""
+    architecture: str | None = None
+    """CPU architecture of the environment, for example ``x64``."""
+    default_for: list[str] = Field(default_factory=list, alias="defaultFor")
+    """Report formats for which this environment is the default."""
 
 
 class DevicePresetOption(BaseModel):

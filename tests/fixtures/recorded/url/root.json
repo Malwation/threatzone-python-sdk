@@ -13,27 +13,37 @@
    "level": "benign",
    "duration": null,
    "format": "regular",
-   "operatingSystem": null,
    "score": 0,
    "metafields": {
-    "Private Submission": "True",
-    "Dynamic MIMEType Check": "True",
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Session Recording": "True",
-    "Device": "Desktop",
-    "Autonomous Interaction": "True"
-   },
-   "metafieldValues": {
-    "private": true,
-    "dynamic_mimetype_check": true,
-    "ai_report": false,
-    "timeout": 180,
-    "record_session": true,
-    "device_preset": "65f0aa000000000000000011",
-    "autonomous_interaction": true
-   },
-   "executionDurationSeconds": null
+    "private": {
+     "value": true,
+     "label": null
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "True"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "record_session": {
+     "value": true,
+     "label": null
+    },
+    "device_preset": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "autonomous_interaction": {
+     "value": true,
+     "label": "True"
+    }
+   }
   },
   {
    "type": "dynamic",
@@ -47,24 +57,35 @@
    },
    "score": 13,
    "metafields": {
-    "Private Submission": "True",
-    "Dynamic MIMEType Check": "True",
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Smart Tracing": "True",
-    "Trace Profile": "Heavy",
-    "Human Simulation": "True"
-   },
-   "metafieldValues": {
-    "private": true,
-    "dynamic_mimetype_check": true,
-    "ai_report": false,
-    "timeout": 180,
-    "smart_tracing": true,
-    "trace_profile": "65f0aa000000000000000012",
-    "human_simulation": true
-   },
-   "executionDurationSeconds": 180
+    "private": {
+     "value": true,
+     "label": null
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "True"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "trace_profile": {
+     "value": "heavy",
+     "label": "Heavy"
+    },
+    "human_simulation": {
+     "value": true,
+     "label": "True"
+    }
+   }
   }
  ],
  "overview": {

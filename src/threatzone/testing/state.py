@@ -75,7 +75,6 @@ class SubmissionState:
     advance_after_polls: int = 2
     finalize_after_polls: int = 1
     lifecycle_override: str | None = None
-    execution_duration_seconds: float | None = None
     private: bool = False
     owning_workspace: str = "test-workspace"
     indicators: list[IndicatorSeed] = field(default_factory=list)
@@ -109,7 +108,7 @@ class SubmissionState:
     pdf_report_ready: bool = False
     score_breakdown: dict[str, Any] | None = None
     filename_history: list[str] = field(default_factory=list)
-    report_metafields: dict[str, dict[str, str]] = field(default_factory=dict)
+    report_metafields: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     ai_report_reason: str = "finalized"
     ai_report_queued: bool = False
     behaviour_index_ready: bool = True

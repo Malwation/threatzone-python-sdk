@@ -234,7 +234,7 @@ class Killchain(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    dump_collector_active: bool = Field(alias="dumpCollectorActive")
+    dump_collector_enabled: bool = Field(alias="dumpCollectorEnabled")
     """True when the memory dump collector ran. When it is false, an empty ``mem_dumps`` does
     not tell that no dump was possible."""
     artifact_inventory_coverage: KillchainInventoryCoverage | None = Field(

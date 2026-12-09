@@ -43,7 +43,10 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
     pending = fake._pending_seeds[target_sha]
     pending.filename_history = ["malware.exe", "invoice.exe"]
     pending.report_metafields = {
-        "dynamic": {"Work Path": "Desktop", "Enable Memory Dumps": "Enabled"},
+        "dynamic": {
+            "work_path": {"value": "desktop", "label": "Desktop"},
+            "dump_collector": {"value": True, "label": "Enabled"},
+        },
     }
     pending.score_breakdown = {
         "level": "malicious",

@@ -39,8 +39,6 @@ TagOrigin = (
     | str
 )
 TagAuthor = Literal["system", "user"] | str
-MetafieldValue = bool | int | float | str
-"""A stored analysis option value with its type."""
 SessionStateValue = (
     Literal[
         "running", "unavailable", "starting", "queued", "finished", "error", "capacity", "stopped"
@@ -246,6 +244,17 @@ class DeclineReason(BaseModel):
     """The message for the user. Show it as it is."""
 
 
+class ReportRegion(BaseModel):
+    """Region of a report run."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    key: str
+    """Slug of the region, for example ``tr``."""
+    label: str
+    country_code: str | None = Field(default=None, alias="countryCode")
+
+
 class ReportStatus(BaseModel):
     """Status of an analysis report."""
 
@@ -258,31 +267,13 @@ class ReportStatus(BaseModel):
     duration: float | None = None
     format: str | None = None
     operating_system: ReportOperatingSystem | None = Field(default=None, alias="operatingSystem")
-    metafields: dict[str, str] | None = None
-    """Analysis options of the report, as the web UI shows them.
-
-    The key is the option name and the value is the selected parameter name.
-    Only ``get_submission()`` sends it. ``None`` when the report has no options
-    and on older servers. This is display text; read ``metafield_values`` in code.
-    """
-    metafield_values: dict[str, MetafieldValue] | None = Field(
-        default=None, alias="metafieldValues"
-    )
-    """Stored analysis option values with their types, keyed by the metafield key, for
-    example ``{"timeout": 120, "internet_connection": True}``. Only ``get_submission()``
-    sends it. ``None`` when the report has no options and on older servers."""
-    metafield_value_labels: dict[str, str] | None = Field(
-        default=None, alias="metafieldValueLabels"
-    )
-    """Option names of the ``metafield_values`` entries whose value is a database id
-    (``trace_profile``, ``region_preset`` and ``device_preset``), keyed by the metafield key,
-    for example ``{"trace_profile": "Heavy"}``. Show these names to people; send the id in
-    ``metafield_values`` back to submit with the same options. A value that no option names is
-    left out. Only ``get_submission()`` sends it. ``None`` when the report has none of these
-    options and on older servers."""
-    execution_duration_seconds: float | None = Field(default=None, alias="executionDurationSeconds")
-    """The ``timeout`` option of a dynamic report in seconds. Only ``get_submission()``
-    sends it. ``None`` for other reports and on older servers."""
+    """The operating system of the run. The server sends it on ``dynamic`` rows only."""
+    metafields: NullableMetafieldMap = Field(default_factory=dict)
+    """Analysis options of the report, keyed by the option key. Each entry holds the stored
+    ``value`` and its display ``label``. Only ``get_submission()`` sends it. Empty when the
+    report has no options."""
+    region: ReportRegion | None = None
+    """The region the run used. ``None`` when the report has no region."""
     decline_reason: DeclineReason | None = Field(default=None, alias="declineReason")
     """Why the dynamic analysis did not start, when the submitter can fix the cause, for
     example an OpenVPN profile without a username and password, or that the run ended without

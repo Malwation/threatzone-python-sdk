@@ -69,9 +69,9 @@ def test_submission_detail_fields_contract(
     assert done.file is not None
     assert done.file.history is not None
     assert done.file.history.filenames == ["malware.exe", "invoice.exe"]
-    assert done.reports[0].metafields == {
-        "Work Path": "Desktop",
-        "Enable Memory Dumps": "Enabled",
+    assert {key: entry.label for key, entry in done.reports[0].metafields.items()} == {
+        "work_path": "Desktop",
+        "dump_collector": "Enabled",
     }
     assert done.tags[0].author == "system"
     [row] = sync_client.search_by_sha256(target_sha).items

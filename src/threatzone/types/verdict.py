@@ -251,7 +251,7 @@ class RunNotes(BaseModel):
     """Advice on what to submit instead when the sample did not run."""
     run_notes: list[RunNote] = Field(alias="runNotes")
     """Notes on how the run went, for example that the sample exited early."""
-    is_dump_collector_activated: bool = Field(alias="isDumpCollectorActivated")
+    dump_collector_enabled: bool = Field(alias="dumpCollectorEnabled")
     """``True`` when the submission turned on the ``dump_collector`` metafield. It applies to
     legacy reports too."""
 

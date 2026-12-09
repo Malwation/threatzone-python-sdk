@@ -1,5 +1,5 @@
 {
- "dumpCollectorActive": false,
+ "dumpCollectorEnabled": false,
  "artifactInventoryCoverage": {
   "sourceStatus": "unavailable",
   "sourceError": "redacted",

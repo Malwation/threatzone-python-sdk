@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `UrlAnalysisResponse.metafields` is a `MetafieldMap` (`{key: MetafieldEntry}`), not a dict of raw values. It is `{}` when the run has no options.
 - `UrlAnalysisSession.state` is `SessionStateValue`.
 - `UrlAnalysisNetworkConfigSource` value `admin-default` is now `admin_default`.
+- `ReportStatus.metafields` is now a `MetafieldMap`: each option key maps to `{value, label}`. The option values are slugs, for example `heavy`, `linux_light`, `tr` and `desktop`. A report without options gives `{}`.
+- `ReportStatus.operating_system` is sent on `dynamic` rows only.
+- `RunNotes.is_dump_collector_activated` is now `RunNotes.dump_collector_enabled` (wire name `dumpCollectorEnabled`). `Killchain.dump_collector_active` is now `Killchain.dump_collector_enabled`.
+- `requested_analysis_seconds()` reads the `timeout` entry of `ReportStatus.metafields`.
 
 ### Removed
 

@@ -437,7 +437,10 @@ def sample_submission_detail(
     sample_score_breakdown: dict[str, Any],
 ) -> dict[str, Any]:
     reports = [dict(report) for report in sample_submission["reports"]]
-    reports[0]["metafields"] = {"Work Path": "Desktop", "Enable Memory Dumps": "Enabled"}
+    reports[0]["metafields"] = {
+        "work_path": {"value": "desktop", "label": "Desktop"},
+        "dump_collector": {"value": True, "label": "Enabled"},
+    }
     reports[1]["metafields"] = None
     return {
         **sample_submission,
@@ -1080,7 +1083,7 @@ def sample_process_tree_response() -> dict[str, Any]:
 def sample_killchain() -> dict[str, Any]:
     """A Windows V2 kill chain, as in the public API docs."""
     return {
-        "dumpCollectorActive": True,
+        "dumpCollectorEnabled": True,
         "artifactInventoryCoverage": {
             "sourceStatus": "available",
             "sourceError": None,
@@ -1184,7 +1187,7 @@ def sample_killchain() -> dict[str, Any]:
 def sample_killchain_v1() -> dict[str, Any]:
     """A kill chain of an old V1 report: no times, no V2 file fields, no inventory."""
     return {
-        "dumpCollectorActive": False,
+        "dumpCollectorEnabled": False,
         "createdProcesses": [
             {
                 "pid": 1234,
@@ -1359,7 +1362,6 @@ def sample_cdr_response() -> dict[str, Any]:
             "details": [{"name": "macro", "action": "removed", "data": None}],
         },
         "elapsedTime": "00:00:43",
-        "metafields": None,
     }
 
 
@@ -1384,7 +1386,6 @@ def sample_static_scan_response() -> dict[str, Any]:
         "strings": {"totalCount": 1234},
         "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
         "analysisTime": "00:00:02",
-        "metafields": None,
         "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
         "peExeSections": [{"name": ".text", "entropy": 6.5}],
     }
@@ -1441,7 +1442,6 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
         "strings": {"totalCount": 12},
         "dieResults": [],
         "analysisTime": "00:00:03",
-        "metafields": None,
         "oneNoteEmbeddedFiles": [
             {
                 "name": "click_me.exe",
@@ -2196,7 +2196,7 @@ def sample_run_notes() -> dict[str, Any]:
                 "text": "The submitted program exited on its own 1.1 s after it started.",
             }
         ],
-        "isDumpCollectorActivated": True,
+        "dumpCollectorEnabled": True,
     }
 
 
@@ -2209,7 +2209,7 @@ def sample_run_notes_legacy() -> dict[str, Any]:
         "networkNotes": [],
         "submissionHints": [],
         "runNotes": [],
-        "isDumpCollectorActivated": False,
+        "dumpCollectorEnabled": False,
     }
 
 
@@ -2286,6 +2286,22 @@ def reason_payload(**overrides: Any) -> dict[str, Any]:
 def artifact_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of one ``GET /submissions/{uuid}/artifacts`` item, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("/artifacts")["items"][0]
+    return {**payload, **overrides}
+
+
+def report_row_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``reports[]`` row of ``GET /submissions/{uuid}``, read from the
+    fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")["reports"][0]
+    return {**payload, **overrides}
+
+
+def environment_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /config/environments`` item, read from the fake."""
+    fake = FakeThreatZoneAPI()
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    payload: dict[str, Any] = client.get("/config/environments").json()["items"][0]
     return {**payload, **overrides}
 
 

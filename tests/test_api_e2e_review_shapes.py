@@ -360,14 +360,12 @@ def _detail(**overrides: Any) -> dict[str, Any]:
                 "format": "regular",
                 "operatingSystem": {"name": "Windows 10 x64", "platform": "windows"},
                 "score": 70,
-                "metafields": {"Execution Duration": "120 Seconds", "Work Path": "Desktop"},
-                "metafieldValues": {
-                    "private": False,
-                    "timeout": 120,
-                    "work_path": "desktop",
-                    "trace_profile": "65f0aa000000000000000301",
+                "metafields": {
+                    "private": {"value": False, "label": "False"},
+                    "timeout": {"value": 120, "label": "120 Seconds"},
+                    "work_path": {"value": "desktop", "label": "Desktop"},
+                    "trace_profile": {"value": "heavy", "label": "Heavy"},
                 },
-                "executionDurationSeconds": 120,
             },
             {
                 "type": "static",
@@ -378,8 +376,6 @@ def _detail(**overrides: Any) -> dict[str, Any]:
                 "operatingSystem": None,
                 "score": 100,
                 "metafields": None,
-                "metafieldValues": None,
-                "executionDurationSeconds": None,
             },
         ],
         "overview": {"status": "completed", "jobs": None, "duration": 280.1},
@@ -422,16 +418,15 @@ class TestSubmissionFields:
     def test_report_metafield_values(self) -> None:
         submission = Submission.model_validate(_detail())
         dynamic, static = submission.reports
-        assert dynamic.metafield_values == {
+        assert {key: entry.value for key, entry in dynamic.metafields.items()} == {
             "private": False,
             "timeout": 120,
             "work_path": "desktop",
-            "trace_profile": "65f0aa000000000000000301",
+            "trace_profile": "heavy",
         }
-        assert isinstance(dynamic.metafield_values["timeout"], int)
-        assert isinstance(dynamic.metafield_values["private"], bool)
-        assert dynamic.execution_duration_seconds == 120
-        assert (static.metafield_values, static.execution_duration_seconds) == (None, None)
+        assert isinstance(dynamic.metafields["timeout"].value, int)
+        assert isinstance(dynamic.metafields["private"].value, bool)
+        assert static.metafields == {}
 
     def test_url_detail_without_file_fields(self) -> None:
         submission = Submission.model_validate(
@@ -448,15 +443,19 @@ class TestSubmissionFields:
                         "format": "regular",
                         "operatingSystem": None,
                         "score": 0,
-                        "metafields": {"Execution Duration": "180 Seconds"},
-                        "metafieldValues": {"timeout": 180, "record_session": True},
-                        "executionDurationSeconds": None,
+                        "metafields": {
+                            "timeout": {"value": 180, "label": "180 Seconds"},
+                            "record_session": {"value": True, "label": "True"},
+                        },
                     }
                 ],
             )
         )
         assert (submission.filename, submission.hashes, submission.file) == (None, None, None)
-        assert submission.reports[0].metafield_values == {"timeout": 180, "record_session": True}
+        assert {k: e.value for k, e in submission.reports[0].metafields.items()} == {
+            "timeout": 180,
+            "record_session": True,
+        }
 
 
 def _me(**plan_overrides: Any) -> dict[str, Any]:
