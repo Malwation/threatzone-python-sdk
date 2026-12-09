@@ -213,6 +213,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DynamicSession.remaining_seconds` (whole seconds left at the time of the response), `extensions_used` and `extensions_max`.
 - `EmlAnalysis.authentication` (`EmlAuthentication`: `spf`, `dkim`, `dmarc`), `links` (`EmlLink`: `url`, `text`) and `sender_domain`, and `EmlAnalysisAttachment.artifact_id`.
 - `StringObservable.artifact_id` and `StringObservable.offset`.
+- `add_submission_tag()`, `remove_submission_tag()`, `set_submission_private()` and `delete_submission()` on both clients (`POST` and `DELETE /submissions/{uuid}/tags`, `PATCH` and `DELETE /submissions/{uuid}`). The tag methods return `ListEnvelope[Tag]`. `delete_submission()` returns `None`.
+- `TagLimitReachedError` (`409 TAG_LIMIT_REACHED`, subclass of `APIError`): a submission holds at most 3 user tags.
+- `SyncHTTPClient.patch()` and `AsyncHTTPClient.patch()`. The transport does not retry PATCH.
 - `FakeThreatZoneAPI` serves `GET /submissions/metrics`, `GET /submissions/{uuid}/network/typed-credentials`, `GET /submissions/{uuid}/url-analysis/similar` and `GET /submissions/{uuid}/download/archive`, and sends the new response fields.
 
 ### Changed

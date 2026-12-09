@@ -153,6 +153,21 @@ _TAGS: list[dict[str, Any]] = [
 ]
 
 
+def build_tags(state: SubmissionState) -> list[dict[str, Any]]:
+    """Engine tags first, then the user tags of the submission."""
+    user_tags: list[dict[str, Any]] = [
+        {"type": "custom", "value": value, "origins": [], "author": "user"}
+        for value in state.user_tags
+    ]
+    return [dict(tag) for tag in _TAGS] + user_tags
+
+
+def build_tag_list(state: SubmissionState) -> dict[str, Any]:
+    """The tag list envelope of a submission."""
+    tags = build_tags(state)
+    return {"items": tags, "total": len(tags), "page": 1, "pageSize": len(tags), "next": None}
+
+
 def _report_statuses(state: SubmissionState) -> list[dict[str, Any]]:
     statuses: list[dict[str, Any]] = []
     for report_type in state.report_types():
@@ -243,7 +258,7 @@ def _submission_payload(state: SubmissionState) -> dict[str, Any]:
         "file": _file_info_for(state) if state.type == "file" else None,
         "level": state.level,
         "private": state.private,
-        "tags": [dict(tag) for tag in _TAGS],
+        "tags": build_tags(state),
         "reports": _report_statuses(state),
         "overview": _submission_overview(state),
         "indicators": _indicator_rollup(state),
@@ -328,7 +343,7 @@ def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
         "level": state.level,
         "type": state.type,
         "private": state.private,
-        "tags": [dict(tag) for tag in _TAGS],
+        "tags": build_tags(state),
         "reports": _report_statuses(state),
         "mimeType": "application/octet-stream" if state.type == "file" else None,
         "sizeBytes": 1024 if state.type == "file" else None,

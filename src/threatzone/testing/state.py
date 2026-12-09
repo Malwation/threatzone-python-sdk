@@ -76,6 +76,7 @@ class SubmissionState:
     finalize_after_polls: int = 1
     lifecycle_override: str | None = None
     private: bool = False
+    user_tags: list[str] = field(default_factory=list)
     owning_workspace: str = "test-workspace"
     indicators: list[IndicatorSeed] = field(default_factory=list)
     network_threats: list[NetworkThreatSeed] = field(default_factory=list)

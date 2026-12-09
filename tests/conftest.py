@@ -128,14 +128,26 @@ class RequestRecorder(Generic[_ClientT]):
     """A client on ``https://test.threat.zone`` whose ``MockTransport`` records every request
     and answers with the bodies of the fake API."""
 
-    def __init__(self, fake: FakeThreatZoneAPI, client: _ClientT) -> None:
+    def __init__(
+        self,
+        fake: FakeThreatZoneAPI,
+        client: _ClientT,
+        requests: list[httpx.Request],
+        answers: list[httpx.Response],
+    ) -> None:
         self.fake = fake
         self.client = client
+        self.requests = requests
+        self._answers = answers
+
+    def answer_next(self, status: int, body: dict[str, object]) -> None:
+        """Answer the next request only with this status and JSON body."""
+        self._answers.append(httpx.Response(status, json=body))
 
     @property
     def last(self) -> httpx.Request:
         """The last request that the client sent."""
-        return self.fake.last_request
+        return self.requests[-1]
 
     @property
     def uuid(self) -> str:
@@ -153,14 +165,30 @@ class RequestRecorder(Generic[_ClientT]):
         return self.fake.url_uuid
 
 
+def _recording_transport(
+    fake: FakeThreatZoneAPI,
+) -> tuple[httpx.MockTransport, list[httpx.Request], list[httpx.Response]]:
+    requests: list[httpx.Request] = []
+    answers: list[httpx.Response] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if answers:
+            return answers.pop(0)
+        return fake.as_transport().handle_request(request)
+
+    return httpx.MockTransport(handle), requests, answers
+
+
 @pytest.fixture
 def recorder() -> Iterator[RequestRecorder[ThreatZone]]:
     """Sync ``RequestRecorder``."""
     fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
-    http_client = httpx.Client(transport=fake.as_transport())
+    transport, requests, answers = _recording_transport(fake)
+    http_client = httpx.Client(transport=transport)
     client = ThreatZone(api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client)
     try:
-        yield RequestRecorder(fake, client)
+        yield RequestRecorder(fake, client, requests, answers)
     finally:
         client.close()
         http_client.close()
@@ -170,12 +198,13 @@ def recorder() -> Iterator[RequestRecorder[ThreatZone]]:
 async def async_recorder() -> AsyncIterator[RequestRecorder[AsyncThreatZone]]:
     """Async ``RequestRecorder``."""
     fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
-    http_client = httpx.AsyncClient(transport=fake.as_transport())
+    transport, requests, answers = _recording_transport(fake)
+    http_client = httpx.AsyncClient(transport=transport)
     client = AsyncThreatZone(
         api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client
     )
     try:
-        yield RequestRecorder(fake, client)
+        yield RequestRecorder(fake, client, requests, answers)
     finally:
         await client.close()
         await http_client.aclose()

@@ -453,6 +453,7 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `BadRequestError` (400) | Validation failure (`INVALID_QUERY_PARAM`, also for a malformed UUID or ID). | `code`, `field` (`details.field`, the first field that failed), `allowed` (`details.allowed`, the accepted values) |
 | `ArtifactNotAnalyzableError` (400) | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run, for example a page source. Subclass of `BadRequestError`. | `code`, `artifact_id`, `artifact_type` |
 | `UrlFetchError` (400, 422, 502, 504) | The server cannot fetch the URL of a URL download: `URL_TARGET_NOT_ALLOWED` (400), `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE` (422), `URL_FETCH_FAILED` (502), `URL_FETCH_TIMEOUT` (504). Subclass of `APIError` only. | `code`, `details` |
+| `TagLimitReachedError` (409) | `TAG_LIMIT_REACHED`: `add_submission_tag()` would add a fourth user tag. A submission holds at most 3 user tags. Not a `ReportUnavailableError`. | `code` |
 | `UnprocessableEntityError` (422) | The server cannot process a valid request, for example `UNSUPPORTED_FILE_TYPE`. | `code` |
 | `IdempotencyKeyReusedError` (422) | `IDEMPOTENCY_KEY_REUSED`: an `idempotency_key` sent again with a different request (another file, URL or option). Use a new key for a new submission. Subclass of `UnprocessableEntityError`. | `code`, `idempotency_key` |
 | `FileTooLargeError` (413) | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. | `code`, `max_bytes` |

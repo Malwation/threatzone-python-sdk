@@ -145,6 +145,7 @@ from .types import (
     SubmissionTypeFilter,
     SyscallSearchResult,
     SyscallsResponse,
+    Tag,
     ThreatLevel,
     TypedCredential,
     UrlAnalysisBrowserSection,
@@ -1094,6 +1095,78 @@ class ThreatZone:
         """
         response = self._http.get(f"/submissions/{uuid}")
         return Submission.model_validate(response.json())
+
+    def add_submission_tag(self, uuid: str, value: str) -> ListEnvelope[Tag]:
+        """
+        Add a user tag to a submission.
+
+        Only the owner of the submission or an administrator of its workspace can call this
+        route; other callers get ``PermissionDeniedError``. A submission holds at most 3 user
+        tags. The fourth tag raises ``TagLimitReachedError``. The call does not use submission
+        quota and sends no ``Idempotency-Key``. The SDK does not retry it after a timeout.
+
+        Args:
+            uuid: Submission UUID.
+            value: Text of the tag.
+
+        Returns:
+            All tags of the submission after the change.
+        """
+        response = self._http.post(f"/submissions/{uuid}/tags", json={"value": value})
+        return ListEnvelope[Tag].model_validate(envelope_page(response))
+
+    def remove_submission_tag(self, uuid: str, value: str) -> ListEnvelope[Tag]:
+        """
+        Remove a user tag from a submission.
+
+        Only the owner of the submission or an administrator of its workspace can call this
+        route; other callers get ``PermissionDeniedError``. The call does not use submission
+        quota and sends no ``Idempotency-Key``. The SDK retries a DELETE after a timeout. When
+        the first call removed the tag before the timeout, the retry raises ``NotFoundError``.
+
+        Args:
+            uuid: Submission UUID.
+            value: Text of the tag. The SDK encodes it for the path.
+
+        Returns:
+            All tags of the submission after the change.
+        """
+        response = self._http.delete(f"/submissions/{uuid}/tags/{quote(value, safe='')}")
+        return ListEnvelope[Tag].model_validate(envelope_page(response))
+
+    def set_submission_private(self, uuid: str, private: bool) -> Submission:
+        """
+        Make a submission private or public.
+
+        Only the owner of the submission or an administrator of its workspace can call this
+        route; other callers get ``PermissionDeniedError``. A plan without private submissions
+        raises ``PlanFeatureNotAllowedError``. The call does not use submission quota and
+        sends no ``Idempotency-Key``. The SDK does not retry it after a timeout.
+
+        Args:
+            uuid: Submission UUID.
+            private: ``True`` hides the submission from other workspaces.
+
+        Returns:
+            The submission details after the change.
+        """
+        response = self._http.patch(f"/submissions/{uuid}", json={"private": private})
+        return Submission.model_validate(response.json())
+
+    def delete_submission(self, uuid: str) -> None:
+        """
+        Delete a submission.
+
+        Only the owner of the submission or an administrator of its workspace can call this
+        route; other callers get ``PermissionDeniedError``. The call does not use submission
+        quota and sends no ``Idempotency-Key``. The SDK retries a DELETE after a timeout. When
+        the first call deleted the submission before the timeout, the retry raises
+        ``NotFoundError``. In that case the submission is deleted.
+
+        Args:
+            uuid: Submission UUID.
+        """
+        self._http.delete(f"/submissions/{uuid}")
 
     def search_by_sha256(
         self,

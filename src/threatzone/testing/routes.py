@@ -338,18 +338,31 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
         "regenerate_ai_report",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/ai-report/regenerate$"),
     ),
+    ("add_submission_tag", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/tags$")),
 ]
 
 
 _ROUTES_PUT: list[tuple[str, re.Pattern[str]]] = []
 
 
-_ROUTES_DELETE: list[tuple[str, re.Pattern[str]]] = []
+_ROUTES_PATCH: list[tuple[str, re.Pattern[str]]] = [
+    ("set_submission_private", re.compile(rf"^/submissions/(?P<uuid>{_UUID})$")),
+]
+
+
+_ROUTES_DELETE: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "remove_submission_tag",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/tags/(?P<value>.+)$"),
+    ),
+    ("delete_submission", re.compile(rf"^/submissions/(?P<uuid>{_UUID})$")),
+]
 
 _ROUTES_BY_METHOD: dict[str, list[tuple[str, re.Pattern[str]]]] = {
     "GET": _ROUTES_GET,
     "POST": _ROUTES_POST,
     "PUT": _ROUTES_PUT,
+    "PATCH": _ROUTES_PATCH,
     "DELETE": _ROUTES_DELETE,
 }
 

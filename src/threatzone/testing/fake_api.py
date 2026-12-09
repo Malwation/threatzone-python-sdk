@@ -78,6 +78,7 @@ _BEHAVIOUR_INDEX_KEYS: frozenset[str] = frozenset(
 )
 
 _CALLER_WORKSPACE = "test-workspace"
+_USER_TAG_LIMIT = 3
 
 _QUOTA_CHECKED_ROUTES: frozenset[str] = frozenset(
     {
@@ -358,6 +359,7 @@ class FakeThreatZoneAPI:
         self._forced_next: dict[str, str] = {}
         self._scenario_uuids: dict[str, str] = {}
         self._idempotency: dict[tuple[str, str], tuple[str, httpx.Response]] = {}
+        self._deleted_uuids: set[str] = set()
         self._transport = httpx.MockTransport(self._handle)
 
     @property
@@ -394,6 +396,7 @@ class FakeThreatZoneAPI:
         self._forced_next.clear()
         self._scenario_uuids.clear()
         self._idempotency.clear()
+        self._deleted_uuids.clear()
 
     @property
     def last_request(self) -> httpx.Request:
@@ -878,6 +881,8 @@ class FakeThreatZoneAPI:
                 "NOT_FOUND",
             )
 
+        if match.params.get("uuid") in self._deleted_uuids:
+            return _error(404, "Not Found", "Submission not found", "SUBMISSION_NOT_FOUND")
         handler = self._handlers().get(match.name)
         if handler is None:
             return _error(
@@ -934,6 +939,10 @@ class FakeThreatZoneAPI:
             "list_submissions": self._handle_list_submissions,
             "get_submission_metrics": self._handle_get_submission_metrics,
             "get_submission": self._handle_get_submission,
+            "add_submission_tag": self._handle_add_submission_tag,
+            "remove_submission_tag": self._handle_remove_submission_tag,
+            "set_submission_private": self._handle_set_submission_private,
+            "delete_submission": self._handle_delete_submission,
             "search_by_sha256": self._handle_search_by_sha256,
             "create_sandbox": self._handle_create_file,
             "create_static": self._handle_create_static,
@@ -1403,6 +1412,66 @@ class FakeThreatZoneAPI:
         self._poll_counts[state.uuid] += 1
         state.bump_poll()
         return _json(_responses.build_submission(state))
+
+    def _handle_add_submission_tag(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        value = (self._json_body(request) or {}).get("value")
+        if not isinstance(value, str) or not value:
+            return _error(
+                400, "Bad Request", "The tag value must be a non-empty string.", "BAD_REQUEST"
+            )
+        if value not in state.user_tags:
+            if len(state.user_tags) >= _USER_TAG_LIMIT:
+                return _error(
+                    409,
+                    "Conflict",
+                    "A submission holds at most 3 user tags.",
+                    "TAG_LIMIT_REACHED",
+                )
+            state.user_tags.append(value)
+        return _json_payload(_responses.build_tag_list(state), status_code=201)
+
+    def _handle_remove_submission_tag(
+        self, _request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        value = match.params["value"]
+        if value not in state.user_tags:
+            return _error(404, "Not Found", "Tag not found", "NOT_FOUND")
+        state.user_tags.remove(value)
+        return _json_payload(_responses.build_tag_list(state))
+
+    def _handle_set_submission_private(
+        self, request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        private = (self._json_body(request) or {}).get("private")
+        if not isinstance(private, bool):
+            return _error(400, "Bad Request", "The private flag must be a boolean.", "BAD_REQUEST")
+        state.private = private
+        return _json(_responses.build_submission(state))
+
+    def _handle_delete_submission(
+        self, _request: httpx.Request, match: RouteMatch
+    ) -> httpx.Response:
+        state, err = self._require_state(match.params["uuid"])
+        if err is not None or state is None:
+            assert err is not None
+            return err
+        self.delete_submission(state.uuid)
+        self._deleted_uuids.add(state.uuid)
+        return httpx.Response(204)
 
     def _handle_search_by_sha256(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         sha = match.params["sha256"]

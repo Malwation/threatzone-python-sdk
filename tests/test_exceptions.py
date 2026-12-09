@@ -27,6 +27,7 @@ from threatzone._exceptions import (
     RateLimitError,
     ReportUnavailableError,
     ServiceUnavailableError,
+    TagLimitReachedError,
     ThreatZoneError,
     UnprocessableEntityError,
     UrlFetchError,
@@ -788,3 +789,9 @@ class TestNewErrorMapping:
 
     def test_api_error_codes_match_the_assumed_list_until_task_24(self) -> None:
         assert set(get_args(get_args(ApiErrorCode)[0])) == EXPECTED_API_ERROR_CODES
+
+
+def test_409_tag_limit_reached() -> None:
+    with pytest.raises(TagLimitReachedError) as info:
+        raise_for_status(_envelope(409, "TAG_LIMIT_REACHED", {}))
+    assert not isinstance(info.value, ReportUnavailableError)

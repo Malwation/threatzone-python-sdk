@@ -392,6 +392,10 @@ class SyncHTTPClient(BaseClient):
         """Make a PUT request."""
         return self._request("PUT", path, json=json)
 
+    def patch(self, path: str, *, json: Any | None = None) -> httpx.Response:
+        """Make a PATCH request. The transport does not retry it."""
+        return self._request("PATCH", path, json=json)
+
     def delete(self, path: str) -> httpx.Response:
         """Make a DELETE request without a body."""
         return self._request("DELETE", path)
@@ -599,6 +603,10 @@ class AsyncHTTPClient(BaseClient):
     async def put(self, path: str, *, json: Any | None = None) -> httpx.Response:
         """Make a PUT request."""
         return await self._request("PUT", path, json=json)
+
+    async def patch(self, path: str, *, json: Any | None = None) -> httpx.Response:
+        """Make a PATCH request. The transport does not retry it."""
+        return await self._request("PATCH", path, json=json)
 
     async def delete(self, path: str) -> httpx.Response:
         """Make a DELETE request without a body."""

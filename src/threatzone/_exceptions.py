@@ -273,6 +273,14 @@ class SubmissionInProgressError(ReportUnavailableError):
     """
 
 
+class TagLimitReachedError(APIError):
+    """Raised when a submission already has the most user tags (HTTP 409).
+
+    The server answers ``409 TAG_LIMIT_REACHED`` when ``add_submission_tag()`` would add a
+    fourth user tag. Remove a user tag with ``remove_submission_tag()`` and add the tag again.
+    """
+
+
 class UnprocessableEntityError(APIError):
     """Raised when the server cannot process a valid request (HTTP 422)."""
 
@@ -674,6 +682,10 @@ def raise_for_status(response: httpx.Response) -> None:
                 raw_available = details.get("availableReports")
                 if isinstance(raw_available, list):
                     available_reports = [item for item in raw_available if isinstance(item, str)]
+        if code == "TAG_LIMIT_REACHED":
+            raise TagLimitReachedError(
+                message, status_code=status_code, response=response, body=body, code=code
+            )
         if code == "IDEMPOTENCY_IN_PROGRESS":
             raise SubmissionInProgressError(
                 message, status_code=status_code, response=response, body=body, code=code
