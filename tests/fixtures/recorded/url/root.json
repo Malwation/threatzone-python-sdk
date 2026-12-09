@@ -11,7 +11,7 @@
    "type": "url_analysis",
    "status": "completed",
    "level": "benign",
-   "duration": null,
+   "durationSeconds": null,
    "format": "regular",
    "score": 0,
    "metafields": {
@@ -49,7 +49,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "benign",
-   "duration": 270.7,
+   "durationSeconds": 270.7,
    "format": "open_in_browser",
    "operatingSystem": {
     "name": "redacted",
@@ -97,7 +97,7 @@
    "skipped": 0,
    "finished": 200
   },
-  "duration": 270.7
+  "durationSeconds": 270.7
  },
  "indicators": {
   "levels": {

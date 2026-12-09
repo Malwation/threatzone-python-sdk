@@ -31,6 +31,9 @@ IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "mali
 """Indicator level. Any other string is also accepted, so a new server value does not fail
 the parse."""
 
+IndicatorOutcome = Literal["observed", "returned"] | str
+"""Result of an indicator behaviour. ``returned`` rows carry ``return_value``."""
+
 
 class IndicatorLevels(BaseModel):
     """Indicator counts grouped by severity level."""
@@ -128,7 +131,11 @@ class Indicator(BaseModel):
     """PID generation of each entry in ``pids``, in the same order."""
     why_this_level: str | None = Field(default=None, alias="whyThisLevel")
     not_observed: list[str] | None = Field(default=None, alias="notObserved")
-    outcome: str | None = None
+    outcome: IndicatorOutcome | None = None
+    """Result of the behaviour. ``None`` when the row does not store one."""
+    return_value: str | None = Field(default=None, alias="returnValue")
+    """Value that the call returned, for example ``0xc0183``. ``None`` when the row does not
+    store one."""
     score_note: str | None = Field(default=None, alias="scoreNote")
     """Score note as stored. The text can change; read the ``score_*`` fields for machine use."""
     related: list[IndicatorRelated] | None = None
@@ -322,7 +329,8 @@ class IoCFile(BaseModel):
     """Names the file was submitted or written under, shortest first."""
     written_to: list[str] = Field(default_factory=list, alias="writtenTo")
     """Guest paths the run wrote or collected the file at, as recorded."""
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     class_: IoCFileClass = Field(alias="class")
     """How the file reached the analysis, for example ``submitted`` or ``executed``."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
@@ -588,7 +596,8 @@ class Artifact(BaseModel):
 
     id: str
     filename: str
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     type: ArtifactType
     source: ArtifactSource
     hashes: ArtifactHashes

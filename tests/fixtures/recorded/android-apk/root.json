@@ -11,7 +11,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "benign",
-   "duration": 235.8,
+   "durationSeconds": 235.8,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -65,7 +65,7 @@
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "duration": 8.8,
+   "durationSeconds": 8.8,
    "format": "apk",
    "score": 55,
    "metafields": null
@@ -80,7 +80,7 @@
    "skipped": 0,
    "finished": 5
   },
-  "duration": 235.8
+  "durationSeconds": 235.8
  },
  "indicators": {
   "levels": {
@@ -101,7 +101,7 @@
  },
  "file": {
   "name": "redacted",
-  "size": 11959167,
+  "sizeBytes": 11959167,
   "extension": "apk",
   "declaredExtension": "apk",
   "realExtension": "apk",

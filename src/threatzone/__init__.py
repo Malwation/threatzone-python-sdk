@@ -165,6 +165,8 @@ from .types import (
     RunUnfinishedTransfer,
     ScoreBreakdown,
     ScoreContributor,
+    SignatureCheckCertificate,
+    SignatureCheckData,
     SignatureCheckResponse,
     SignatureCheckResult,
     StaticScanDieResult,
@@ -411,6 +413,8 @@ __all__ = [
     "CdrSanitizedFileInfo",
     "CdrSanitizedFileInfoDetail",
     "CdrAction",
+    "SignatureCheckCertificate",
+    "SignatureCheckData",
     "SignatureCheckResponse",
     "SignatureCheckResult",
     # Types - URL analysis

@@ -314,7 +314,7 @@
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014662.6585,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -323,12 +323,12 @@
      "retentionDetail": null,
      "pidGen": 91,
      "eventSeq": 21206,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014662.82869,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -337,12 +337,12 @@
      "retentionDetail": null,
      "pidGen": 91,
      "eventSeq": 21924,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": null,
-     "fileSize": 0,
+     "sizeBytes": 0,
      "timestamp": 1795014662.576908,
      "artifactId": null,
      "analysisStatus": "not_applicable",
@@ -351,12 +351,12 @@
      "retentionDetail": "redacted",
      "pidGen": 91,
      "eventSeq": 20724,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": null,
-     "fileSize": 0,
+     "sizeBytes": 0,
      "timestamp": 1795014662.700003,
      "artifactId": null,
      "analysisStatus": "not_applicable",
@@ -365,7 +365,7 @@
      "retentionDetail": "redacted",
      "pidGen": 91,
      "eventSeq": 21359,
-     "guestSize": null
+     "guestSizeBytes": null
     }
    ]
   },
@@ -378,7 +378,7 @@
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014698.300649,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -387,12 +387,12 @@
      "retentionDetail": null,
      "pidGen": 92,
      "eventSeq": 44494,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014701.24124,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -401,12 +401,12 @@
      "retentionDetail": null,
      "pidGen": 92,
      "eventSeq": 58053,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014702.700686,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -415,12 +415,12 @@
      "retentionDetail": null,
      "pidGen": 92,
      "eventSeq": 65100,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-     "fileSize": 3592920,
+     "sizeBytes": 3592920,
      "timestamp": 1795014704.272807,
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
@@ -429,12 +429,12 @@
      "retentionDetail": null,
      "pidGen": 92,
      "eventSeq": 72838,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": null,
-     "fileSize": 0,
+     "sizeBytes": 0,
      "timestamp": 1795014697.539915,
      "artifactId": null,
      "analysisStatus": "not_applicable",
@@ -443,7 +443,7 @@
      "retentionDetail": "redacted",
      "pidGen": 92,
      "eventSeq": 42383,
-     "guestSize": null
+     "guestSizeBytes": null
     }
    ]
   },
@@ -456,7 +456,7 @@
     {
      "path": "redacted",
      "sha256": null,
-     "fileSize": 0,
+     "sizeBytes": 0,
      "timestamp": 1795014711.002422,
      "artifactId": null,
      "analysisStatus": "not_applicable",
@@ -465,7 +465,7 @@
      "retentionDetail": "redacted",
      "pidGen": 97,
      "eventSeq": 94280,
-     "guestSize": null
+     "guestSizeBytes": null
     }
    ]
   },
@@ -478,7 +478,7 @@
     {
      "path": "redacted",
      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
-     "fileSize": 26100,
+     "sizeBytes": 26100,
      "timestamp": 1795014713.453121,
      "artifactId": null,
      "analysisStatus": "not_applicable",
@@ -487,7 +487,7 @@
      "retentionDetail": "redacted",
      "pidGen": 93,
      "eventSeq": 101200,
-     "guestSize": null
+     "guestSizeBytes": null
     }
    ]
   }

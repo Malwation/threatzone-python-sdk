@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -260,10 +261,8 @@ class TestAsyncClientInitialization:
                     },
                     "plan": {
                         "planName": "Free",
-                        "startTime": "2024-01-01",
-                        "endTime": "Unlimited",
                         "subsTime": "monthly",
-                        "fileLimits": {"extensions": [], "fileSize": "0"},
+                        "fileLimits": {"extensions": [], "sizeBytes": 0},
                         "submissionLimits": {
                             "apiLimit": 0,
                             "dailyLimit": 0,
@@ -810,7 +809,7 @@ class TestAsyncQuerySubmissions:
                 sub = await client.get_submission("sub-789")
         assert sub.score_breakdown is not None
         assert sub.score_breakdown.level == "malicious"
-        assert sub.overview.duration == 42.7
+        assert sub.overview.duration_seconds == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
         assert sub.reports[0].metafields is not None
@@ -1819,7 +1818,7 @@ class TestAsyncUrlAnalysis:
                 200,
                 {
                     "message": "Interactive browser session is already ending",
-                    "expiresAt": 1756288860000,
+                    "expiresAt": "2025-08-27T10:01:00.000Z",
                     "alreadyEnding": True,
                 },
             )
@@ -1828,7 +1827,7 @@ class TestAsyncUrlAnalysis:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.stop_url_analysis_session(submission_uuid)
         assert isinstance(result, UrlAnalysisSessionStop)
-        assert result.expires_at == 1756288860000
+        assert result.expires_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         assert result.already_ending is True
         assert _call_method(mock) == "POST"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/session/stop")
@@ -1904,7 +1903,7 @@ class TestUrlAnalysisScoreExplanation:
                     "domain-age",
                     "whois",
                     revision="5399f1191fe095d5a431c9606018bb3d",
-                    scored_at="2026-10-01T09:30:00.000Z",
+                    scored_at=datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc),
                 )
         assert mock.call_count == 1
 
@@ -3095,7 +3094,7 @@ URL_DOWNLOAD_CREATED = {
     "filename": "setup.exe",
     "detectedType": "exe",
     "mimetype": "application/vnd.microsoft.portable-executable",
-    "size": 123456,
+    "sizeBytes": 123456,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "finalUrl": "https://cdn.example.com/setup.exe",
     "tlsError": "CERT_HAS_EXPIRED",
@@ -3418,7 +3417,7 @@ class TestAsyncPublicApi395Parameters:
             "sha256": "a" * 64,
             "filename": "a.exe",
             "mimetype": "application/x-dosexec",
-            "size": 10,
+            "sizeBytes": 10,
             "finalUrl": "https://example.com/a.exe",
             "dynamicSkipped": None,
         }
@@ -3438,7 +3437,7 @@ class TestAsyncPublicApi396Surface:
             "state": "running",
             "vncAvailable": True,
             "link": "wss://app.threat.zone/cloudvnc?token=3f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
-            "expiresAt": 1756200600000,
+            "expiresAt": "2025-08-26T09:30:00.000Z",
         }
         ctx, mock = _patched_async_client(_make_response(200, body))
         with ctx:
@@ -3447,7 +3446,7 @@ class TestAsyncPublicApi396Surface:
         assert isinstance(session, DynamicSession)
         assert session.state == "running"
         assert session.link is not None
-        assert session.expires_at == 1756200600000
+        assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
         assert _call_method(mock) == "GET"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/dynamic/session")
 

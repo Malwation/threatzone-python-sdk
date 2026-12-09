@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from unittest.mock import MagicMock, patch
@@ -260,10 +261,8 @@ class TestClientInitialization:
                     },
                     "plan": {
                         "planName": "Free",
-                        "startTime": "2024-01-01",
-                        "endTime": "Unlimited",
                         "subsTime": "monthly",
-                        "fileLimits": {"extensions": [], "fileSize": "0"},
+                        "fileLimits": {"extensions": [], "sizeBytes": 0},
                         "submissionLimits": {
                             "apiLimit": 0,
                             "dailyLimit": 0,
@@ -758,7 +757,7 @@ class TestQuerySubmissions:
             sub = client.get_submission("sub-789")
         assert sub.score_breakdown is not None
         assert sub.score_breakdown.level == "malicious"
-        assert sub.overview.duration == 42.7
+        assert sub.overview.duration_seconds == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
         assert sub.reports[0].metafields is not None
@@ -1322,7 +1321,7 @@ class TestDynamicReport:
         assert isinstance(killchain, Killchain)
         assert _call_url(mock).endswith("/submissions/sub-789/killchain")
         assert killchain.dropped_files[0].files[0].artifact_id == "65f0aa000000000000000001"
-        assert killchain.mem_dumps[0].regions[0].dumps[0].file_size == 4096
+        assert killchain.mem_dumps[0].regions[0].dumps[0].size_bytes == 4096
 
     def test_get_killchain_409(self, api_key: str) -> None:
         ctx, _ = _patched_client(_make_response(409, _409_body()))
@@ -1736,7 +1735,7 @@ class TestUrlAnalysis:
                 200,
                 {
                     "message": "Interactive browser session stop requested",
-                    "expiresAt": 1756288860000,
+                    "expiresAt": "2025-08-27T10:01:00.000Z",
                     "alreadyEnding": False,
                 },
             )
@@ -1744,7 +1743,7 @@ class TestUrlAnalysis:
         with ctx, ThreatZone(api_key=api_key) as client:
             result = client.stop_url_analysis_session(submission_uuid)
         assert isinstance(result, UrlAnalysisSessionStop)
-        assert result.expires_at == 1756288860000
+        assert result.expires_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         assert result.already_ending is False
         assert _call_method(mock) == "POST"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/session/stop")
@@ -1756,12 +1755,12 @@ class TestUrlAnalysis:
         url_analysis_session_payload: dict[str, Any],
     ) -> None:
         url_analysis_session_payload["queueReason"] = "cluster_capacity"
-        url_analysis_session_payload["stopRequestedAt"] = 1756288860000
+        url_analysis_session_payload["stopRequestedAt"] = "2025-08-27T10:01:00.000Z"
         ctx, _ = _patched_client(_make_response(200, url_analysis_session_payload))
         with ctx, ThreatZone(api_key=api_key) as client:
             session = client.get_url_analysis_session(submission_uuid)
         assert session.queue_reason == "cluster_capacity"
-        assert session.stop_requested_at == 1756288860000
+        assert session.stop_requested_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
 
     def test_restart_url_analysis_posts_to_the_restart_route(
         self, api_key: str, submission_uuid: str
@@ -1811,7 +1810,7 @@ class TestUrlAnalysisScoreExplanation:
                 "domain/age",
                 "whois",
                 revision="5399f1191fe095d5a431c9606018bb3d",
-                scored_at="2026-10-01T09:30:00.000Z",
+                scored_at=datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc),
             )
         assert isinstance(evidence, UrlAnalysisIndicatorEvidence)
         assert evidence.state == "available"
@@ -1887,7 +1886,7 @@ class TestUrlAnalysisScoreExplanation:
                 "ghost",
                 "whois",
                 revision="5399f1191fe095d5a431c9606018bb3d",
-                scored_at="2026-10-01T09:30:00.000Z",
+                scored_at=datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc),
             )
 
     def test_get_url_analysis_browser_section(
@@ -3174,7 +3173,7 @@ URL_DOWNLOAD_CREATED = {
     "filename": "setup.exe",
     "detectedType": "exe",
     "mimetype": "application/vnd.microsoft.portable-executable",
-    "size": 123456,
+    "sizeBytes": 123456,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "finalUrl": "https://cdn.example.com/setup.exe",
     "tlsError": None,
@@ -3624,7 +3623,7 @@ class TestPublicApi396Surface:
             "state": "running",
             "vncAvailable": True,
             "link": "wss://app.threat.zone/cloudvnc?token=3f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
-            "expiresAt": 1756200600000,
+            "expiresAt": "2025-08-26T09:30:00.000Z",
         }
         ctx, mock = _patched_client(_make_response(200, body))
         with ctx, ThreatZone(api_key=api_key) as client:
@@ -3634,7 +3633,7 @@ class TestPublicApi396Surface:
         assert session.vnc_available is True
         assert session.link is not None
         assert submission_uuid not in session.link
-        assert session.expires_at == 1756200600000
+        assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
         assert _call_method(mock) == "GET"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/dynamic/session")
 

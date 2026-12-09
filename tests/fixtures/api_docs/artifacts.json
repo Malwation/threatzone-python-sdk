@@ -3,7 +3,7 @@
     {
       "id": "507f1f77bcf86cd799439015",
       "filename": "dropped_payload.dll",
-      "size": 245760,
+      "sizeBytes": 245760,
       "type": "file_dump",
       "source": "dynamic_report",
       "hashes": {

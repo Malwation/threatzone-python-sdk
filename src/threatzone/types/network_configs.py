@@ -7,6 +7,8 @@ only `has_config_file` indicates whether a file has been uploaded.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
@@ -22,8 +24,8 @@ class NetworkConfigListItem(BaseModel):
     port: int | None = None
     username: str | None = None
     has_config_file: bool = Field(alias="hasConfigFile")
-    created_at: str = Field(alias="createdAt")
-    updated_at: str = Field(alias="updatedAt")
+    created_at: datetime | None = Field(default=None, alias="createdAt")
+    updated_at: datetime | None = Field(default=None, alias="updatedAt")
 
 
 class NetworkConfigListResponse(ListEnvelopeFields):

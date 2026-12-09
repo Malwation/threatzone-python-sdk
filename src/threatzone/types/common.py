@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
@@ -180,8 +181,8 @@ class FileHistory(BaseModel):
 
     The list includes names from other workspaces, the same as the web UI.
     """
-    last_received_at: int = Field(alias="lastReceivedAt")
-    """Unix time in milliseconds of the latest other submission of the sample."""
+    last_received_at: datetime | None = Field(default=None, alias="lastReceivedAt")
+    """Time of the latest other submission of the sample (ISO 8601 UTC)."""
 
 
 class FileInfo(BaseModel):
@@ -190,7 +191,8 @@ class FileInfo(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     name: str
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     extension: str
     mimetype: str
     is_mimetype_checked: bool = Field(alias="isMimetypeChecked")
@@ -264,7 +266,9 @@ class ReportStatus(BaseModel):
     status: ReportStatusValue
     level: ThreatLevel | str | None = None
     score: float | None = None
-    duration: float | None = None
+    duration_seconds: float | None = Field(default=None, alias="durationSeconds")
+    """Run time of the report in seconds (one decimal), from start to finish without the queue
+    wait. ``None`` when the report has not finished."""
     format: str | None = None
     operating_system: ReportOperatingSystem | None = Field(default=None, alias="operatingSystem")
     """The operating system of the run. The server sends it on ``dynamic`` rows only."""

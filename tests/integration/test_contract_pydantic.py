@@ -61,11 +61,11 @@ def test_submission_detail_fields_contract(
     pending = sync_client.get_submission(created.uuid)
     assert pending.score is None
     assert pending.score_breakdown is None
-    assert pending.overview.duration is None
+    assert pending.overview.duration_seconds is None
     done = sync_client.wait_for_completion(created.uuid, poll_interval=0.001, timeout=5)
     assert done.score_breakdown is not None
     assert done.score == done.score_breakdown.score
-    assert done.overview.duration is not None
+    assert done.overview.duration_seconds is not None
     assert done.file is not None
     assert done.file.history is not None
     assert done.file.history.filenames == ["malware.exe", "invoice.exe"]
@@ -75,7 +75,7 @@ def test_submission_detail_fields_contract(
     }
     assert done.tags[0].author == "system"
     [row] = sync_client.search_by_sha256(target_sha).items
-    assert row.overview.duration is None
+    assert row.overview.duration_seconds is None
     assert row.hashes is not None and row.hashes.sha256 == target_sha
     assert not hasattr(row, "score_breakdown") and not hasattr(row, "file")
 

@@ -9,6 +9,7 @@ import time
 import uuid
 import weakref
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from io import IOBase
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -123,6 +124,15 @@ def _connect_error(error: httpx.ConnectError, base_url: str) -> ConnectionError:
 def _call_timeout(timeout: float | None, client_timeout: httpx.Timeout) -> httpx.Timeout:
     """The timeout of one call, or the client timeout when ``timeout`` is ``None``."""
     return httpx.Timeout(timeout) if timeout is not None else client_timeout
+
+
+def _iso_time(value: datetime | None) -> str | None:
+    """The UTC time in the JavaScript ``toISOString()`` form, for example
+    ``2026-11-12T09:30:00.000Z``. Pass a timezone-aware datetime; a naive value is read as
+    local time."""
+    if value is None:
+        return None
+    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class BaseClient:

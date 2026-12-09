@@ -9,7 +9,7 @@
   },
   "file": {
     "name": "malware_sample.exe",
-    "size": 245760,
+    "sizeBytes": 245760,
     "extension": "exe",
     "declaredExtension": "exe",
     "realExtension": "exe",
@@ -49,7 +49,7 @@
       "status": "completed",
       "level": "malicious",
       "score": 85,
-      "duration": 42.7,
+      "durationSeconds": 42.7,
       "format": "regular",
       "operatingSystem": {
         "name": "Windows 10 x64",
@@ -70,7 +70,7 @@
   ],
   "overview": {
     "status": "completed",
-    "duration": 42.7,
+    "durationSeconds": 42.7,
     "jobs": {
       "total": 5,
       "succeeded": 5,

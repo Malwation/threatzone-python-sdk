@@ -233,7 +233,7 @@ class UrlAnalysisThreatAnalysis(BaseModel):
 class UrlAnalysisDownloadedFile(BaseModel):
     """One file that the browser downloaded while it loaded the page.
 
-    A ``completed`` file has ``artifact_id``, ``sha256`` and ``size``. Pass
+    A ``completed`` file has ``artifact_id``, ``sha256`` and ``size_bytes``. Pass
     ``artifact_id`` to ``download_artifact()`` or ``analyze_artifact()``. An
     ``incomplete`` file has ``received_bytes`` and no artifact.
     """
@@ -245,7 +245,7 @@ class UrlAnalysisDownloadedFile(BaseModel):
     filename: str
     detected_type: str | None = Field(default=None, alias="detectedType")
     mime_type: str | None = Field(default=None, alias="mimeType")
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Size of the complete file in bytes. ``None`` when the file did not complete."""
     received_bytes: int | None = Field(default=None, alias="receivedBytes")
     """Bytes received before the download stopped. Set for ``incomplete`` files and for
@@ -368,21 +368,19 @@ class UrlAnalysisSession(BaseModel):
     browser yet). ``None`` in every other state, and on older servers."""
     vnc_available: bool = Field(alias="vncAvailable")
     report_available: bool = Field(alias="reportAvailable")
-    started_at: int | None = Field(default=None, alias="startedAt")
-    recording_started_at: int | None = Field(default=None, alias="recordingStartedAt")
-    """Unix milliseconds of the first frame of the session recording. Subtract it from an
-    event time to find the video position of the event. ``None`` when no recording started
-    and on older servers."""
-    ready_at: int | None = Field(default=None, alias="readyAt")
-    expires_at: int | None = Field(default=None, alias="expiresAt")
-    finished_at: int | None = Field(default=None, alias="finishedAt")
+    started_at: datetime | None = Field(default=None, alias="startedAt")
+    recording_started_at: datetime | None = Field(default=None, alias="recordingStartedAt")
+    """Time of the first frame of the session recording. Subtract it from an event time to
+    find the video position of the event. ``None`` when no recording started."""
+    ready_at: datetime | None = Field(default=None, alias="readyAt")
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    finished_at: datetime | None = Field(default=None, alias="finishedAt")
     failure_code: str | None = Field(default=None, alias="failureCode")
     extensions_used: int = Field(default=0, alias="extensionsUsed")
     extensions_max: int = Field(default=0, alias="extensionsMax")
-    stop_requested_at: int | None = Field(default=None, alias="stopRequestedAt")
-    """Unix milliseconds when the session was stopped early with
-    ``stop_url_analysis_session()``. ``None`` while the session runs to its deadline, and on
-    older servers."""
+    stop_requested_at: datetime | None = Field(default=None, alias="stopRequestedAt")
+    """Time when the session was stopped early with ``stop_url_analysis_session()``. ``None``
+    while the session runs to its deadline."""
     metafields: NullableMetafieldMap = Field(default_factory=dict)
     """Analysis options that the session runs with, keyed by the create-request option key.
     ``network_config`` also carries ``source`` (``submit`` or ``admin_default``)."""
@@ -396,9 +394,9 @@ class UrlAnalysisSessionStop(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     message: str
-    expires_at: int = Field(alias="expiresAt")
-    """Unix milliseconds of the session deadline after the request. Equal to the request time
-    when the stop was applied."""
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    """Session deadline after the request. Equal to the request time when the stop was
+    applied."""
     already_ending: bool = Field(alias="alreadyEnding")
     """``True`` when the session was already ending (natural expiry, finalizing, or an earlier
     stop request), so the call changed nothing."""
@@ -598,8 +596,9 @@ class UrlScoreExplanation(BaseModel):
     revision: str | None = None
     """Revision of the explanation (32 hex characters).
     ``get_url_analysis_indicator_evidence()`` sends it to the evidence route."""
-    # The evidence route compares this text exactly, so the SDK keeps the server text.
-    scored_at: str = Field(alias="scoredAt")
+    scored_at: datetime | None = Field(default=None, alias="scoredAt")
+    """Time of the scoring pass. ``get_url_analysis_indicator_evidence()`` sends it to the
+    evidence route."""
     browser_snapshot: UrlScoreBrowserSnapshot | None = Field(default=None, alias="browserSnapshot")
     threat_score: float = Field(alias="threatScore")
     verdict: UrlScoreVerdict
@@ -642,6 +641,6 @@ class UrlAnalysisBrowserSection(BaseModel):
 
     section: UrlAnalysisBrowserSectionName | str
     revision: str
-    updated_at: int | None = Field(default=None, alias="updatedAt")
+    updated_at: datetime | None = Field(default=None, alias="updatedAt")
     # Free-form: the section data follows the report page and can add fields.
     data: dict[str, Any] = Field(default_factory=dict)

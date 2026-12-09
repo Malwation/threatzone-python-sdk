@@ -980,7 +980,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
         session = client.get_dynamic_session(created.uuid)
 
     if session.state == "running":
-        print(f"The analysis ends at {session.expires_at} (Unix ms).")
+        print(f"The analysis ends at {session.expires_at}.")
         if session.link is not None:
             open_vnc_viewer(session.link)  # your RFB-over-WebSocket client, for example noVNC
 ```

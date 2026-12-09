@@ -147,12 +147,10 @@ def sample_user_info() -> dict[str, Any]:
         },
         "plan": {
             "planName": "Professional",
-            "startTime": "2024-01-01",
-            "endTime": "2024-12-31",
             "subsTime": "yearly",
             "fileLimits": {
                 "extensions": [".exe", ".dll", ".pdf"],
-                "fileSize": "100 MB",
+                "sizeBytes": 104857600,
             },
             "submissionLimits": {
                 "apiLimit": 1000,
@@ -172,8 +170,6 @@ def sample_user_info() -> dict[str, Any]:
         "modules": [
             {
                 "moduleName": "cdr",
-                "startTime": "2024-01-01",
-                "endTime": "Unlimited",
             }
         ],
     }
@@ -288,7 +284,7 @@ def sample_report_status_completed() -> dict[str, Any]:
         "level": "malicious",
         "score": 95,
         "format": "v2",
-        "duration": 0.2,
+        "durationSeconds": 0.2,
         "operatingSystem": {"name": "Windows 10", "platform": "windows"},
     }
 
@@ -300,7 +296,7 @@ def sample_report_status_in_progress() -> dict[str, Any]:
         "status": "in_progress",
         "level": None,
         "score": None,
-        "duration": None,
+        "durationSeconds": None,
     }
 
 
@@ -336,7 +332,7 @@ def sample_submission_list_item(
         "tags": [{"type": "malware", "value": "trojan"}],
         "reports": [sample_report_status_completed],
         "mimetype": "application/octet-stream",
-        "size": 1024,
+        "sizeBytes": 1024,
         "overview": sample_submission_overview,
         "indicators": sample_indicators_rollup,
         "createdAt": "2024-01-15T10:30:00Z",
@@ -383,7 +379,7 @@ def sample_submission(
         },
         "file": {
             "name": "test.exe",
-            "size": 1024,
+            "sizeBytes": 1024,
             "extension": ".exe",
             "mimetype": "application/octet-stream",
             "isMimetypeChecked": True,
@@ -447,7 +443,7 @@ def sample_submission_detail(
             **sample_submission["file"],
             "history": {
                 "filenames": ["test.exe", "invoice.exe"],
-                "lastReceivedAt": 1718447400000,
+                "lastReceivedAt": "2024-06-15T10:30:00.000Z",
             },
         },
         "tags": [
@@ -455,7 +451,7 @@ def sample_submission_detail(
             {"type": "campaign", "value": "q3", "origins": [], "author": "user"},
         ],
         "reports": reports,
-        "overview": {**sample_submission["overview"], "duration": 42.7},
+        "overview": {**sample_submission["overview"], "durationSeconds": 42.7},
         "scoreBreakdown": sample_score_breakdown,
     }
 
@@ -599,7 +595,7 @@ def sample_artifact() -> dict[str, Any]:
     return {
         "id": "art-1",
         "filename": "dropped.dll",
-        "size": 2048,
+        "sizeBytes": 2048,
         "type": "sample",
         "source": "memory",
         "hashes": {
@@ -1113,7 +1109,7 @@ def sample_killchain() -> dict[str, Any]:
                     {
                         "path": "C:\\Users\\analyst\\AppData\\Local\\Temp\\payload.dll",
                         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-                        "fileSize": 24576,
+                        "sizeBytes": 24576,
                         "timestamp": 1790376280.2,
                         "artifactId": "65f0aa000000000000000001",
                         "analysisStatus": "analyzed",
@@ -1141,7 +1137,7 @@ def sample_killchain() -> dict[str, Any]:
                                 "sha256": (
                                     "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
                                 ),
-                                "fileSize": 4096,
+                                "sizeBytes": 4096,
                                 "timestamp": 1790376281,
                                 "artifactId": "65f0aa000000000000000002",
                                 "analysisStatus": "not_analyzed",
@@ -1328,12 +1324,12 @@ def sample_cdr_response() -> dict[str, Any]:
         "sanitizedFileInfo": {
             "description": "Sanitized",
             "fileType": "PDF",
-            "fileSize": 1024,
+            "sizeBytes": 1024,
             "sha256": "ab" * 32,
             "name": "doc.pdf",
             "details": [{"name": "macro", "action": "removed", "data": None}],
         },
-        "elapsedTime": "00:00:43",
+        "elapsedSeconds": 43.0,
     }
 
 
@@ -1353,11 +1349,11 @@ def sample_static_scan_response() -> dict[str, Any]:
             "mime_type": "application/x-dosexec",
             "file_type": "PE32",
             "entropy": 7.1,
-            "filesize": "1.00 MB",
+            "sizeBytes": 1048576,
         },
         "strings": {"totalCount": 1234},
         "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
-        "analysisTime": "00:00:02",
+        "analysisTimeSeconds": 2.0,
         "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
         "peExeSections": [{"name": ".text", "entropy": 6.5}],
     }
@@ -1407,17 +1403,17 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
             "mime_type": "application/onenote",
             "file_type": "OneNote",
             "entropy": 5.2,
-            "filesize": "204800",
+            "sizeBytes": 204800,
             "realFilename": "notepad.exe",
             "realSha256": "d" * 64,
         },
         "strings": {"totalCount": 12},
         "dieResults": [],
-        "analysisTime": "00:00:03",
+        "analysisTimeSeconds": 3.0,
         "oneNoteEmbeddedFiles": [
             {
                 "name": "click_me.exe",
-                "size": 204800,
+                "sizeBytes": 204800,
                 "type": "PE32",
                 "md5": "1" * 32,
                 "sha1": "2" * 40,
@@ -1428,7 +1424,6 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
                 "mimeType": "application/x-dosexec",
                 "extension": ".exe",
                 "identity": "{3F5A2B10-6C1D-4E7A-9B8C-0D1E2F3A4B5C}",
-                "filesize": "204800",
                 "entropy": 7.42,
                 "lastModifiedTime": "2024-01-01T00:00:00Z",
                 "embeddedFileName": "click_me.exe",
@@ -1508,8 +1503,8 @@ def sample_signature_check_response() -> dict[str, Any]:
     return {
         "items": [
             {
-                "artifact": "art-1",
-                "data": {"signed": True, "signer": "Microsoft Corporation"},
+                "artifactId": "art-1",
+                "data": {"signed": True, "verified": True, "publisher": "Microsoft Corporation"},
             }
         ],
         "total": 1,
@@ -1540,7 +1535,7 @@ def sample_eml_analysis() -> dict[str, Any]:
         "attachments": [
             {
                 "filename": "doc.pdf",
-                "size": 1024,
+                "sizeBytes": 1024,
                 "extension": ".pdf",
                 "mime_type": "application/pdf",
                 "hash": {"md5": "abcd", "sha1": "efgh", "sha256": "ijkl"},
@@ -1724,9 +1719,9 @@ def url_analysis_session_payload() -> dict[str, Any]:
         "queuePosition": None,
         "vncAvailable": True,
         "reportAvailable": False,
-        "startedAt": 1756288800000,
-        "readyAt": 1756288805000,
-        "expiresAt": 1756288920000,
+        "startedAt": "2025-08-27T10:00:00.000Z",
+        "readyAt": "2025-08-27T10:00:05.000Z",
+        "expiresAt": "2025-08-27T10:02:00.000Z",
         "finishedAt": None,
         "failureCode": None,
         "extensionsUsed": 0,
@@ -1810,7 +1805,7 @@ def url_analysis_browser_section_payload() -> dict[str, Any]:
     return {
         "section": "tls",
         "revision": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
-        "updatedAt": 1760000000000,
+        "updatedAt": "2025-10-09T08:53:20.000Z",
         "data": {
             "tls": {"protocol": "TLS 1.3", "issuer": "Example CA", "sanList": ["example.com"]}
         },
@@ -1849,14 +1844,14 @@ def sample_media_files() -> list[dict[str, Any]]:
             "id": "media-1",
             "name": "screenshot_001.png",
             "contentType": "image/png",
-            "size": 50000,
+            "sizeBytes": 50000,
             "kind": "screenshot",
         },
         {
             "id": "media-2",
             "name": "video.mp4",
             "contentType": "video/mp4",
-            "size": 5000000,
+            "sizeBytes": 5000000,
             "kind": "video",
         },
     ]
@@ -2135,7 +2130,7 @@ def sample_run_notes() -> dict[str, Any]:
                 "Starting loader\nbot token 123456:AAH-secret-value\n"
                 'Exception in thread "main" java.lang.IllegalStateException: no config\n'
             ),
-            "size": 120,
+            "sizeBytes": 120,
             "truncated": False,
         },
         "analysisCutShort": {

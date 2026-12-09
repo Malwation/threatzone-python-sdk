@@ -284,14 +284,14 @@ def _list_item(**overrides: Any) -> dict[str, Any]:
                 "type": "dynamic",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 318.4,
+                "durationSeconds": 318.4,
                 "format": "regular",
                 "operatingSystem": {"name": "Windows 10 x64", "platform": "windows"},
                 "score": 70,
             }
         ],
         "mimetype": "application/x-msdownload",
-        "size": 257536,
+        "sizeBytes": 257536,
         "overview": {
             "status": "completed",
             "jobs": {
@@ -327,7 +327,7 @@ def _url_list_item() -> dict[str, Any]:
                 "type": "url_analysis",
                 "status": "completed",
                 "level": "benign",
-                "duration": None,
+                "durationSeconds": None,
                 "format": "regular",
                 "operatingSystem": None,
                 "score": 0,
@@ -354,7 +354,7 @@ def _detail(**overrides: Any) -> dict[str, Any]:
                 "type": "dynamic",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 280.1,
+                "durationSeconds": 280.1,
                 "format": "regular",
                 "operatingSystem": {"name": "Windows 10 x64", "platform": "windows"},
                 "score": 70,
@@ -369,14 +369,14 @@ def _detail(**overrides: Any) -> dict[str, Any]:
                 "type": "static",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 9.8,
+                "durationSeconds": 9.8,
                 "format": "exe",
                 "operatingSystem": None,
                 "score": 100,
                 "metafields": None,
             },
         ],
-        "overview": {"status": "completed", "jobs": None, "duration": 280.1},
+        "overview": {"status": "completed", "jobs": None, "durationSeconds": 280.1},
         "indicators": {
             "levels": {"malicious": 6, "suspicious": 2, "benign": 11},
             "artifactCount": 1,
@@ -437,7 +437,7 @@ class TestSubmissionFields:
                         "type": "url_analysis",
                         "status": "completed",
                         "level": "benign",
-                        "duration": None,
+                        "durationSeconds": None,
                         "format": "regular",
                         "operatingSystem": None,
                         "score": 0,
@@ -459,12 +459,10 @@ class TestSubmissionFields:
 def _me(**plan_overrides: Any) -> dict[str, Any]:
     plan: dict[str, Any] = {
         "planName": "Researcher",
-        "startTime": "15 October 2026",
-        "endTime": "Unlimited",
         "startsAt": "2026-10-15T10:55:26.100Z",
         "endsAt": None,
         "subsTime": "infinite",
-        "fileLimits": {"extensions": [], "fileSize": "3.00 GB", "fileSizeBytes": 3221225472},
+        "fileLimits": {"extensions": [], "sizeBytes": 3221225472},
         "submissionLimits": {
             "apiLimit": 1000000,
             "dailyLimit": 10000,
@@ -497,8 +495,6 @@ def _me(**plan_overrides: Any) -> dict[str, Any]:
             {
                 "moduleId": "65f0aa000000000000000401",
                 "moduleName": "CDR",
-                "startTime": "1 October 2026",
-                "endTime": "1 October 2027",
                 "startsAt": "2026-10-01T00:00:00.000Z",
                 "endsAt": "2027-10-01T00:00:00.000Z",
             }
@@ -511,7 +507,7 @@ class TestMeFields:
         me = UserInfo.model_validate(_me())
         assert me.plan.starts_at == datetime(2026, 10, 15, 10, 55, 26, 100000, tzinfo=timezone.utc)
         assert me.plan.ends_at is None
-        assert me.plan.file_limits.file_size_bytes == 3221225472
+        assert me.plan.file_limits.size_bytes == 3221225472
         assert me.modules[0].starts_at == datetime(2026, 10, 1, tzinfo=timezone.utc)
         assert me.modules[0].ends_at == datetime(2027, 10, 1, tzinfo=timezone.utc)
 
@@ -520,9 +516,9 @@ class TestMeFields:
         for key in ("startsAt", "endsAt"):
             del payload["plan"][key]
             del payload["modules"][0][key]
-        del payload["plan"]["fileLimits"]["fileSizeBytes"]
+        del payload["plan"]["fileLimits"]["sizeBytes"]
         me = UserInfo.model_validate(payload)
-        assert (me.plan.starts_at, me.plan.file_limits.file_size_bytes) == (None, None)
+        assert (me.plan.starts_at, me.plan.file_limits.size_bytes) == (None, None)
 
 
 class TestRegressionShapes:
@@ -547,7 +543,7 @@ class TestRegressionShapes:
             {
                 "id": "65f0aa000000000000000501",
                 "filename": "message.eml",
-                "size": 2048,
+                "sizeBytes": 2048,
                 "type": artifact_type,
                 "source": "static_report",
                 "hashes": {"md5": "b" * 32, "sha1": "c" * 40, "sha256": "d" * 64},

@@ -19,6 +19,7 @@ from ._client import (
     _call_timeout,
     _connect_error,
     _default_wait_timeout,
+    _iso_time,
     _may_retry_timeout,
     _timeout_error,
 )
@@ -2337,7 +2338,7 @@ class AsyncThreatZone:
         reference_id: str,
         *,
         revision: str | None = None,
-        scored_at: str | None = None,
+        scored_at: datetime | None = None,
     ) -> UrlAnalysisIndicatorEvidence:
         """
         Get one evidence item of an indicator in the URL score explanation.
@@ -2354,8 +2355,9 @@ class AsyncThreatZone:
             indicator_id: ``UrlScoreIndicator.id`` of the snapshot.
             reference_id: ``UrlScoreEvidenceRef.id`` of the indicator.
             revision: ``UrlScoreExplanation.revision`` of the snapshot.
-            scored_at: ``UrlScoreExplanation.scored_at`` of the snapshot, as the
-                API sent it.
+            scored_at: ``UrlScoreExplanation.scored_at`` of the snapshot. The SDK
+                sends it in UTC with milliseconds, for example
+                ``2026-11-12T09:30:00.000Z``.
 
         Returns:
             UrlAnalysisIndicatorEvidence. ``state`` is ``"unavailable"`` when the
@@ -2378,7 +2380,7 @@ class AsyncThreatZone:
         response = await self._http.get(
             f"/submissions/{uuid}/url-analysis/indicators/{quote(indicator_id, safe='')}"
             f"/evidence/{quote(reference_id, safe='')}",
-            params={"revision": revision, "scoredAt": scored_at},
+            params={"revision": revision, "scoredAt": _iso_time(scored_at)},
         )
         return UrlAnalysisIndicatorEvidence.model_validate(response.json())
 

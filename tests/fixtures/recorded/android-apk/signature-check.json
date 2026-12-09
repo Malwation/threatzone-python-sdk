@@ -1,25 +1,26 @@
 {
  "items": [
   {
-   "artifact": "65f0aa000000000000000001",
+   "artifactId": "65f0aa000000000000000001",
    "data": {
-    "verified": "Unsigned",
-    "verify_description": null,
+    "signed": false,
+    "verified": false,
+    "verifyDescription": null,
     "publisher": null,
     "company": null,
     "description": null,
     "product": null,
-    "prod_version": null,
-    "file_version": null,
-    "binary_version": null,
-    "original_name": null,
-    "internal_name": null,
+    "prodVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
     "copyright": null,
     "comments": null,
-    "date_signed": null,
-    "verification_time": null,
+    "dateSigned": null,
+    "verificationTime": null,
     "signers": [],
-    "counter_signers": [],
+    "counterSigners": [],
     "tags": [
      "unsigned"
     ]

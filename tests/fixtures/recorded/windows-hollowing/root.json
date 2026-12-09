@@ -20,7 +20,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "malicious",
-   "duration": 207.8,
+   "durationSeconds": 207.8,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -78,7 +78,7 @@
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "duration": 41.5,
+   "durationSeconds": 41.5,
    "format": "dotnet",
    "score": 55,
    "metafields": null
@@ -93,7 +93,7 @@
    "skipped": 1,
    "finished": 18
   },
-  "duration": 207.8
+  "durationSeconds": 207.8
  },
  "indicators": {
   "levels": {
@@ -120,7 +120,7 @@
  },
  "file": {
   "name": "redacted",
-  "size": 2595690,
+  "sizeBytes": 2595690,
   "extension": "zip",
   "declaredExtension": "zip",
   "realExtension": "zip",

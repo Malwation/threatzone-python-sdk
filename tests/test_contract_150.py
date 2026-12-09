@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import inspect
+import re
+import types
 from collections.abc import Callable
-from datetime import datetime, timezone
-from typing import get_args
+from datetime import datetime, timedelta, timezone
+from typing import Any, Union, get_args, get_origin
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -34,7 +36,7 @@ from tests.conftest import (
 )
 from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
 from threatzone._constants import DEFAULT_WAIT_TIMEOUT, WAIT_PADDING_SECONDS
-from threatzone.testing import FakeThreatZoneAPI
+from threatzone.testing import FakeThreatZoneAPI, scenarios
 from threatzone.types import (
     AiReport,
     AiReportPending,
@@ -42,24 +44,34 @@ from threatzone.types import (
     ArtifactAnalysisStatusFilter,
     ArtifactType,
     ArtifactTypeFilter,
+    BehaviourExitStatus,
+    BehaviourSummary,
     CdrResponse,
+    CdrSanitizedFileInfo,
     ConfigC2,
     Connection,
     DnsQuery,
     DynamicSession,
     DynamicVerdictBrief,
+    EmlAnalysisAttachment,
     EnvironmentOption,
     ExtractedConfig,
+    FileInfo,
+    FileLimits,
     Indicator,
+    IndicatorOutcome,
     IndicatorRelated,
     IoC,
+    IoCFile,
     IoCsResponse,
     Killchain,
     KillchainDroppedFile,
     KillchainDumpFile,
+    MediaFile,
     MetafieldEntry,
     MetafieldMap,
     MetafieldOption,
+    ModuleInfo,
     NetworkEndpoint,
     NetworkExfilRequest,
     NetworkHostAlert,
@@ -67,21 +79,29 @@ from threatzone.types import (
     NetworkHttpPacket,
     NetworkHttpPacketResponse,
     NetworkThreat,
+    NetworkThreatTls,
     OverviewSummary,
+    PlanInfo,
     ProcessNetworkItem,
     ProcessRef,
     ReportStatus,
     RunAnalysisCutShort,
+    RunJavaOutput,
     RunNotes,
     ScoreBreakdown,
     ScoreContributor,
     SessionStateValue,
+    SignatureCheckResult,
+    StaticScanFileInfo,
+    StaticScanOneNoteEmbeddedFile,
     StaticScanResponse,
     Submission,
     SubmissionListItem,
+    SubmissionOverview,
     Tag,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSnapshot,
+    UrlAnalysisDownloadedFile,
     UrlAnalysisIntelDetection,
     UrlAnalysisIpInfo,
     UrlAnalysisNavigationSslCertificate,
@@ -94,6 +114,7 @@ from threatzone.types import (
     UrlAnalysisThreatAnalysis,
     UrlAnalysisThreatDetailItem,
     UrlAnalysisThreatOverviewItem,
+    UrlDownloadSubmission,
     UrlScoreAggregation,
     UrlScoreBrowserSnapshot,
     UrlScoreExplanation,
@@ -568,14 +589,14 @@ class TestYaraConfigsArtifacts:
             {
                 "fileName": "4712_wannaCry.exe_0x7548e000-0x7548f000.bin",
                 "sha256": None,
-                "fileSize": 4096,
+                "sizeBytes": 4096,
                 "timestamp": 1.5,
                 "artifactId": "a1",
                 "analysisStatus": "not_analyzed",
                 "analysisReason": "AUTO_ANALYSIS_LIMIT",
             }
         )
-        assert dump.file_name.startswith("4712_") and dump.file_size == 4096
+        assert dump.file_name.startswith("4712_") and dump.size_bytes == 4096
         assert "path" not in KillchainDumpFile.model_fields
         assert not hasattr(threatzone, "KillchainMemoryDump")
         assert not issubclass(KillchainDroppedFile, KillchainDumpFile)
@@ -880,11 +901,11 @@ class TestUrlAnalysis:
             "domain-age",
             "whois",
             revision="0123456789abcdef0123456789abcdef",
-            scored_at="2026-12-01T10:00:00Z",
+            scored_at=datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
         )
         params = fake_api.last_request.url.params
         assert params["revision"] == "0123456789abcdef0123456789abcdef"
-        assert params["scoredAt"] == "2026-12-01T10:00:00Z"
+        assert params["scoredAt"] == "2026-12-01T10:00:00.000Z"
         assert "jobId" not in params
 
     def test_evidence_reads_the_snapshot_revision(
@@ -893,11 +914,13 @@ class TestUrlAnalysis:
         uuid = fake_api.url_uuid
         snapshot = sync_client.get_url_analysis_indicators(uuid).snapshot
         assert snapshot is not None and snapshot.revision is not None
+        assert snapshot.scored_at is not None
         assert len(snapshot.revision) == 32
         evidence = sync_client.get_url_analysis_indicator_evidence(uuid, "domain-age", "whois")
         assert evidence.state == "available"
         params = fake_api.last_request.url.params
-        assert (params["revision"], params["scoredAt"]) == (snapshot.revision, snapshot.scored_at)
+        scored_at = snapshot.scored_at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        assert (params["revision"], params["scoredAt"]) == (snapshot.revision, scored_at)
         stale = sync_client.get_url_analysis_indicator_evidence(
             uuid, "domain-age", "whois", revision="f" * 32, scored_at=snapshot.scored_at
         )
@@ -1058,3 +1081,228 @@ class TestNoDeprecatedFields:
         )
         assert dump.analysis_status == "not_applicable"
         assert dropped.analysis_status == "not_applicable"
+
+
+def _is_datetime(annotation: object) -> bool:
+    if annotation is datetime:
+        return True
+    if get_origin(annotation) in (Union, types.UnionType):
+        return set(get_args(annotation)) == {datetime, type(None)}
+    return False
+
+
+class TestUnits:
+    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    def test_no_unitless_size_or_time(self, model: type[BaseModel]) -> None:
+        bad = [
+            f.alias or n
+            for n, f in model.model_fields.items()
+            if (f.alias or n)
+            in {
+                "size",
+                "fileSize",
+                "guestSize",
+                "duration",
+                "timeshift",
+                "firstTimeshift",
+                "lastTimeshift",
+            }
+            or re.search(r"[a-z]S$", f.alias or n)
+        ]
+        assert bad == []
+
+    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    def test_at_fields_are_datetimes(self, model: type[BaseModel]) -> None:
+        bad = [
+            n
+            for n, f in model.model_fields.items()
+            if (f.alias or n).endswith("At") and not _is_datetime(f.annotation)
+        ]
+        assert bad == []
+
+    def test_size_fields_are_size_bytes(self) -> None:
+        for model in (
+            FileInfo,
+            IoCFile,
+            Artifact,
+            UrlDownloadSubmission,
+            StaticScanOneNoteEmbeddedFile,
+            StaticScanFileInfo,
+            EmlAnalysisAttachment,
+            MediaFile,
+            UrlAnalysisDownloadedFile,
+            RunJavaOutput,
+            KillchainDumpFile,
+            KillchainDroppedFile,
+            CdrSanitizedFileInfo,
+            FileLimits,
+            SubmissionListItem,
+        ):
+            field = model.model_fields["size_bytes"]
+            assert field.alias == "sizeBytes", model.__name__
+            assert field.annotation == int | None, model.__name__
+        assert {"filesize", "size"}.isdisjoint(StaticScanOneNoteEmbeddedFile.model_fields)
+        assert "filesize" not in StaticScanFileInfo.model_fields
+        assert {"file_size", "file_size_bytes"}.isdisjoint(FileLimits.model_fields)
+        assert KillchainDroppedFile.model_fields["guest_size_bytes"].alias == "guestSizeBytes"
+
+    def test_durations_are_seconds(self) -> None:
+        assert ReportStatus.model_fields["duration_seconds"].alias == "durationSeconds"
+        assert SubmissionOverview.model_fields["duration_seconds"].alias == "durationSeconds"
+        scan = StaticScanResponse.model_fields["analysis_time_seconds"]
+        assert (scan.alias, scan.annotation) == ("analysisTimeSeconds", float | None)
+        cdr = CdrResponse.model_fields["elapsed_seconds"]
+        assert (cdr.alias, cdr.annotation) == ("elapsedSeconds", float | None)
+        assert "analysis_time" not in StaticScanResponse.model_fields
+        assert "elapsed_time" not in CdrResponse.model_fields
+
+    def test_plan_has_no_display_times(self) -> None:
+        for model in (PlanInfo, ModuleInfo):
+            assert {"start_time", "end_time"}.isdisjoint(model.model_fields)
+
+    def test_fake_user_info_reads_size_bytes(self, sync_client: ThreatZone) -> None:
+        limits = sync_client.get_user_info().plan.file_limits
+        assert limits.size_bytes == 104857600
+
+    def test_iso_times_parse(self, url_analysis_session_payload: dict[str, Any]) -> None:
+        session = UrlAnalysisSession.model_validate(
+            {
+                **url_analysis_session_payload,
+                "startedAt": "2026-11-12T09:30:00.000Z",
+                "expiresAt": "2026-11-12T09:35:00.000Z",
+            }
+        )
+        assert session.started_at == datetime(2026, 11, 12, 9, 30, tzinfo=timezone.utc)
+        assert session.expires_at == datetime(2026, 11, 12, 9, 35, tzinfo=timezone.utc)
+
+    def test_fake_static_scan_and_cdr_use_units(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        static = sync_client.create_static_submission(b"PE")
+        scan = sync_client.get_static_scan_results(static.uuid)
+        assert isinstance(scan.analysis_time_seconds, float)
+        assert scan.file_info is not None and isinstance(scan.file_info.size_bytes, int)
+        scenarios.seed_cdr_document(fake_api)
+        cdr = sync_client.get_cdr_results(sync_client.create_cdr_submission(b"DOCX").uuid)
+        assert cdr.elapsed_seconds == 43.0
+        assert cdr.sanitized_file_info is not None
+        info = cdr.sanitized_file_info
+        assert (info.size_bytes, info.md5, info.sha1) == (1024, "0" * 32, "0" * 40)
+        assert info.download_link is not None
+
+    def test_signature_check_is_typed(self) -> None:
+        row = SignatureCheckResult.model_validate(
+            {
+                "artifactId": "65f0aa000000000000000001",
+                "data": {
+                    "signed": True,
+                    "verified": True,
+                    "verifyDescription": "Signed",
+                    "publisher": "Example Publisher",
+                    "dateSigned": "2024-01-15T10:30:00.000Z",
+                    "verificationTime": "2026-11-12T09:30:00.000Z",
+                    "signers": [
+                        {
+                            "name": "Example Publisher",
+                            "issuer": "Example CA",
+                            "validFrom": "2023-01-01T00:00:00.000Z",
+                            "validTo": "2026-01-01T00:00:00.000Z",
+                            "serialNumber": "01",
+                        }
+                    ],
+                    "counterSigners": [],
+                    "tags": ["signed"],
+                },
+            }
+        )
+        assert row.artifact_id == "65f0aa000000000000000001"
+        assert (row.data.signed, row.data.verified) == (True, True)
+        assert row.data.date_signed == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
+        assert row.data.signers[0].serial_number == "01"
+        assert isinstance(row.data.signers[0].valid_to, datetime)
+        assert "artifact" not in SignatureCheckResult.model_fields
+
+    def test_fake_signature_check_is_typed(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        static = sync_client.create_static_submission(b"PE")
+        result = sync_client.get_signature_check_results(static.uuid)
+        assert result.items
+        assert result.items[0].data.signed is False
+        assert result.items[0].data.verified is False
+
+    def test_exit_status_and_code(self) -> None:
+        summary = BehaviourSummary.model_validate(
+            {
+                "total": 0,
+                "byType": [],
+                "byOperation": [],
+                "byProcess": [],
+                "exits": [
+                    {"processId": 1, "eventId": 2, "status": "failed", "exitCode": 3221225477},
+                    {"processId": 3, "eventId": 4, "status": "signalled", "exitCode": None},
+                ],
+            }
+        )
+        assert [(e.status, e.exit_code) for e in summary.exits] == [
+            ("failed", 3221225477),
+            ("signalled", None),
+        ]
+        assert get_args(get_args(BehaviourExitStatus)[0]) == (
+            "succeeded",
+            "failed",
+            "signalled",
+            "unknown",
+        )
+
+    def test_indicator_outcome_and_return_value(self, sample_indicator: dict[str, Any]) -> None:
+        row = Indicator.model_validate(
+            {**sample_indicator, "outcome": "returned", "returnValue": "0xc0183"}
+        )
+        assert (row.outcome, row.return_value) == ("returned", "0xc0183")
+        assert Indicator.model_fields["return_value"].alias == "returnValue"
+        assert "observed" in get_args(get_args(IndicatorOutcome)[0])
+        assert Indicator.model_fields["outcome"].annotation == IndicatorOutcome | None
+
+    def test_evidence_sends_scored_at_like_to_iso_string(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scored_at = datetime(2026, 11, 12, 12, 30, 0, 123456, tzinfo=timezone(timedelta(hours=3)))
+        sync_client.get_url_analysis_indicator_evidence(
+            fake_api.url_uuid, "domain-age", "whois", revision="0" * 32, scored_at=scored_at
+        )
+        assert fake_api.last_request.url.params["scoredAt"] == "2026-11-12T09:30:00.123Z"
+
+    async def test_async_evidence_sends_scored_at_like_to_iso_string(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        scored_at = datetime(2026, 11, 12, 9, 30, tzinfo=timezone.utc)
+        await async_client.get_url_analysis_indicator_evidence(
+            fake_api.url_uuid, "domain-age", "whois", revision="0" * 32, scored_at=scored_at
+        )
+        assert fake_api.last_request.url.params["scoredAt"] == "2026-11-12T09:30:00.000Z"
+
+    def test_evidence_round_trip_with_the_snapshot_time(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        snapshot = sync_client.get_url_analysis_indicators(fake_api.url_uuid).snapshot
+        assert snapshot is not None and isinstance(snapshot.scored_at, datetime)
+        evidence = sync_client.get_url_analysis_indicator_evidence(
+            fake_api.url_uuid, "domain-age", "whois"
+        )
+        assert evidence.state == "available"
+
+    def test_tls_server_hello_fields_can_be_null(self) -> None:
+        tls = NetworkThreatTls.model_validate(
+            {
+                "version": "TLS 1.2",
+                "sni": "example.org",
+                "ja3Hash": "a" * 32,
+                "ja3sHash": None,
+                "ja3String": "771,4865",
+                "ja3sString": None,
+            }
+        )
+        assert (tls.ja3s_hash, tls.ja3s_string) == (None, None)

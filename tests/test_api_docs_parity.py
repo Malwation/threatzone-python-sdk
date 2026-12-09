@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -120,4 +121,4 @@ def test_dynamic_session_example_parses_the_live_view() -> None:
     assert session.vnc_available is True
     assert session.link is not None
     assert session.link.startswith("wss://")
-    assert session.expires_at == 1756200600000
+    assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)

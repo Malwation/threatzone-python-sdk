@@ -46,6 +46,7 @@ from .behaviours import (
     BehaviourEvent,
     BehaviourEventSort,
     BehaviourExit,
+    BehaviourExitStatus,
     BehaviourFacetField,
     BehaviourFacets,
     BehaviourFieldFilterKey,
@@ -134,6 +135,7 @@ from .indicators import (
     IndicatorActor,
     IndicatorLevel,
     IndicatorLevels,
+    IndicatorOutcome,
     IndicatorRelated,
     IndicatorsResponse,
     IndicatorTarget,
@@ -267,7 +269,12 @@ from .processes import (
     ProcessTreeNode,
     ProcessTreeResponse,
 )
-from .signature_check import SignatureCheckResponse, SignatureCheckResult
+from .signature_check import (
+    SignatureCheckCertificate,
+    SignatureCheckData,
+    SignatureCheckResponse,
+    SignatureCheckResult,
+)
 from .static_scan import (
     StaticScanDieResult,
     StaticScanFileInfo,
@@ -494,6 +501,7 @@ __all__ = [
     "IndicatorActor",
     "IndicatorLevel",
     "IndicatorLevels",
+    "IndicatorOutcome",
     "IndicatorRelated",
     "IndicatorTarget",
     "IndicatorUrlAnalysis",
@@ -658,6 +666,7 @@ __all__ = [
     "BehaviourEvent",
     "BehaviourEventSort",
     "BehaviourExit",
+    "BehaviourExitStatus",
     "BehaviourFacetField",
     "BehaviourFacets",
     "BehaviourMatch",
@@ -691,6 +700,8 @@ __all__ = [
     "CdrSanitizedFileInfoDetail",
     "CdrAction",
     # Signature check
+    "SignatureCheckCertificate",
+    "SignatureCheckData",
     "SignatureCheckResponse",
     "SignatureCheckResult",
     # URL analysis

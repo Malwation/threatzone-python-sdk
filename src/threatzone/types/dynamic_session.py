@@ -5,6 +5,8 @@ Mirrors the ``dynamic-session.response.dto.ts`` DTO in the Threat.Zone Public AP
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import SessionStateValue
@@ -26,6 +28,6 @@ class DynamicSession(BaseModel):
     secret for this run, so treat the link as a credential: anyone who has it can open the VM
     while the run is in progress. Only the user who submitted the file and the admins of its
     workspace get it. ``None`` for every other caller and when ``state`` is ``unavailable``."""
-    expires_at: int | None = Field(default=None, alias="expiresAt")
-    """Unix milliseconds when the analysis ends and the VM stops. Extend Time and Human
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    """Time when the analysis ends and the VM stops. Extend Time and Human
     Simulation can move it later. ``None`` when the end time is not recorded."""

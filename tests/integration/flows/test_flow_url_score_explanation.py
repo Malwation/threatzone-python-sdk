@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 import pytest
 
@@ -105,7 +106,7 @@ def test_evidence_with_an_old_selector_is_unavailable(
         "domain-age",
         "whois",
         revision="0123456789abcdef0123456789abcdef",
-        scored_at="2020-01-01T00:00:00.000Z",
+        scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
     )
     assert evidence.state == "unavailable"
     assert evidence.text is None
@@ -134,7 +135,11 @@ def test_evidence_rejects_a_malformed_revision(
     uuid = _completed_url(fake_api, sync_client)
     with pytest.raises(BadRequestError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            uuid, "domain-age", "whois", revision="not-a-revision", scored_at="2020-01-01T00:00:00Z"
+            uuid,
+            "domain-age",
+            "whois",
+            revision="not-a-revision",
+            scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
         )
     assert _error_code(exc_info.value) == "INVALID_QUERY_PARAM"
     assert isinstance(exc_info.value.body, dict)
@@ -218,7 +223,7 @@ _PrivateUrlRouteCall = Callable[[ThreatZone, str], object]
                 "domain-age",
                 "whois",
                 revision="0123456789abcdef0123456789abcdef",
-                scored_at="2020-01-01T00:00:00.000Z",
+                scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
             ),
             id="indicator-evidence",
         ),

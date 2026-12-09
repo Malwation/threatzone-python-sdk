@@ -132,7 +132,7 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
     extension = state.filename.rsplit(".", 1)[-1] if "." in state.filename else "bin"
     return {
         "name": state.filename,
-        "size": 1024,
+        "sizeBytes": 1024,
         "extension": extension,
         "mimetype": "application/octet-stream",
         "isMimetypeChecked": True,
@@ -161,7 +161,7 @@ def _report_statuses(state: SubmissionState) -> list[dict[str, Any]]:
             "status": raw_status,
             "level": level,
             "score": None,
-            "duration": _FAKE_REPORT_DURATION_SECONDS if completed else None,
+            "durationSeconds": _FAKE_REPORT_DURATION_SECONDS if completed else None,
             "format": None,
         }
         if report_type == "dynamic":
@@ -256,7 +256,7 @@ def _file_history(state: SubmissionState) -> dict[str, Any] | None:
         return None
     return {
         "filenames": list(state.filename_history),
-        "lastReceivedAt": int(state.created_at.timestamp() * 1000),
+        "lastReceivedAt": state.created_at.isoformat(),
     }
 
 
@@ -271,8 +271,8 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     reports: list[dict[str, Any]] = payload["reports"]
     for report in reports:
         report["metafields"] = state.report_metafields.get(report["type"])
-    durations = [r["duration"] for r in reports if r["duration"] is not None]
-    payload["overview"]["duration"] = max(durations) if durations else None
+    durations = [r["durationSeconds"] for r in reports if r["durationSeconds"] is not None]
+    payload["overview"]["durationSeconds"] = max(durations) if durations else None
     if payload["file"] is not None:
         payload["file"]["history"] = _file_history(state)
     breakdown = _live_score_breakdown(state)
@@ -329,7 +329,7 @@ def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
         "tags": [dict(tag) for tag in _TAGS],
         "reports": _report_statuses(state),
         "mimetype": "application/octet-stream" if state.type == "file" else None,
-        "size": 1024 if state.type == "file" else None,
+        "sizeBytes": 1024 if state.type == "file" else None,
         "overview": _submission_overview(state),
         "indicators": _indicator_rollup(state),
         "createdAt": state.created_at.isoformat(),
@@ -383,7 +383,7 @@ def build_url_download_submission(
             "filename": state.filename,
             "detectedType": state.filename.rsplit(".", 1)[-1] if "." in state.filename else None,
             "mimetype": mimetype,
-            "size": len(FAKE_URL_DOWNLOAD_BYTES),
+            "sizeBytes": len(FAKE_URL_DOWNLOAD_BYTES),
             "finalUrl": final_url,
             "tlsError": None,
         }
@@ -620,7 +620,7 @@ def _ioc_file_item(state: SubmissionState, hash_values: dict[str, str]) -> dict[
                 "sha512": hash_values.get("sha512"),
                 "names": [state.filename],
                 "writtenTo": [],
-                "size": 1024,
+                "sizeBytes": 1024,
                 "class": "submitted",
                 "artifactId": state.artifact_ids[0] if state.artifact_ids else None,
             },
@@ -771,7 +771,7 @@ def _artifact_item(state: SubmissionState, idx: int, artifact_id: str) -> dict[s
     return {
         "id": artifact_id,
         "filename": f"artifact-{idx}.bin",
-        "size": 2048,
+        "sizeBytes": 2048,
         "type": "file_dump",
         "source": "dynamic_report",
         "hashes": {
@@ -941,13 +941,13 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
                 "mime_type": "application/x-dosexec",
                 "file_type": "PE32",
                 "entropy": 7.1,
-                "filesize": "1.00 MB",
+                "sizeBytes": 1048576,
                 "realFilename": None,
                 "realSha256": None,
             },
             "strings": {"totalCount": 1234},
             "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
-            "analysisTime": "00:00:02",
+            "analysisTimeSeconds": 2.0,
             "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
             "peExeSections": [{"name": ".text", "entropy": 6.5}],
         }
@@ -1075,9 +1075,12 @@ def build_cdr_response(state: SubmissionState) -> CdrResponse:
             "sanitizedFileInfo": {
                 "description": "Sanitized",
                 "fileType": "PDF",
-                "fileSize": 1024,
+                "sizeBytes": 1024,
+                "md5": "0" * 32,
+                "sha1": "0" * 40,
                 "sha256": "ab" * 32,
                 "name": "doc.pdf",
+                "downloadLink": f"/public-api/submissions/{state.uuid}/download/cdr",
                 "details": [
                     {
                         "name": "Macros",
@@ -1112,7 +1115,7 @@ def build_cdr_response(state: SubmissionState) -> CdrResponse:
                     },
                 ],
             },
-            "elapsedTime": "00:00:43",
+            "elapsedSeconds": 43.0,
         }
     )
 
@@ -1122,8 +1125,8 @@ def build_signature_check_response(state: SubmissionState) -> SignatureCheckResp
     artifact = state.artifact_ids[0] if state.artifact_ids else "artifact-0"
     items: list[dict[str, Any]] = [
         {
-            "artifact": artifact,
-            "data": {"signed": False, "verdict": "unsigned"},
+            "artifactId": artifact,
+            "data": {"signed": False, "verified": False, "tags": ["unsigned"]},
         }
     ]
     return SignatureCheckResponse.model_validate(all_rows(items))
@@ -1240,7 +1243,7 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                         {
                             "path": "C:\\Users\\test\\dropped.exe",
                             "sha256": f"{0:064x}",
-                            "fileSize": 2048,
+                            "sizeBytes": 2048,
                             "timestamp": 1700000001.5,
                             "artifactId": artifact_id,
                             "analysisStatus": "analyzed" if artifact_id else "not_applicable",
@@ -1266,7 +1269,7 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                                 {
                                     "fileName": "1508_malware.exe_0x400000-0x401000.bin",
                                     "sha256": None,
-                                    "fileSize": 4096,
+                                    "sizeBytes": 4096,
                                     "timestamp": 1700000002.0,
                                     "artifactId": None,
                                     "analysisStatus": "not_applicable",
@@ -2412,7 +2415,7 @@ def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[
             "filename": f"download-{index + 1}.exe",
             "detectedType": "exe",
             "mimeType": "application/vnd.microsoft.portable-executable",
-            "size": len(b"FAKE-ARTIFACT-BYTES"),
+            "sizeBytes": len(b"FAKE-ARTIFACT-BYTES"),
             "receivedBytes": None,
             "sha256": hashlib.sha256(artifact_id.encode("utf-8")).hexdigest(),
             "sourceUrl": f"{target_url.rstrip('/')}/download-{index + 1}.exe",
@@ -2456,7 +2459,6 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             {"state": "unavailable", "vncAvailable": False, "link": None, "expiresAt": None}
         )
     token = uuid.uuid5(uuid.NAMESPACE_URL, f"fake-vnc-token:{state.uuid}")
-    started_at = int(state.created_at.timestamp() * 1000)
     return DynamicSession.model_validate(
         {
             "state": "running",
@@ -2464,7 +2466,7 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             "link": f"wss://fake.threat.zone/cloudvnc?token={token}"
             if can_open_live_view
             else None,
-            "expiresAt": started_at + FAKE_ANALYSIS_SECONDS * 1000,
+            "expiresAt": state.created_at + timedelta(seconds=FAKE_ANALYSIS_SECONDS),
         }
     )
 
@@ -2474,9 +2476,9 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
     active = state.session_active()
     stopped_at = state.session_stop_requested_at
     live = active and stopped_at is None
-    started_at = int(state.created_at.timestamp() * 1000)
+    started_at = state.created_at
     duration = state.session_duration_seconds or 120
-    expires_at = stopped_at if stopped_at is not None else started_at + duration * 1000
+    expires_at = stopped_at if stopped_at is not None else started_at + timedelta(seconds=duration)
     payload: dict[str, Any] = {
         "state": ("running" if live else "finished") if active else "unavailable",
         "collectionStatus": ("collecting" if live else "completed") if active else "unavailable",
@@ -2486,7 +2488,7 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         "vncAvailable": live,
         "reportAvailable": state.current_status() == "completed",
         "startedAt": started_at if active else None,
-        "readyAt": started_at + 4000 if active else None,
+        "readyAt": started_at + timedelta(seconds=4) if active else None,
         "expiresAt": expires_at if active else None,
         "finishedAt": stopped_at if active else None,
         "failureCode": None,
@@ -2503,7 +2505,7 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
 
 
 def build_url_analysis_session_stop(
-    *, expires_at: int, already_ending: bool
+    *, expires_at: datetime, already_ending: bool
 ) -> UrlAnalysisSessionStop:
     """Build the result of a stop request for the interactive browser session."""
     message = (
@@ -2788,7 +2790,7 @@ def build_url_analysis_browser_section(
         {
             "section": section,
             "revision": _browser_manifest_hash(state),
-            "updatedAt": int(state.updated_at.timestamp() * 1000),
+            "updatedAt": state.updated_at,
             "data": data,
         }
     )
@@ -2850,7 +2852,7 @@ def build_media_files(state: SubmissionState, source: str | None = None) -> list
                 "id": mid,
                 "name": f"{mid}.png",
                 "contentType": "image/png",
-                "size": 68,
+                "sizeBytes": 68,
                 "kind": "screenshot",
                 "downloadLink": f"/public-api/submissions/{state.uuid}/media/{mid}{query}",
             }
@@ -2881,15 +2883,12 @@ def build_user_info() -> UserInfo:
         },
         "plan": {
             "planName": "Enterprise",
-            "startTime": "1 January 2024",
-            "endTime": "1 January 2099",
             "startsAt": "2024-01-01T00:00:00.000Z",
             "endsAt": "2099-01-01T00:00:00.000Z",
             "subsTime": "monthly",
             "fileLimits": {
                 "extensions": ["exe", "dll", "pdf"],
-                "fileSize": "100.00 MB",
-                "fileSizeBytes": 104857600,
+                "sizeBytes": 104857600,
             },
             "submissionLimits": {
                 "apiLimit": 1000,
@@ -2910,8 +2909,6 @@ def build_user_info() -> UserInfo:
         "modules": [
             {
                 "moduleName": "Dynamic Analysis",
-                "startTime": "1 January 2024",
-                "endTime": "1 January 2099",
                 "startsAt": "2024-01-01T00:00:00.000Z",
                 "endsAt": "2099-01-01T00:00:00.000Z",
             }
@@ -3122,7 +3119,7 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                     "Starting loader\nbot token 123456:ABCDEF\n"
                     'Exception in thread "main" java.lang.IllegalStateException: no config\n'
                 ),
-                "size": 96,
+                "sizeBytes": 96,
                 "truncated": False,
             },
             "analysisCutShort": {

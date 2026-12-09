@@ -29,7 +29,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "malicious",
-   "duration": 223.7,
+   "durationSeconds": 223.7,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -99,7 +99,7 @@
    "type": "static",
    "status": "completed",
    "level": "malicious",
-   "duration": 0.6,
+   "durationSeconds": 0.6,
    "format": "exe",
    "score": 100,
    "metafields": null
@@ -114,7 +114,7 @@
    "skipped": 0,
    "finished": 5
   },
-  "duration": 223.7
+  "durationSeconds": 223.7
  },
  "indicators": {
   "levels": {
@@ -141,7 +141,7 @@
  },
  "file": {
   "name": "redacted",
-  "size": 3592920,
+  "sizeBytes": 3592920,
   "extension": "exe",
   "declaredExtension": "exe",
   "realExtension": "exe",
@@ -161,7 +161,7 @@
     "redacted",
     "redacted"
    ],
-   "lastReceivedAt": 1794957513757
+   "lastReceivedAt": "2026-11-17T23:18:33.757Z"
   }
  },
  "scoreBreakdown": {

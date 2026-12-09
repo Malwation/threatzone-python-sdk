@@ -106,10 +106,8 @@ _ME = {
     },
     "plan": {
         "planName": "P",
-        "startTime": "1 January 2026",
-        "endTime": "Unlimited",
         "subsTime": "infinite",
-        "fileLimits": {"extensions": [], "fileSize": "1.00 GB"},
+        "fileLimits": {"extensions": [], "sizeBytes": 1073741824},
         "submissionLimits": {"apiLimit": 10, "dailyLimit": 10, "concurrentLimit": 1},
     },
     "modules": [],

@@ -3,7 +3,7 @@
   {
    "id": "65f0aa000000000000000001",
    "filename": "redacted",
-   "size": 3766784,
+   "sizeBytes": 3766784,
    "type": "compressed_file_entry",
    "source": "user_upload",
    "hashes": {
@@ -20,7 +20,7 @@
   {
    "id": "65f0aa000000000000000002",
    "filename": "redacted",
-   "size": 2791,
+   "sizeBytes": 2791,
    "type": "file_dump",
    "source": "dynamic_report",
    "hashes": {
@@ -37,7 +37,7 @@
   {
    "id": "65f0aa000000000000000003",
    "filename": "redacted",
-   "size": 3005,
+   "sizeBytes": 3005,
    "type": "file_dump",
    "source": "dynamic_report",
    "hashes": {
@@ -54,7 +54,7 @@
   {
    "id": "65f0aa000000000000000004",
    "filename": "redacted",
-   "size": 2595690,
+   "sizeBytes": 2595690,
    "type": "sample",
    "source": "user_upload",
    "hashes": {

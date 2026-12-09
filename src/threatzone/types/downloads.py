@@ -29,7 +29,7 @@ class MediaFile(BaseModel):
     id: str
     name: str
     content_type: str | None = Field(default=None, alias="contentType")
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes. ``None`` when the server cannot list the stored file."""
     kind: str | None = None
     download_link: str | None = Field(default=None, alias="downloadLink")

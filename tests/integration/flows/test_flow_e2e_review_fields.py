@@ -53,5 +53,5 @@ def test_url_list_item_has_url_and_no_file_fields(
 def test_me_carries_machine_readable_plan_fields(sync_client: ThreatZone) -> None:
     me = sync_client.get_user_info()
     assert me.plan.starts_at is not None
-    assert me.plan.file_limits.file_size_bytes == 104857600
+    assert me.plan.file_limits.size_bytes == 104857600
     assert me.modules[0].ends_at is not None

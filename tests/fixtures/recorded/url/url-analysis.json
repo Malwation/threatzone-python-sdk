@@ -59,7 +59,7 @@
    "filename": "redacted",
    "detectedType": "exe",
    "mimeType": "redacted",
-   "size": 1348869,
+   "sizeBytes": 1348869,
    "receivedBytes": null,
    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
    "sourceUrl": "redacted",

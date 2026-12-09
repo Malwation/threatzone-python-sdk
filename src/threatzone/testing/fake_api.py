@@ -2896,7 +2896,8 @@ class FakeThreatZoneAPI:
                 "explanation of this submission.",
                 "URL_SCORE_EVIDENCE_NOT_FOUND",
             )
-        if not ref_available or (revision, scored_at) != (snapshot.revision, snapshot.scored_at):
+        current = (snapshot.revision, _responses.url_analysis_scored_at(state))
+        if not ref_available or (revision, scored_at) != current:
             return _json_payload({"state": "unavailable", "text": None, "truncated": False})
         return _json(
             _responses.build_url_analysis_indicator_evidence(state, indicator_id, reference_id)
@@ -2981,7 +2982,7 @@ class FakeThreatZoneAPI:
         stopped_at = state.session_stop_requested_at
         already_ending = stopped_at is not None
         if stopped_at is None:
-            stopped_at = int(datetime.now(timezone.utc).timestamp() * 1000)
+            stopped_at = datetime.now(timezone.utc)
             state.session_stop_requested_at = stopped_at
         return _json(
             _responses.build_url_analysis_session_stop(

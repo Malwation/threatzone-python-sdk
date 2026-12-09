@@ -358,9 +358,11 @@ class NetworkThreatTls(BaseModel):
     version: str
     sni: str
     ja3_hash: str = Field(alias="ja3Hash")
-    ja3s_hash: str = Field(alias="ja3sHash")
+    ja3s_hash: str | None = Field(default=None, alias="ja3sHash")
+    """JA3S hash of the server hello. ``None`` when the capture has no server hello."""
     ja3_string: str = Field(alias="ja3String")
-    ja3s_string: str = Field(alias="ja3sString")
+    ja3s_string: str | None = Field(default=None, alias="ja3sString")
+    """JA3S string of the server hello. ``None`` when the capture has no server hello."""
 
 
 class NetworkThreat(NetworkRowSource):

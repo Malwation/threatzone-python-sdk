@@ -12,7 +12,7 @@
   "mime_type": "redacted",
   "file_type": "redacted",
   "entropy": 7.97,
-  "filesize": "redacted",
+  "sizeBytes": null,
   "realFilename": null,
   "realSha256": null
  },
@@ -33,7 +33,7 @@
    "version": "1.0"
   }
  ],
- "analysisTime": "redacted",
+ "analysisTimeSeconds": null,
  "apkInfo": {
   "application_name": "redacted",
   "package_name": "redacted",

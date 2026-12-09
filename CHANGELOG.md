@@ -51,6 +51,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ReportStatus.operating_system` is sent on `dynamic` rows only.
 - `RunNotes.is_dump_collector_activated` is now `RunNotes.dump_collector_enabled` (wire name `dumpCollectorEnabled`). `Killchain.dump_collector_active` is now `Killchain.dump_collector_enabled`.
 - `requested_analysis_seconds()` reads the `timeout` entry of `ReportStatus.metafields`.
+- Every file size is now `size_bytes` (wire name `sizeBytes`, `int | None`): `FileInfo.size`, `SubmissionListItem.size`, `UrlDownloadSubmission.size`, `IoCFile.size`, `Artifact.size`, `MediaFile.size`, `EmlAnalysisAttachment.size`, `RunJavaOutput.size`, `UrlAnalysisDownloadedFile.size`, `StaticScanOneNoteEmbeddedFile.size`, `KillchainDumpFile.file_size`, `KillchainDroppedFile.file_size`, `CdrSanitizedFileInfo.file_size` and `FileLimits.file_size_bytes`.
+- `StaticScanFileInfo.filesize` (display text) is now `size_bytes` (`int | None`, wire name `sizeBytes`).
+- `KillchainDroppedFile.guest_size` is now `guest_size_bytes` (wire name `guestSizeBytes`).
+- `ReportStatus.duration` and `SubmissionOverview.duration` are now `duration_seconds` (wire name `durationSeconds`).
+- `StaticScanResponse.analysis_time` (display text) is now `analysis_time_seconds` (`float | None`, wire name `analysisTimeSeconds`).
+- `CdrResponse.elapsed_time` (display text) is now `elapsed_seconds` (`float | None`, wire name `elapsedSeconds`).
+- These times are now `datetime | None` (ISO 8601 UTC on the wire), not Unix milliseconds or text: `FileHistory.last_received_at`, `DynamicSession.expires_at`, `UrlAnalysisSession` `started_at`, `recording_started_at`, `ready_at`, `expires_at`, `finished_at` and `stop_requested_at`, `UrlAnalysisSessionStop.expires_at`, `UrlAnalysisBrowserSection.updated_at`, `UrlScoreExplanation.scored_at` and `NetworkConfigListItem` `created_at` and `updated_at`.
+- `get_url_analysis_indicator_evidence()` keyword `scored_at` is a `datetime`. The SDK sends it in UTC with milliseconds, for example `2026-11-12T09:30:00.000Z`.
+- `SignatureCheckResult.artifact` is now `artifact_id` (wire name `artifactId`), and `SignatureCheckResult.data` is the typed `SignatureCheckData`, not a dict.
+- `BehaviourExit.status` is `BehaviourExitStatus` (`succeeded`, `failed`, `signalled`, `unknown`). `Indicator.outcome` is `IndicatorOutcome` (`observed`, `returned`).
 
 ### Removed
 
@@ -103,6 +113,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `KillchainPathAuthority`. Its only user was `KillchainDroppedFile.path_authority`.
 - `IndicatorAuthor`. Its only user was `Indicator.author`.
 - The `type`, `pid`, `operation` and `process_name` parameters of `get_behaviours()`. Use `types`, `pids`, `operations` and `process_name_contains`.
+- `PlanInfo.start_time`, `PlanInfo.end_time`, `ModuleInfo.start_time` and `ModuleInfo.end_time` (display text). Read `starts_at` and `ends_at`.
+- `FileLimits.file_size` (display text). Read `FileLimits.size_bytes`.
+- `StaticScanOneNoteEmbeddedFile.filesize` (display text). Read `size_bytes`.
 
 ### Added
 
@@ -139,6 +152,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MetafieldEntry` (`value`, `label`, `source`) and `MetafieldMap` (`dict[str, MetafieldEntry]`).
 - `SessionStateValue`: `running`, `unavailable`, `starting`, `queued`, `finished`, `error`, `capacity` and `stopped`. `UrlAnalysisSession.state` and `DynamicSession.state` use it.
 - `FakeThreatZoneAPI` serves the URL evidence route by `revision`, filters URL indicators by `disposition` and sends a URL report certificate.
+- `BehaviourExit.exit_code`, `Indicator.return_value`, and `md5`, `sha1` and `download_link` on `CdrSanitizedFileInfo`.
+- `SignatureCheckData` (`signed`, `verified`, the file version facts, `date_signed`, `verification_time`, `signers`, `counter_signers`, `tags`) and `SignatureCheckCertificate`.
+- `BehaviourExitStatus` and `IndicatorOutcome` in `threatzone.types`.
 
 ### Changed
 
@@ -163,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BehaviourSummary.total_count` is now `total`, and `StringsPage.items_count` is now `total`.
 - `NetworkThreat.timeshift_seconds` is the alert time from the run start, or `None` when unknown.
 - `NetworkEndpoint.max_alert_severity_level` is `int | None`, on the scale of `NetworkThreat.priority`.
+- `NetworkThreatTls.ja3s_hash` and `ja3s_string` are `str | None`. The server sends `null`, not `""`, when the capture has no server hello. The same applies to `Process.cwd`, `KillchainProcess.work_dir` and `Indicator.outcome`.
 
 ## [1.4.0] - 2026-11-28
 

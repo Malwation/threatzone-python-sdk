@@ -50,10 +50,9 @@ class FileLimits(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     extensions: list[str]
-    file_size: str = Field(alias="fileSize")
-    """Display text, for example ``"3.00 GB"``. Read ``file_size_bytes`` in code."""
-    file_size_bytes: int | None = Field(default=None, alias="fileSizeBytes")
-    """File size limit in bytes. ``None`` on older servers."""
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """Largest file size the plan accepts, in bytes. The value is 0 when the plan sets no
+    file size limit."""
 
 
 class SubmissionLimits(BaseModel):
@@ -96,14 +95,10 @@ class PlanInfo(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     plan_name: str = Field(alias="planName")
-    start_time: str = Field(alias="startTime")
-    """Display text. Read ``starts_at`` in code."""
-    end_time: str = Field(alias="endTime")
-    """Display text. Read ``ends_at`` in code."""
     starts_at: datetime | None = Field(default=None, alias="startsAt")
-    """Start of the plan. ``None`` when there is no time and on older servers."""
+    """Start of the plan. ``None`` when the plan stores no start time."""
     ends_at: datetime | None = Field(default=None, alias="endsAt")
-    """End of the plan. ``None`` when the plan does not end and on older servers."""
+    """End of the plan. ``None`` when the plan does not end."""
     subs_time: str = Field(alias="subsTime")
     file_limits: FileLimits = Field(alias="fileLimits")
     submission_limits: SubmissionLimits = Field(alias="submissionLimits")
@@ -116,14 +111,10 @@ class ModuleInfo(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     module_name: str = Field(alias="moduleName")
-    start_time: str = Field(alias="startTime")
-    """Display text. Read ``starts_at`` in code."""
-    end_time: str = Field(alias="endTime")
-    """Display text. Read ``ends_at`` in code."""
     starts_at: datetime | None = Field(default=None, alias="startsAt")
-    """Start of the module. ``None`` when there is no time and on older servers."""
+    """Start of the module. ``None`` when the module stores no start time."""
     ends_at: datetime | None = Field(default=None, alias="endsAt")
-    """End of the module. ``None`` when the module does not end and on older servers."""
+    """End of the module. ``None`` when the module does not end."""
 
 
 class UserInfo(BaseModel):

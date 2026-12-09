@@ -182,7 +182,7 @@ class RunJavaOutput(BaseModel):
     text: str
     """The full stored console text. The sandbox worker stores only the start of a long
     output; ``truncated`` tells if it did."""
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """The number of bytes the program wrote."""
     truncated: bool
 

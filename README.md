@@ -158,7 +158,7 @@ if detail.score_breakdown is not None:
   run together. `get_verdict()` describes the behaviour run alone.
 - `dynamic_verdict` (also on `get_overview_summary()`) is the verdict of the behaviour run
   alone: `level`, `score`, `summary` and `run_notes`. It is `None` until the run is published.
-- The detail response also carries `overview.duration`, `file.history` (other names of the
+- The detail response also carries `overview.duration_seconds`, `file.history` (other names of the
   same sample), `reports[].metafields` (the analysis options: each key maps to a `value` and a
   `label`), `reports[].region`, `tags[].author` and `dynamic_skipped`. Option values are slugs,
   for example `heavy`, `linux_light`, `tr` and `desktop`.
@@ -296,7 +296,8 @@ print(tls.revision, tls.data)
   can change; use `id` and `source` in automation. `snapshot.aggregation` holds
   `high_score`, `heuristic_score` and `exempt_score`.
 - `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, revision=None,
-  scored_at=None)` returns one evidence item. When `revision` or `scored_at` is `None`, the SDK
+  scored_at=None)` returns one evidence item. `scored_at` is a `datetime`; the SDK sends it in
+  UTC with milliseconds. When `revision` or `scored_at` is `None`, the SDK
   reads the explanation first and uses the snapshot values. `state` is `"unavailable"` when
   the selector is not current: read the explanation again. An unknown indicator or reference
   raises `NotFoundError` (`URL_SCORE_EVIDENCE_NOT_FOUND`).
@@ -336,7 +337,7 @@ page. The list is empty when the browser downloaded nothing.
 
 ```python
 for item in report.downloaded_files:
-    print(item.filename, item.state, item.detected_type, item.size, item.received_bytes)
+    print(item.filename, item.state, item.detected_type, item.size_bytes, item.received_bytes)
     if item.state != "completed" or item.artifact_id is None:
         continue
     # The ZIP has the password "infected". It needs the downloadSample plan permission.
@@ -349,7 +350,7 @@ for item in report.downloaded_files:
 
 `state` is one of:
 
-- `completed`: the bytes are stored. `artifact_id`, `sha256`, `size` and `detected_type` are
+- `completed`: the bytes are stored. `artifact_id`, `sha256`, `size_bytes` and `detected_type` are
   set.
 - `canceled`: the browser canceled the download.
 - `too_large`: a limit stopped the download. `limit_reason` is `too_large`,
@@ -571,7 +572,7 @@ live VNC view and the WebSocket link that the web app opens (Threat.Zone v3.9.6 
 session = client.get_dynamic_session(submission.uuid)  # poll while the run is in progress
 if session.state == "running" and session.link is not None:
     open_vnc_viewer(session.link)  # your RFB-over-WebSocket client; the link is a secret
-print(session.vnc_available, session.expires_at)  # expires_at: Unix ms of the analysis end
+print(session.vnc_available, session.expires_at)  # expires_at: datetime of the analysis end
 ```
 
 - Only the user who submitted the file and the admins of its workspace get `link`. Every

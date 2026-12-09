@@ -48,7 +48,8 @@ class KillchainProcess(BaseModel):
     method: str | None = None
     """Method that created the process (for example ``NtCreateUserProcess``)."""
     work_dir: str | None = Field(default=None, alias="workDir")
-    """Working directory at process start. The same value as ``Process.cwd``."""
+    """Working directory at process start. The same value as ``Process.cwd``. ``None`` when the
+    sandbox did not capture it."""
     timestamp: float | None = None
     """Process start time in unix seconds. The value can have a fraction. ``None`` when the
     sandbox did not record it."""
@@ -69,7 +70,8 @@ class KillchainDumpFile(BaseModel):
     ``4712_wannaCry.exe_0x7548e000-0x7548f000.bin``. It is not a path in the analysis
     machine."""
     sha256: str | None = None
-    file_size: int | None = Field(default=None, alias="fileSize")
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     timestamp: float | None = None
     """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
@@ -90,7 +92,8 @@ class KillchainDroppedFile(BaseModel):
     path: str
     """Path of the file in the analysis machine."""
     sha256: str | None = None
-    file_size: int | None = Field(default=None, alias="fileSize")
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """Size of the stored file in bytes."""
     timestamp: float | None = None
     """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
@@ -104,10 +107,9 @@ class KillchainDroppedFile(BaseModel):
     retention: KillchainFileRetention | None = None
     """Retention state of the file bytes. ``None`` on V1 reports."""
     retention_detail: str | None = Field(default=None, alias="retentionDetail")
-    guest_size: int | None = Field(default=None, alias="guestSize")
-    """Size of the file in the analysis machine when the sandbox kept only part of it or none
-    of it; ``sha256`` is then ``None``. ``None`` for every other file and on older
-    servers."""
+    guest_size_bytes: int | None = Field(default=None, alias="guestSizeBytes")
+    """Size of the file in bytes in the analysis machine when the sandbox kept only part of it
+    or none of it; ``sha256`` is then ``None``. ``None`` for every other file."""
     pid_gen: int | None = Field(default=None, alias="pidGen")
     """Incarnation number of the writing process. ``None`` on V1 reports."""
     event_seq: int | None = Field(default=None, alias="eventSeq")

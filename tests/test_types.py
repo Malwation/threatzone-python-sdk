@@ -184,7 +184,7 @@ class TestCommonTypes:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
+                "sizeBytes": 1024,
                 "extension": ".exe",
                 "mimetype": "application/octet-stream",
                 "isMimetypeChecked": True,
@@ -198,7 +198,7 @@ class TestCommonTypes:
     def test_file_info_round_trip(self) -> None:
         payload: dict[str, Any] = {
             "name": "x.exe",
-            "size": 1024,
+            "sizeBytes": 1024,
             "extension": ".exe",
             "mimetype": "application/octet-stream",
             "isMimetypeChecked": False,
@@ -288,7 +288,7 @@ class TestCommonTypes:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
+                "sizeBytes": 1024,
                 "extension": "exe",
                 "mimetype": "application/octet-stream",
                 "isMimetypeChecked": True,
@@ -301,17 +301,20 @@ class TestCommonTypes:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
+                "sizeBytes": 1024,
                 "extension": "exe",
                 "mimetype": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload", "url": None},
-                "history": {"filenames": ["x.exe", "y.exe"], "lastReceivedAt": 1718447400000},
+                "history": {
+                    "filenames": ["x.exe", "y.exe"],
+                    "lastReceivedAt": "2024-06-15T10:30:00.000Z",
+                },
             }
         )
         assert info.history is not None
         assert info.history.filenames == ["x.exe", "y.exe"]
-        assert info.history.last_received_at == 1718447400000
+        assert info.history.last_received_at == datetime(2024, 6, 15, 10, 30, tzinfo=timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -337,7 +340,7 @@ class TestSubmissionTypes:
         sub = Submission.model_validate(sample_submission)
         assert sub.score == 78.5
         assert sub.family == "Sheetrat"
-        assert sub.reports[0].duration == 0.2
+        assert sub.reports[0].duration_seconds == 0.2
 
     def test_submission_overview(self, sample_submission_overview: dict[str, Any]) -> None:
         ov = SubmissionOverview.model_validate(sample_submission_overview)
@@ -393,7 +396,7 @@ class TestSubmissionTypes:
     def test_submission_from_an_older_server(self, sample_submission: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission)
         assert sub.score_breakdown is None
-        assert sub.overview.duration is None
+        assert sub.overview.duration_seconds is None
         assert sub.file is not None
         assert sub.file.history is None
         assert all(report.metafields == {} for report in sub.reports)
@@ -401,11 +404,13 @@ class TestSubmissionTypes:
 
     def test_submission_detail_fields(self, sample_submission_detail: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission_detail)
-        assert sub.overview.duration == 42.7
+        assert sub.overview.duration_seconds == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
         assert sub.file.history.filenames == ["test.exe", "invoice.exe"]
-        assert sub.file.history.last_received_at == 1718447400000
+        assert sub.file.history.last_received_at == datetime(
+            2024, 6, 15, 10, 30, tzinfo=timezone.utc
+        )
         assert sub.reports[0].metafields["work_path"].value == "desktop"
         assert sub.reports[0].metafields["dump_collector"].label == "Enabled"
         assert sub.reports[1].metafields == {}
@@ -1145,7 +1150,7 @@ class TestKillchainTypes:
         dump = region.dumps[0]
         assert isinstance(dump, KillchainDumpFile)
         assert dump.file_name == "C:\\dumps\\2244_0x400000.dmp"
-        assert dump.file_size == 4096
+        assert dump.size_bytes == 4096
         assert dump.analysis_status == "not_analyzed"
 
     def test_v1_killchain_has_null_v2_fields(self, sample_killchain_v1: dict[str, Any]) -> None:
@@ -1276,9 +1281,9 @@ class TestCdrTypes:
         assert resp.removed == ["macro1"]
         assert resp.sanitized_file_info is not None
         assert resp.sanitized_file_info.file_type == "PDF"
-        assert resp.sanitized_file_info.file_size == 1024
+        assert resp.sanitized_file_info.size_bytes == 1024
         assert resp.sanitized_file_info.details[0].action == "removed"
-        assert resp.elapsed_time == "00:00:43"
+        assert resp.elapsed_seconds == 43.0
         assert "metafields" not in type(resp).model_fields
 
     def test_cdr_detail_data_as_a_string_list(self, sample_cdr_response: dict[str, Any]) -> None:
@@ -1353,7 +1358,7 @@ class TestStaticScanTypes:
         assert resp.strings is not None
         assert resp.strings.total_count == 1234
         assert resp.die_results[0].name == "PE"
-        assert resp.analysis_time == "00:00:02"
+        assert resp.analysis_time_seconds == 2.0
         assert "metafields" not in type(resp).model_fields
         assert resp.model_extra is not None
         assert resp.model_extra["peExeSections"][0]["name"] == ".text"
@@ -1390,7 +1395,7 @@ class TestStaticScanTypes:
         assert embedded.mime_type == "application/x-dosexec"
         assert embedded.extension == ".exe"
         assert embedded.identity == "{3F5A2B10-6C1D-4E7A-9B8C-0D1E2F3A4B5C}"
-        assert embedded.filesize == "204800"
+        assert embedded.size_bytes == 204800
         assert embedded.entropy == 7.42
         assert embedded.last_modified_time == "2024-01-01T00:00:00Z"
         assert embedded.embedded_file_name == "click_me.exe"
@@ -1404,7 +1409,7 @@ class TestStaticScanTypes:
         sample_static_scan_onenote_response["oneNoteEmbeddedFiles"] = [
             {
                 "name": "a.exe",
-                "size": 1,
+                "sizeBytes": 1,
                 "type": "PE32",
                 "md5": "1" * 32,
                 "sha1": "2" * 40,
@@ -1486,8 +1491,9 @@ class TestStringFactsTypes:
 class TestSignatureCheckTypes:
     def test_signature_check_result(self, sample_signature_check_response: dict[str, Any]) -> None:
         result = SignatureCheckResult.model_validate(sample_signature_check_response["items"][0])
-        assert result.artifact == "art-1"
-        assert result.data["signed"] is True
+        assert result.artifact_id == "art-1"
+        assert (result.data.signed, result.data.verified) == (True, True)
+        assert result.data.publisher == "Microsoft Corporation"
 
     def test_signature_check_response(
         self, sample_signature_check_response: dict[str, Any]
@@ -1682,9 +1688,9 @@ class TestUrlAnalysisSessionTypes:
         assert session.queue_position is None
         assert session.vnc_available is True
         assert session.report_available is False
-        assert session.started_at == 1756288800000
-        assert session.ready_at == 1756288805000
-        assert session.expires_at == 1756288920000
+        assert session.started_at == datetime(2025, 8, 27, 10, 0, tzinfo=timezone.utc)
+        assert session.ready_at == datetime(2025, 8, 27, 10, 0, 5, tzinfo=timezone.utc)
+        assert session.expires_at == datetime(2025, 8, 27, 10, 2, tzinfo=timezone.utc)
         assert session.finished_at is None
         assert session.failure_code is None
         assert session.extensions_used == 0
@@ -1711,16 +1717,16 @@ class TestUrlAnalysisSessionTypes:
                 "state": "queued",
                 "queuePosition": 2,
                 "queueReason": "workspace_queue",
-                "stopRequestedAt": 1756288860000,
+                "stopRequestedAt": "2025-08-27T10:01:00.000Z",
             }
         )
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
         assert session.queue_reason == "workspace_queue"
         assert session.queue_position == 2
-        assert session.stop_requested_at == 1756288860000
+        assert session.stop_requested_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         dumped = session.model_dump(by_alias=True)
         assert dumped["queueReason"] == "workspace_queue"
-        assert dumped["stopRequestedAt"] == 1756288860000
+        assert dumped["stopRequestedAt"] == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
 
     def test_url_analysis_session_accepts_a_new_queue_reason(
         self, url_analysis_session_payload: dict[str, Any]
@@ -1733,11 +1739,11 @@ class TestUrlAnalysisSessionTypes:
         stop = UrlAnalysisSessionStop.model_validate(
             {
                 "message": "Interactive browser session stop requested",
-                "expiresAt": 1756288860000,
+                "expiresAt": "2025-08-27T10:01:00.000Z",
                 "alreadyEnding": False,
             }
         )
-        assert stop.expires_at == 1756288860000
+        assert stop.expires_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         assert stop.already_ending is False
         assert stop.model_dump(by_alias=True)["alreadyEnding"] is False
 
@@ -1805,7 +1811,7 @@ class TestUrlAnalysisIndicatorsTypes:
         snapshot = result.snapshot
         assert snapshot is not None
         assert snapshot.revision == "5399f1191fe095d5a431c9606018bb3d"
-        assert snapshot.scored_at == "2026-10-01T09:30:00.000Z"
+        assert snapshot.scored_at == datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc)
         assert snapshot.browser_snapshot is not None
         assert snapshot.browser_snapshot.manifest_hash.startswith("9f2c")
         indicator = snapshot.indicators[0]
@@ -1864,7 +1870,11 @@ class TestUrlAnalysisIndicatorsTypes:
         )
         assert dumped["snapshot"]["revision"] == "5399f1191fe095d5a431c9606018bb3d"
         assert dumped["snapshot"]["verdictAdjustments"][0]["from"] == "malicious"
-        assert dumped == url_analysis_indicators_payload
+        snapshot = url_analysis_indicators_payload["snapshot"]
+        assert dumped == {
+            **url_analysis_indicators_payload,
+            "snapshot": {**snapshot, "scoredAt": datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc)},
+        }
 
     def test_evidence(self, url_analysis_evidence_payload: dict[str, Any]) -> None:
         evidence = UrlAnalysisIndicatorEvidence.model_validate(url_analysis_evidence_payload)
@@ -1882,7 +1892,7 @@ class TestUrlAnalysisIndicatorsTypes:
         section = UrlAnalysisBrowserSection.model_validate(url_analysis_browser_section_payload)
         assert section.section == "tls"
         assert section.revision.startswith("9f2c")
-        assert section.updated_at == 1760000000000
+        assert section.updated_at == datetime(2025, 10, 9, 8, 53, 20, tzinfo=timezone.utc)
         assert section.data["tls"]["protocol"] == "TLS 1.3"
 
     def test_browser_section_keeps_an_unknown_section_name(
@@ -1995,13 +2005,13 @@ class TestMeTypes:
     def test_plan_info(self, sample_user_info: dict[str, Any]) -> None:
         plan = PlanInfo.model_validate(sample_user_info["plan"])
         assert plan.plan_name == "Professional"
-        assert plan.file_limits.file_size == "100 MB"
+        assert plan.file_limits.size_bytes == 104857600
         assert plan.submission_limits.api_limit == 1000
 
     def test_module_info(self, sample_user_info: dict[str, Any]) -> None:
         m = ModuleInfo.model_validate(sample_user_info["modules"][0])
         assert m.module_name == "cdr"
-        assert m.end_time == "Unlimited"
+        assert m.ends_at is None
 
     def test_user_info(self, sample_user_info: dict[str, Any]) -> None:
         user = UserInfo.model_validate(sample_user_info)
@@ -2068,8 +2078,8 @@ class TestNetworkConfigs:
         assert item.type == "proxy"
         assert item.port == 1080
         assert item.has_config_file is False
-        assert item.created_at == "2026-06-01T00:00:00.000Z"
-        assert item.updated_at == "2026-06-01T00:00:00.000Z"
+        assert item.created_at == datetime(2026, 6, 1, tzinfo=timezone.utc)
+        assert item.updated_at == datetime(2026, 6, 1, tzinfo=timezone.utc)
 
     def test_network_config_list_response(self, sample_network_config: dict[str, Any]) -> None:
         response = NetworkConfigListResponse.model_validate(
@@ -3035,7 +3045,7 @@ class TestRunNotesTypes:
         java = notes.java_output
         assert isinstance(java, RunJavaOutput)
         assert "123456:AAH-secret-value" in java.text
-        assert java.size == 120
+        assert java.size_bytes == 120
         assert java.truncated is False
         cut_short = notes.analysis_cut_short
         assert cut_short is not None
@@ -3126,7 +3136,7 @@ _DOWNLOADED_FILE: dict[str, Any] = {
     "filename": "invoice.exe",
     "detectedType": "exe",
     "mimeType": "application/vnd.microsoft.portable-executable",
-    "size": 123456,
+    "sizeBytes": 123456,
     "receivedBytes": None,
     "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
     "sourceUrl": "https://phish.example.com/download/invoice.exe",
@@ -3153,13 +3163,13 @@ class TestUrlAnalysisDownloadedFiles:
             "artifactId": None,
             "detectedType": None,
             "mimeType": None,
-            "size": None,
+            "sizeBytes": None,
             "sha256": None,
             "receivedBytes": 4096,
             "state": "incomplete",
         }
         item = UrlAnalysisDownloadedFile.model_validate(payload)
-        assert (item.artifact_id, item.size, item.sha256) == (None, None, None)
+        assert (item.artifact_id, item.size_bytes, item.sha256) == (None, None, None)
         assert item.received_bytes == 4096
 
     def test_too_large_file_has_a_limit_reason(self) -> None:
@@ -3285,7 +3295,7 @@ class TestUrlDownloadTypes:
                 "filename": "setup.exe",
                 "detectedType": "exe",
                 "mimetype": "application/vnd.microsoft.portable-executable",
-                "size": 123456,
+                "sizeBytes": 123456,
                 "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "finalUrl": "https://cdn.example.com/setup.exe",
                 "tlsError": "CERT_HAS_EXPIRED",
@@ -3552,7 +3562,7 @@ class TestPublicApi395Fields:
                     "sha512": None,
                     "names": ["loader.exe"],
                     "writtenTo": ["C:\\\\Users\\\\admin\\\\loader.exe"],
-                    "size": 48640,
+                    "sizeBytes": 48640,
                     "class": "program",
                     "artifactId": None,
                 },
@@ -3633,7 +3643,7 @@ class TestPublicApi395Fields:
 
     def test_media_metafield_packet_and_version_fields(self) -> None:
         media = MediaFile.model_validate(
-            {"id": "s.png", "name": "s.png", "kind": "screenshot", "size": None}
+            {"id": "s.png", "name": "s.png", "kind": "screenshot", "sizeBytes": None}
         )
         assert media.download_link is None
         option = MetafieldOption.model_validate(
@@ -3681,16 +3691,16 @@ class TestPublicApi396Fields:
                 "state": "running",
                 "vncAvailable": True,
                 "link": "wss://gateway.example/cloudvnc?token=3f1c2d3e",
-                "expiresAt": 1756200600000,
+                "expiresAt": "2025-08-26T09:30:00.000Z",
             }
         )
         assert session.state == "running"
         assert session.vnc_available is True
         assert session.link == "wss://gateway.example/cloudvnc?token=3f1c2d3e"
-        assert session.expires_at == 1756200600000
+        assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
         dumped = session.model_dump(by_alias=True)
         assert dumped["vncAvailable"] is True
-        assert dumped["expiresAt"] == 1756200600000
+        assert dumped["expiresAt"] == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
 
     def test_dynamic_session_without_access_or_run(self) -> None:
         no_access = DynamicSession.model_validate(

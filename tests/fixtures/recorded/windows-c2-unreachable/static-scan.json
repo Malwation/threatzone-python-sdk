@@ -12,7 +12,7 @@
   "mime_type": "redacted",
   "file_type": "redacted",
   "entropy": 6.73,
-  "filesize": "redacted",
+  "sizeBytes": null,
   "realFilename": null,
   "realSha256": null
  },
@@ -51,7 +51,7 @@
    "version": null
   }
  ],
- "analysisTime": "redacted",
+ "analysisTimeSeconds": null,
  "peExeInfo": {
   "checksum": true,
   "has_overlay": false,

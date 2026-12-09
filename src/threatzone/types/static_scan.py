@@ -46,7 +46,8 @@ class StaticScanFileInfo(BaseModel):
     mime_type: str | None = None
     file_type: str | None = None
     entropy: float | None = None
-    filesize: str | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     real_filename: str | None = Field(default=None, alias="realFilename")
     real_sha256: str | None = Field(default=None, alias="realSha256")
 
@@ -57,7 +58,8 @@ class StaticScanOneNoteEmbeddedFile(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     name: str | None = None
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """Size of the embedded file in bytes."""
     type: str | None = None
     md5: str | None = None
     sha1: str | None = None
@@ -68,7 +70,6 @@ class StaticScanOneNoteEmbeddedFile(BaseModel):
     mime_type: str | None = Field(default=None, alias="mimeType")
     extension: str | None = None
     identity: str | None = None
-    filesize: str | None = None
     entropy: float | None = None
     last_modified_time: str | None = Field(default=None, alias="lastModifiedTime")
     embedded_file_name: str | None = Field(default=None, alias="embeddedFileName")
@@ -113,7 +114,8 @@ class StaticScanResponse(BaseModel):
     file_info: StaticScanFileInfo | None = Field(default=None, alias="fileInfo")
     strings: StaticScanStrings | None = None
     die_results: list[StaticScanDieResult] = Field(default_factory=list, alias="dieResults")
-    analysis_time: str | None = Field(default=None, alias="analysisTime")
+    analysis_time_seconds: float | None = Field(default=None, alias="analysisTimeSeconds")
+    """Static analysis run time in seconds. ``None`` when the engine did not report it."""
 
     @property
     def one_note_embedded_files(self) -> list[StaticScanOneNoteEmbeddedFile] | None:

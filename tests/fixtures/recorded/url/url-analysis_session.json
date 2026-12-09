@@ -6,10 +6,10 @@
  "queueReason": null,
  "vncAvailable": false,
  "reportAvailable": true,
- "startedAt": 1795015236399,
- "readyAt": 1795015251046,
- "expiresAt": 1795015431046,
- "finishedAt": 1795015440886,
+ "startedAt": "2026-11-18T15:20:36.399Z",
+ "readyAt": "2026-11-18T15:20:51.046Z",
+ "expiresAt": "2026-11-18T15:23:51.046Z",
+ "finishedAt": "2026-11-18T15:24:00.886Z",
  "failureCode": null,
  "extensionsUsed": 0,
  "extensionsMax": 3,
@@ -29,7 +29,7 @@
    "source": "admin_default"
   }
  },
- "recordingStartedAt": 1795015251796,
+ "recordingStartedAt": "2026-11-18T15:20:51.796Z",
  "link": null,
  "expired": true
 }

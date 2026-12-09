@@ -99,7 +99,7 @@ class UrlDownloadSubmission(SubmissionCreated):
     """Content-detected file extension. ``None`` when detection found none."""
     mimetype: str
     """Content-detected MIME type."""
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Size of the fetched file in bytes."""
     final_url: str = Field(alias="finalUrl")
     """URL after the redirects."""
@@ -127,11 +127,10 @@ class SubmissionOverview(BaseModel):
 
     status: SubmissionReportStatus
     jobs: SubmissionOverviewJobs | None = None
-    duration: float | None = None
-    """Longest report run time in seconds (the largest ``reports[].duration``).
+    duration_seconds: float | None = Field(default=None, alias="durationSeconds")
+    """Longest report run time in seconds (the largest ``reports[].duration_seconds``).
 
-    Only ``get_submission()`` sends it. ``None`` when no report has finished and
-    on older servers.
+    Only ``get_submission()`` sends it. ``None`` when no report has finished.
     """
 
 
@@ -211,7 +210,8 @@ class SubmissionListItem(BaseModel):
     tags: list[Tag]
     reports: list[ReportStatus]
     mimetype: str | None = None
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes. ``None`` for a URL submission."""
     hashes: Hashes | None = None
     ai_report: SubmissionAiReportBrief | None = Field(default=None, alias="aiReport")
     """State of the AI report. ``None`` when the submission has no AI report."""

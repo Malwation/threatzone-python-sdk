@@ -119,7 +119,7 @@
         "writtenTo": [
           "C:\\Users\\admin\\AppData\\Roaming\\loader.exe"
         ],
-        "size": 48640,
+        "sizeBytes": 48640,
         "class": "executed",
         "artifactId": "6553f1c0e4b0a1a2b3c4d5e7"
       },

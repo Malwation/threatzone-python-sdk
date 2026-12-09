@@ -23,6 +23,9 @@ IDs are not in order."""
 BehaviourFacetField = Literal["operation", "type", "processName", "function", "subject"] | str
 """Event field that ``get_behaviour_facets()`` counts values of."""
 
+BehaviourExitStatus = Literal["succeeded", "failed", "signalled", "unknown"] | str
+"""How a process ended. ``failed`` carries a non-zero ``exit_code``."""
+
 BehaviourFieldFilterKey = (
     Literal[
         "path",
@@ -128,8 +131,11 @@ class BehaviourExit(BaseModel):
 
     process_id: int = Field(alias="processId")
     event_id: int = Field(alias="eventId")
-    status: str | None = None
-    """The status detail of the exit event. ``None`` when the event has none."""
+    status: BehaviourExitStatus | None = None
+    """How the process ended. ``None`` when the event has no status."""
+    exit_code: int | None = Field(default=None, alias="exitCode")
+    """Exit code of the process. ``None`` when the process was signalled or the code is not
+    known."""
 
 
 class BehaviourSummary(BaseModel):

@@ -29,7 +29,8 @@ class EmlAnalysisAttachment(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     filename: str
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """Attachment size in bytes."""
     extension: str
     mime_type: str
     hash: dict[str, str]

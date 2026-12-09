@@ -90,6 +90,7 @@ class Process(BaseModel):
     name: str | None = None
     cmd: str | None = None
     cwd: str | None = None
+    """Working directory at process start. ``None`` when the sandbox did not capture it."""
     image: str | None = None
     """Full path of the process image as the sandbox observed it."""
     method: str | None = None
@@ -128,8 +129,7 @@ class ProcessTreeNode(BaseModel):
     name: str | None = None
     cmd: str | None = None
     cwd: str | None = None
-    """Working directory at process start. ``None`` when the sandbox did not capture it and on
-    older servers."""
+    """Working directory at process start. ``None`` when the sandbox did not capture it."""
     children: list[ProcessTreeNode]
 
 

@@ -20,7 +20,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "suspicious",
-   "duration": 133.9,
+   "durationSeconds": 133.9,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -78,7 +78,7 @@
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "duration": 13.2,
+   "durationSeconds": 13.2,
    "format": "exe",
    "score": 55,
    "metafields": null
@@ -93,7 +93,7 @@
    "skipped": 0,
    "finished": 5
   },
-  "duration": 133.9
+  "durationSeconds": 133.9
  },
  "indicators": {
   "levels": {
@@ -120,7 +120,7 @@
  },
  "file": {
   "name": "redacted",
-  "size": 1677312,
+  "sizeBytes": 1677312,
   "extension": "exe",
   "declaredExtension": "exe",
   "realExtension": "exe",
