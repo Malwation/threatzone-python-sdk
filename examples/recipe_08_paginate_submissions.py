@@ -28,9 +28,7 @@ def main(client: ThreatZone, page: int, page_size: int) -> PaginatedSubmissions:
         f"  more={response.next is not None}"
     )
     for item in response.items:
-        print(
-            f"  {item.uuid}  {item.level:<10}  {item.filename or '-'}"
-        )
+        print(f"  {item.uuid}  {item.level:<10}  {item.filename or '-'}")
     return response
 
 

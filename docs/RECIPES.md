@@ -41,18 +41,13 @@ from pathlib import Path
 
 from threatzone import (
     AnalysisTimeoutError,
-    BadRequestError,
     ReportUnavailableError,
     ThreatZone,
 )
 from threatzone.types import IoC
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
-    try:
-        return list(client.iter_iocs(uuid, tier="ioc"))
-    except BadRequestError:
-        # Servers before IoC tiers reject tier; every row they return is an indicator.
-        return list(client.iter_iocs(uuid))
+    return list(client.iter_iocs(uuid, tier="ioc"))
 
 def submit_and_wait(sample: Path) -> None:
     with ThreatZone() as client:
@@ -126,9 +121,7 @@ The default set of `get_iocs()` is the report set (`tier="ioc"` and `group="file
   differ.
 - Show the `text` of a run note. `note.code` is a stable code for automation.
 - `in_verdict_chain` marks the detections that decided the verdict. `tier="ioc"` leaves out
-  the values that only strings found in the files hold; those are never exported. Servers
-  before the release that adds IoC tiers reject `tier` with `BadRequestError`, so
-  `get_indicator_iocs()` then reads the list without it.
+  the values that only strings found in the files hold; those are never exported.
 - Use `create_static_submission()` for static-only analysis, `create_cdr_submission()` for
   CDR sanitization, and `create_open_in_browser_submission(url=...)` for
   URL + browser dynamic analysis.
@@ -305,8 +298,7 @@ download_artifacts(
 
 **Notes.**
 
-- `artifact.hashes.sha256` is the canonical SHA-256 &mdash; the legacy flat
-  `artifact.sha256` field is gone.
+- `artifact.hashes.sha256` is the SHA-256 of the artifact.
 - `DownloadResponse` is a context manager; always use `with` so the underlying HTTP stream
   is closed on every path, including exceptions.
 - Very large artifacts stream in 64KB chunks (no buffering in memory). Use
@@ -345,7 +337,6 @@ find_by_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
   instead &mdash; it shares the same workspace scoping but supports pagination.
 - `search_by_sha256()` returns one page as `ListEnvelope[SubmissionListItem]`. Read the rows from
   `matches.items`. Pass `page=` and `page_size=` for the other pages.
-- The legacy `search_by_hash()` method has been **removed**. Use `search_by_sha256()`.
 
 ---
 
@@ -399,8 +390,7 @@ for row in export_network_iocs("00000000-0000-0000-0000-000000000000"):
 
 **Notes.**
 
-- The HTTP endpoint no longer returns method, URL, or headers &mdash; only
-  `host`, `ip`, `port`, `country`. If you need raw payloads, download the PCAP via
+- The HTTP request list returns only `host`, `ip`, `port` and `country`. If you need raw payloads, download the PCAP via
   `client.download_pcap(uuid)` and inspect it in Wireshark or Zeek.
 - The `iter_*` methods yield every row. The `get_*` network lists return one page as
   `ListEnvelope[Row]`: read the rows from `.items`, and set the window with `page_size`
@@ -567,8 +557,7 @@ with ThreatZone() as client:
 **Notes.**
 
 - `APIError.code` is the machine-readable discriminator. It's one of the values
-  in the `ApiErrorCode` literal union in `threatzone.types.errors`, or a code that a newer
-  server adds. Every code is stable across releases; the `message` is not. `code` is `None`
+  in the `ApiErrorCode` literal union in `threatzone.types.errors`, or a code that the server adds later. Every code is stable across releases; the `message` is not. `code` is `None`
   only when the response has no JSON error body, for example a proxy error page.
 - `PaymentRequiredError` (402) has the code `WORKSPACE_INACTIVE`. `PermissionDeniedError`
   (403) has `FORBIDDEN`, `PLAN_API_ACCESS_DENIED` or `LICENSE_INVALID`.
@@ -847,6 +836,8 @@ async with AsyncThreatZone(api_key="...") as client:
     )
 ```
 
+See [`examples/recipe_13_dynamic_mimetype_check.py`](../examples/recipe_13_dynamic_mimetype_check.py).
+
 ---
 
 ### 14. Auto-select sandbox environment
@@ -868,9 +859,9 @@ with ThreatZone(api_key="<your-api-key>") as client:
 
 **Notes.**
 
-- Since Threat.Zone v3.9.5 the server auto-selects by default, so `True` is needed only on
-  older servers. Pass `auto_select_environment=False` to always start from the plan's
-  default OS. The SDK leaves the field out when you pass nothing.
+- The server auto-selects the environment by default. Pass `auto_select_environment=False`
+  to always start from the default OS of the plan. The SDK leaves the field out when you
+  pass nothing.
 - When no environment of the plan can run the file, the server accepts it for static
   analysis only: `submission.dynamic_skipped` names the `platform` it needs.
 - If you also pass `environment="w10_x64"`, the explicit choice wins and the auto flag
@@ -879,6 +870,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
   because the file type is unrecognised.
 - `create_open_in_browser_submission()` has no `auto_select_environment`: it has no file to
   route on, so it uses the `open_in_browser` OS of the plan unless you pass `environment`.
+- See [`examples/recipe_14_auto_select_environment.py`](../examples/recipe_14_auto_select_environment.py).
 
 ---
 
@@ -917,6 +909,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
   when the browser session ended; `received_bytes` tells how far it got.
 - `analyze_artifact()` takes the same options as `create_sandbox_submission()` and counts
   against the submission quota. The new submission has the URL submission as its parent.
+- See [`examples/recipe_15_analyze_downloaded_files.py`](../examples/recipe_15_analyze_downloaded_files.py).
 
 ---
 
@@ -959,14 +952,14 @@ with ThreatZone(api_key="<your-api-key>") as client:
 - `tls_error` is the certificate error code of the first TLS hop that failed verification,
   for example `CERT_HAS_EXPIRED`. The server still fetches the file.
 - The SDK never sends these `POST` requests again after a read or write timeout.
+- See [`examples/recipe_16_fetch_file_from_url.py`](../examples/recipe_16_fetch_file_from_url.py).
 
 ---
 
 ### 17. Watch the live sandbox view
 
 **Goal.** While the sandbox VM runs a file submission, get the WebSocket link of its live VNC
-view, the same view that the web app shows on the submission page. Needs Threat.Zone v3.9.6
-or later.
+view, the same view that the web app shows on the submission page.
 
 ```python
 import time
@@ -1002,5 +995,4 @@ with ThreatZone(api_key="<your-api-key>") as client:
 - `expires_at` can move later: Extend Time and Human Simulation lengthen the run.
 - A URL submission raises `ReportUnavailableError` with `code == "DYNAMIC_REPORT_UNAVAILABLE"`.
   Its live browser view is `get_url_analysis_session()`.
-- A server before v3.9.6 has no such route and raises `NotFoundError`.
 - See [`examples/recipe_17_live_sandbox_view.py`](../examples/recipe_17_live_sandbox_view.py).

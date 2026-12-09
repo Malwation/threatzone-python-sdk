@@ -45,8 +45,10 @@ client = ThreatZone(
 
 The `base_url` **must** include the `/public-api` suffix.
 
-The client verifies TLS certificates (`verify_ssl=True`, the default). For an on-premise
-server with a private CA, pass the CA bundle path:
+### TLS
+
+The client verifies TLS certificates by default (`verify_ssl=True`). For an on-premise
+server with a private CA, pass the path of the CA bundle:
 
 ```python
 client = ThreatZone(api_key="<your-api-key>", verify_ssl="/path/to/ca-bundle.pem")
@@ -70,6 +72,8 @@ anyone on the path can then read and change your traffic and your API key.
 
 `max_retries=0` turns retries off.
 
+### Idempotency
+
 Every call that creates a submission sends an `Idempotency-Key` header:
 `create_sandbox_submission()`, `create_static_submission()`, `create_cdr_submission()`,
 `create_url_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and
@@ -80,7 +84,8 @@ If the first request succeeded, the server returns its submission instead of cre
 one. While the first request still runs, the call raises `SubmissionInProgressError`. If the
 first request failed, the server runs the new one. A key sent again with a different request
 (another file, URL or option) raises `IdempotencyKeyReusedError` (`422 IDEMPOTENCY_KEY_REUSED`).
-`download_url()` creates no submission and sends no key.
+`download_url()` creates no submission and sends no key. The write actions (tags, private flag,
+delete, session extend and stop) send no key.
 
 ```python
 from threatzone import ConnectionError, InternalServerError, TimeoutError
@@ -93,7 +98,7 @@ except (TimeoutError, ConnectionError, InternalServerError) as error:
     )
 ```
 
-### Lists and pages
+### Pagination
 
 Every list route returns the envelope `{items, total, page, pageSize, next}`. The list models
 (for example `PaginatedSubmissions` and `IndicatorsResponse`) and `ListEnvelope[Row]` hold the
@@ -101,8 +106,9 @@ rows in `items`, and `total`, `page`, `page_size` and `next`. `next` is the path
 the next page, or `None` on the last page. Set the page size with `page_size=`. A response
 that is not an envelope raises `ThreatZoneError`.
 
-Each paged list has an `iter_*` method that follows `next` and yields every row. On
-`AsyncThreatZone` the `iter_*` methods are async generators:
+Each paged list has an `iter_*` method that follows `next` and yields every row. Each request
+asks for `page_size=100` unless you pass another value. On `AsyncThreatZone` the `iter_*`
+methods are async generators:
 
 ```python
 for indicator in client.iter_indicators(uuid, level="malicious", page_size=100):
@@ -134,8 +140,32 @@ print(f"Verdict: {completed.level}")
 print(f"MITRE techniques: {completed.mitre_techniques}")
 ```
 
-- Since Threat.Zone v3.9.5 the server routes the sample to a Windows / Linux / macOS / Android environment based on its detected type by default. Pass `auto_select_environment=False` to always start from the plan's default OS, or `True` to ask for it on an older server. See [recipe 14](./docs/RECIPES.md#14-auto-select-sandbox-environment).
+- The server routes the sample to a Windows, Linux, macOS or Android environment by its detected type. Pass `auto_select_environment=False` to always start from the default OS of the plan. See [recipe 14](./docs/RECIPES.md#14-auto-select-sandbox-environment).
 - When no environment of the plan can run the sample, the submission runs static analysis only and `created.dynamic_skipped` says why (`reason`, `platform`, `architecture`).
+
+### Waiting for results
+
+`wait_for_completion(uuid)` polls `get_submission()` until the result is final. The result is
+final when `finalized` is `True`, or `lifecycle` is `done` or `failed`. A `failed` submission is
+returned, not raised: read `lifecycle` on the result.
+
+```python
+from threatzone import AnalysisTimeoutError
+
+try:
+    final = client.wait_for_completion(submission.uuid)
+except AnalysisTimeoutError as error:
+    print(f"Still running after {error.elapsed:.0f} s: {error}")
+else:
+    print(final.lifecycle, final.level, final.score)
+```
+
+- The default `timeout` is the requested analysis time of the dynamic report (`timeout` option,
+  in seconds) plus 600 seconds. A submission without a dynamic report waits 600 seconds. Pass
+  `timeout=` to set your own deadline in seconds.
+- `poll_interval` sets the seconds between two checks (default 5).
+- A `lifecycle` value that the SDK does not know is not final until `finalized` is `True`.
+- `AnalysisTimeoutError` has `uuid` and `elapsed`. Its message has the last `lifecycle`.
 
 ### Score explanation
 
@@ -152,6 +182,8 @@ if detail.score_breakdown is not None:
         print(contributor.score, contributor.level, contributor.title)
 ```
 
+- `score: 0` with `level: unknown` means "not measured", not "clean". The levels are `unknown`,
+  `informative`, `benign`, `suspicious` and `malicious`, from the lowest to the highest priority.
 - A pure URL submission has `score=None` and `score_breakdown=None` until the final URL
   verdict.
 - `contributors[].title` is display text. The text can change between releases. Show it,
@@ -172,7 +204,7 @@ if detail.score_breakdown is not None:
   `text`.
 - For an archive, `file.entrypoint.file_limit_reached` is `True` when the archive held more
   files than the archive file limit, so only `analyzed_files` of its `total_files` files were
-  analyzed (Threat.Zone v3.9.6 or later; `None` on older submissions).
+  analyzed (`None` when the server does not report it).
 
 ### Filename canonicalisation (`dynamic_mimetype_check`)
 
@@ -258,7 +290,7 @@ scoring finishes. Read them after the report reaches `completed`. `risk_band` is
 `low`, `medium` or `high`. `privacy_risk_band` is `low`, `medium`, `high` or `critical`.
 
 `report.score_state` is `"scored"`, `"failed"` (scoring ran and failed, `threat_score` is
-`None`) or `"not_scored"` (an older report). `report.completeness.browser_collection_note`
+`None`) or `"not_scored"` (scoring did not run). `report.completeness.browser_collection_note`
 is a plain note on the browser evidence. `report.browser_snapshot.sections` lists the names
 for `get_url_analysis_browser_section()`. `report.threat_analysis.url_results` is the tree of
 checked URLs: the node with `parent_id=None` is the submitted URL and holds its per-source
@@ -315,7 +347,7 @@ print(tls.revision, tls.data)
   (`"observed"` or `"would_confirm"`), `label`, `value` and an optional `ref`. When `ref.id`
   is also in `indicator.evidence_refs`, read it with `get_url_analysis_indicator_evidence()`.
   `ref.label` and `evidence_refs[].label` are short display labels. The three fields are `None`
-  on older explanations.
+  when the server omits them.
 
 Media from the session:
 
@@ -427,14 +459,31 @@ The SDK never sends these `POST` requests again after a read or write timeout.
 
 ## Indicators and artifacts
 
-```python
-from threatzone import BadRequestError
+Every malware family of a submission is one item of `submission.families`. One file can hold
+more than one family. Example: an Android APK holds two configurations, one for Coper and one
+for Octo. The submission then has two families:
 
+```python
+for family in completed.families:
+    print(family.name, family.source, family.artifacts, family.rules)
+# Coper config_extractor [...] [...]
+# Octo config_extractor [...] [...]
+print(completed.family)  # Coper: the first family that a configuration named
+```
+
+`source` tells which engine named the family (`config_extractor` or `yara`). `artifacts` and
+`rules` are the evidence. `family` is the first family that a configuration named.
+`config_count` counts configurations, not families.
+
+Display text such as `title` can change between releases. Do not join rows on it. Join rows
+through artifact IDs: `artifact_index(uuid)` returns every artifact by `id`, and `Indicator.artifacts`,
+`YaraRule.artifacts`, `ExtractedConfig.artifacts` and `IoC.found_in` carry those IDs.
+
+```python
 uuid = completed.uuid
 
 for row in client.get_indicators(uuid).items:
-    # Windows V2 rows carry the acting process and the related events.
-    # These fields are None on legacy rows.
+    # Rows carry the acting process and the related events when the run recorded them.
     print(row.name, row.level, row.score, row.attack_codes, row.why_this_level)
     if row.actor is not None:
         print(row.actor.image, row.actor.pid, row.actor.pid_gen)
@@ -449,17 +498,12 @@ for row in client.get_indicators(uuid).items:
 for row in client.get_compact_indicators(uuid, in_verdict_chain=True).items:
     print(row.id, row.name, row.level, row.score)
 
-# tier="ioc" leaves out the values that only strings found in the files hold. Servers
-# before the release that adds IoC tiers reject tier; every row they return is an IoC.
-try:
-    iocs = client.get_iocs(uuid, tier="ioc").items
-except BadRequestError:
-    iocs = client.get_iocs(uuid).items
-for ioc in iocs:
+# tier="ioc" leaves out the values that only strings found in the files hold.
+for ioc in client.get_iocs(uuid, tier="ioc").items:
     print(ioc.type, ioc.value, ioc.ports)
 
 # The IoC rows of the report: grade, reasons and export state. A file is one item with
-# group="file". These parameters need Threat.Zone v3.9.0 or later.
+# group="file".
 for ioc in client.get_iocs(uuid, group="file", grade=["high", "medium"], sort="grade").items:
     print(ioc.id, ioc.type, ioc.value, ioc.grade, ioc.exported, [r.code for r in ioc.reasons])
 
@@ -571,7 +615,7 @@ token can send 30 heavy-route requests each minute; above the limit the call rai
 ## Live sandbox view
 
 While the sandbox VM runs a file submission, `get_dynamic_session()` returns the state of its
-live VNC view and the WebSocket link that the web app opens (Threat.Zone v3.9.6 or later).
+live VNC view and the WebSocket link that the web app opens.
 
 ```python
 session = client.get_dynamic_session(submission.uuid)  # poll while the run is in progress
@@ -683,8 +727,7 @@ for pair in client.get_http_request_packets(uuid, http_row.id).items:
 tcp_packets = client.get_tcp_connection_packets(uuid, page.items[0].id)  # also: UDP
 
 # The network map: endpoints in the Hosts order of the report (rank), with their priority
-# (grade), reasons and patterns; summary holds the Hosts counts. sort="default" gives the
-# order of servers before v3.9.0. Then the alerts and every flow of one host.
+# (grade), reasons and patterns; summary holds the Hosts counts. Then the alerts and every flow of one host.
 endpoints = client.get_network_endpoints(
     uuid, attribution=["sample", "sample_child"], group=["sample"]
 )
@@ -730,7 +773,7 @@ with client.download_html_report(uuid) as download:
 # PermissionDeniedError. The values are not masked.
 with client.download_iocs(uuid, format="csv") as download:
     download.save("iocs.csv")
-# The filters of the IoC table of the web UI (Threat.Zone v3.9.0 or later).
+# The filters of the IoC table of the web UI.
 with client.download_iocs(uuid, format="text", types=["domain", "url"], search="example") as d:
     d.save("domains.txt")
 
@@ -769,8 +812,8 @@ public_matches = client.search_by_sha256("<sha256>", scope="public")
 ## Verdict and run notes
 
 ```python
-# The Windows V2 verdict with its narrative and story, as the web report shows it.
-verdict = client.get_verdict(uuid)  # every field is None for a legacy report
+# The verdict with its narrative and story, as the web report shows it.
+verdict = client.get_verdict(uuid)  # a field is None when the run did not measure it
 print(verdict.level, verdict.score, verdict.summary)
 if verdict.story is not None:
     for step in verdict.story.steps:
@@ -787,6 +830,57 @@ for note in run.run_notes:
 `get_verdict()` and `get_run()` need a dynamic report; without it they raise
 `ReportUnavailableError`. The framework writes the verdict, story and note text. The text can
 change between releases: show it, do not parse it.
+
+## Write actions
+
+These calls change a submission or its live session. They use no submission quota, send no
+`Idempotency-Key` and are not retried after a read or write timeout, except `DELETE` calls.
+
+Tags, the private flag and delete work for the owner of the submission and for the admins of its
+workspace. Other callers get `PermissionDeniedError`.
+
+```python
+from threatzone import NotFoundError, TagLimitReachedError
+
+try:
+    tags = client.add_submission_tag(uuid, "campaign-7")
+except TagLimitReachedError:
+    print("The submission already has 3 user tags.")
+else:
+    print([tag.value for tag in tags.items])
+
+client.remove_submission_tag(uuid, "campaign-7")
+
+detail = client.set_submission_private(uuid, True)
+
+try:
+    client.delete_submission(uuid)
+except NotFoundError:
+    print("The submission is already deleted.")
+```
+
+- A submission holds at most 3 user tags. The fourth raises `TagLimitReachedError`
+  (`409 TAG_LIMIT_REACHED`). Both tag calls return `ListEnvelope[Tag]` with every tag.
+- `set_submission_private(uuid, private)` returns the `Submission`. A plan without private
+  submissions raises `PlanFeatureNotAllowedError`.
+- The SDK sends a `DELETE` again after a timeout. When the first call deleted the submission,
+  the retry raises `NotFoundError`. The submission is deleted in that case. The same holds
+  for `remove_submission_tag()`.
+- `extend_dynamic_session(uuid)`, `stop_dynamic_session(uuid)` and
+  `extend_url_analysis_session(uuid)` return `SessionState`: `state`, `expires_at`,
+  `remaining_seconds`, `extensions_used` and `extensions_max`. `state` is `stopped` after a stop.
+
+```python
+state = client.extend_dynamic_session(uuid)
+print(f"{state.extensions_used} of {state.extensions_max} extensions used")
+print(f"{state.remaining_seconds} s left, until {state.expires_at}")
+```
+
+- A session that is not running raises `ReportUnavailableError` with
+  `code == "SESSION_NOT_RUNNING"`. An extend past `extensions_max` raises it with
+  `code == "SESSION_EXTENSION_LIMIT_REACHED"`.
+- An extend call that times out can still have used an extension. Read `extensions_used` from
+  `get_dynamic_session()` or `get_url_analysis_session()` before you call again.
 
 ## Core concepts
 
@@ -948,7 +1042,7 @@ GitHub Actions workflows can be exercised locally via `act` — see
 - [Threat.Zone platform](https://threat.zone)
 - [Public API reference](https://app.threat.zone/public-api/docs)
 - [PyPI package](https://pypi.org/project/threatzone/)
-- [GitHub repository](https://github.com/Malwation/threatzone-python-sdk)
+- Contact: info@malwation.com
 
 ## License
 

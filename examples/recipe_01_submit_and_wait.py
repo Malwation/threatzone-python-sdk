@@ -19,7 +19,6 @@ from pathlib import Path
 
 from threatzone import (
     AnalysisTimeoutError,
-    BadRequestError,
     ReportUnavailableError,
     ThreatZone,
 )
@@ -27,15 +26,8 @@ from threatzone.types import IoC, Submission
 
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
-    """Return the IoCs without the values that only strings found in the files hold.
-
-    Servers before the release that adds IoC tiers reject ``tier`` with
-    ``BadRequestError``. Every row they return is an indicator, so read the list without it.
-    """
-    try:
-        return list(client.iter_iocs(uuid, tier="ioc"))
-    except BadRequestError:
-        return list(client.iter_iocs(uuid))
+    """Return the IoCs without the values that only strings found in the files hold."""
+    return list(client.iter_iocs(uuid, tier="ioc"))
 
 
 def print_findings(client: ThreatZone, uuid: str) -> None:
