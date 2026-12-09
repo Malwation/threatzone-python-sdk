@@ -1156,7 +1156,7 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 "timestamp": 1700000000.25,
                 "exitTimestamp": None,
                 "network": {
-                    "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp"}],
+                    "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp", "ipVersion": 4}],
                     "count": 1,
                 },
                 "events": {
@@ -1238,7 +1238,9 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                         "count": 1,
                     },
                     "network": {
-                        "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp"}],
+                        "items": [
+                            {"ip": "192.0.2.10", "port": 443, "protocol": "tcp", "ipVersion": 4}
+                        ],
                         "count": 1,
                     },
                 }
@@ -1666,19 +1668,19 @@ def build_dns_queries(state: SubmissionState) -> list[DnsQuery]:
             "id": "dns-1",
             "host": "malware-c2.example.com",
             "type": "A",
-            "status": "NOERROR",
+            "rcode": "NOERROR",
             "records": ["192.0.2.10"],
             "answered": True,
-            "timeshift": 0.5,
+            "timeshiftSeconds": 0.5,
         },
         {
             "id": "dns-2",
             "host": "benign.example.com",
             "type": "A",
-            "status": "NOERROR",
+            "rcode": "NOERROR",
             "records": ["198.51.100.1"],
             "answered": True,
-            "timeshift": 1.0,
+            "timeshiftSeconds": 1.0,
         },
     ]
     return [DnsQuery.model_validate(item) for item in items]
@@ -1695,6 +1697,7 @@ def build_http_requests(state: SubmissionState) -> list[HttpRequest]:
             "ip": "192.0.2.10",
             "port": 443,
             "country": "US",
+            "ipVersion": 4,
         }
     ]
     return [HttpRequest.model_validate(item) for item in items]
@@ -1710,6 +1713,7 @@ def _build_connection_payload(proto: str, identifier: str, ip: str, port: int) -
     return {
         "id": identifier,
         "protocol": proto,
+        "ipVersion": 4,
         "sourceIp": _LOCAL_IP,
         "sourcePort": 49712,
         "destinationIp": ip,
@@ -1728,7 +1732,7 @@ def _build_connection_payload(proto: str, identifier: str, ip: str, port: int) -
         "packetsTotal": 30,
         "packetsOmitted": 0,
         "connectOutcome": "established",
-        "timeshift": 0.5,
+        "timeshiftSeconds": 0.5,
     }
 
 
@@ -1760,7 +1764,7 @@ def build_network_threats(state: SubmissionState) -> list[NetworkThreat]:
     ]
 
 
-_THREAT_SEVERITY_LEVELS: dict[str, int] = {"high": 1, "low": 2}
+_THREAT_PRIORITIES: dict[str, int] = {"high": 1, "medium": 2, "low": 3, "info": 4}
 
 
 def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
@@ -1770,18 +1774,19 @@ def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
         "signature": seed.signature,
         "description": seed.signature,
         "severity": severity,
-        "severityLevel": _THREAT_SEVERITY_LEVELS[seed.severity],
-        "protocol": "TCP",
+        "priority": _THREAT_PRIORITIES[seed.severity],
+        "protocol": "tcp",
+        "ipVersion": 4,
         "appProto": app_proto,
         "sourceIp": _LOCAL_IP,
         "sourcePort": 49712,
         "destinationIp": _C2_IP,
         "destinationPort": 443,
-        "timeshift": 0.5,
+        "timeshiftSeconds": 0.5,
         "metadata": {"category": ["test"]},
         "details": {"sid": 1},
         "tls": None,
-        "capture": "decrypted_https" if app_proto == "TLS" else None,
+        "capture": "decrypted_https" if app_proto == "tls" else None,
     }
 
 
@@ -1796,16 +1801,15 @@ def _exfil_request_payloads(state: SubmissionState) -> list[dict[str, Any]]:
             "method": "POST",
             "apiMethod": "sendDocument",
             "targetId": "123456789",
-            "maskedTarget": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
+            "target": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
             "requestBytes": 1051,
             "replyStatus": None,
             "requestCount": 1,
             "capture": "decrypted_https",
-            "firstSeen": "2026-10-08T15:12:46.875Z",
+            "firstSeenAt": "2026-10-08T15:12:46.875Z",
             "score": 80,
-            "tier": "Malicious",
-            "processId": None,
-            "processImage": None,
+            "level": "malicious",
+            "process": None,
             "text": "A file was uploaded to the Telegram bot 123456789.",
         }
     ]
@@ -1843,7 +1847,6 @@ def build_http_request_packets(
         return None
     pairs: list[dict[str, Any]] = [
         {
-            "timeshift": 750,
             "timeshiftSeconds": 0.75,
             "url": f"http://{_C2_HOST}/gate.php",
             "method": "POST",
@@ -1853,7 +1856,6 @@ def build_http_request_packets(
             "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
             "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
             "response": {
-                "timeshift": 900,
                 "timeshiftSeconds": 0.9,
                 "destinationIp": _LOCAL_IP,
                 "destinationPort": 49712,
@@ -1879,6 +1881,7 @@ def build_connection_packets(
     return NetworkFlowPackets.model_validate(
         {
             "protocol": protocol,
+            "ipVersion": row.ip_version,
             "sourceIp": row.source_ip,
             "sourcePort": row.source_port,
             "destinationIp": row.destination_ip,
@@ -1917,8 +1920,8 @@ def _endpoint_row(
         "ports": ports,
         "protocols": protocols,
         "source": "sample",
-        "firstTimeshift": timeshift,
-        "lastTimeshift": timeshift,
+        "firstTimeshiftMs": timeshift,
+        "lastTimeshiftMs": timeshift,
         "requestCount": request_count,
         "alertCount": alert_count,
         "maxAlertSeverity": max_alert_severity,
@@ -1952,14 +1955,14 @@ NETWORK_HOST_GROUPS: frozenset[str] = frozenset({"sample", "shared", "background
 def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
     if not state.has_dynamic_report:
         return []
-    severities = sorted(_THREAT_SEVERITY_LEVELS[seed.severity] for seed in state.network_threats)
+    severities = sorted(_THREAT_PRIORITIES[seed.severity] for seed in state.network_threats)
     rows = [
         _endpoint_row(
             _C2_HOST,
             ips=[_C2_IP],
             ports=[443],
-            protocols=["DNS", "HTTP", "TCP"],
-            timeshift=0.5,
+            protocols=["dns", "http", "tcp"],
+            timeshift=500,
             request_count=3,
             alert_count=len(severities),
             max_alert_severity=str(severities[0]) if severities else None,
@@ -1969,8 +1972,8 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
             "benign.example.com",
             ips=["198.51.100.1"],
             ports=[],
-            protocols=["DNS"],
-            timeshift=1.0,
+            protocols=["dns"],
+            timeshift=1000,
             group="shared",
         ),
     ]
@@ -1981,11 +1984,11 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
                     connection.destination_ip,
                     ips=[connection.destination_ip],
                     ports=[connection.destination_port],
-                    protocols=[connection.protocol.upper()],
-                    timeshift=connection.timeshift,
+                    protocols=[connection.protocol],
+                    timeshift=round((connection.timeshift_seconds or 0.0) * 1000),
                 )
             )
-    priority = sorted(rows, key=lambda row: (row["group"] == "shared", row["firstTimeshift"]))
+    priority = sorted(rows, key=lambda row: (row["group"] == "shared", row["firstTimeshiftMs"]))
     for rank, row in enumerate(priority):
         row["rank"] = rank
     return rows
@@ -2021,9 +2024,9 @@ def build_network_endpoints(
     if sort in (None, "priority"):
         rows.sort(key=lambda row: row["rank"])
     elif sort == "first_contact":
-        rows.sort(key=lambda row: row["firstTimeshift"])
+        rows.sort(key=lambda row: row["firstTimeshiftMs"])
     elif sort == "last_contact":
-        rows.sort(key=lambda row: row["lastTimeshift"], reverse=True)
+        rows.sort(key=lambda row: row["lastTimeshiftMs"], reverse=True)
     return NetworkEndpoints.model_validate(
         {
             **page_rows(rows, page=page, page_size=page_size, default_size=page_size),
@@ -2039,42 +2042,45 @@ def _host_flow_payloads(state: SubmissionState, host: str) -> list[dict[str, Any
     if key == _C2_HOST:
         return [
             {
-                "protocol": "TCP",
+                "protocol": "tcp",
+                "ipVersion": 4,
                 "remoteIp": _C2_IP,
                 "remotePort": 443,
                 "localPort": 49712,
                 "count": 1,
                 "bytesSent": 1832,
                 "bytesReceived": 6120,
-                "firstTimeshift": 0.5,
-                "lastTimeshift": 0.5,
+                "firstTimeshiftMs": 500,
+                "lastTimeshiftMs": 500,
                 "processIds": [],
                 **empty_http,
             },
             {
-                "protocol": "HTTP",
+                "protocol": "http",
+                "ipVersion": 4,
                 "remoteIp": _C2_IP,
                 "remotePort": 443,
                 "localPort": None,
                 "count": 1,
                 "bytesSent": None,
                 "bytesReceived": None,
-                "firstTimeshift": 0.75,
-                "lastTimeshift": 0.75,
+                "firstTimeshiftMs": 750,
+                "lastTimeshiftMs": 750,
                 "processIds": [],
                 "methods": [{"method": "POST", "count": 1}],
                 "samplePaths": [f"http://{_C2_HOST}/gate.php"],
             },
             {
-                "protocol": "DNS",
+                "protocol": "dns",
+                "ipVersion": None,
                 "remoteIp": None,
                 "remotePort": None,
                 "localPort": None,
                 "count": 1,
                 "bytesSent": None,
                 "bytesReceived": None,
-                "firstTimeshift": 0.5,
-                "lastTimeshift": 0.5,
+                "firstTimeshiftMs": 500,
+                "lastTimeshiftMs": 500,
                 "processIds": [],
                 **empty_http,
             },
@@ -2083,18 +2089,19 @@ def _host_flow_payloads(state: SubmissionState, host: str) -> list[dict[str, Any
     if endpoint is None:
         return []
     protocol = endpoint["protocols"][0]
-    is_flow = protocol in ("TCP", "UDP")
+    is_flow = protocol in ("tcp", "udp")
     return [
         {
             "protocol": protocol,
-            "remoteIp": endpoint["ips"][0] if protocol != "DNS" else None,
+            "ipVersion": 4 if protocol != "dns" else None,
+            "remoteIp": endpoint["ips"][0] if protocol != "dns" else None,
             "remotePort": endpoint["ports"][0] if endpoint["ports"] else None,
             "localPort": 49712 if is_flow else None,
             "count": 1,
             "bytesSent": 1832 if is_flow else None,
             "bytesReceived": 6120 if is_flow else None,
-            "firstTimeshift": endpoint["firstTimeshift"],
-            "lastTimeshift": endpoint["lastTimeshift"],
+            "firstTimeshiftMs": endpoint["firstTimeshiftMs"],
+            "lastTimeshiftMs": endpoint["lastTimeshiftMs"],
             "processIds": [],
             **empty_http,
         }
@@ -2106,11 +2113,16 @@ def _host_alert_payloads(state: SubmissionState, host: str) -> list[dict[str, An
         return []
     groups: dict[tuple[str, int], int] = {}
     for seed in state.network_threats:
-        group = (seed.signature, _THREAT_SEVERITY_LEVELS[seed.severity])
+        group = (seed.signature, _THREAT_PRIORITIES[seed.severity])
         groups[group] = groups.get(group, 0) + 1
     ordered = sorted(groups.items(), key=lambda item: item[0][1])
     return [
-        {"signature": signature, "severity": severity, "count": count, "firstTimeshift": 0.5}
+        {
+            "signature": signature,
+            "severity": severity,
+            "count": count,
+            "firstTimeshiftMs": 500,
+        }
         for (signature, severity), count in ordered
     ]
 
@@ -2129,7 +2141,7 @@ def build_network_host_flows(
     page = flows[offset : offset + first]
     end = offset + len(page)
     totals = {"dnsQueries": 0, "httpRequests": 0, "tcpFlows": 0, "udpFlows": 0}
-    total_keys = {"DNS": "dnsQueries", "HTTP": "httpRequests", "TCP": "tcpFlows", "UDP": "udpFlows"}
+    total_keys = {"dns": "dnsQueries", "http": "httpRequests", "tcp": "tcpFlows", "udp": "udpFlows"}
     for flow in flows:
         totals[total_keys[flow["protocol"]]] += flow["count"]
     return NetworkHostFlows.model_validate(

@@ -3,6 +3,7 @@
   {
    "id": "65f0aa000000000000000007",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 35536,
    "destinationIp": "192.0.2.10",
@@ -25,17 +26,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000008",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 50384,
    "destinationIp": "192.0.2.6",
@@ -58,17 +58,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 2009.9999999999998,
    "timeshiftSeconds": 2.01,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000009",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 46076,
    "destinationIp": "192.0.2.7",
@@ -91,17 +90,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 2140,
    "timeshiftSeconds": 2.14,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000010",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 52496,
    "destinationIp": "192.0.2.12",
@@ -124,17 +122,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 2430,
    "timeshiftSeconds": 2.43,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000011",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 46418,
    "destinationIp": "192.0.2.9",
@@ -157,13 +154,11 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 4140,
    "timeshiftSeconds": 4.14,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   }
  ],
  "total": 5,

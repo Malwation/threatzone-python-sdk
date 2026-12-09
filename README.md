@@ -750,7 +750,7 @@ print(f"AI quota resets at: {account.ai_report_resets_at}")
 
 # Chat bot and webhook requests from the decrypted HTTPS capture.
 for entry in client.iter_network_exfil_requests(uuid):
-    print(entry.api, entry.api_method, entry.masked_target)
+    print(entry.api, entry.api_method, entry.target, entry.level)
 
 # The SHA-256 search returns one page (server default: 20 rows).
 matches = client.search_by_sha256("<sha256>", page=2, page_size=100).items

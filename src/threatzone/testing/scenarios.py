@@ -26,8 +26,8 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
             ("T1112", "suspicious", [1508]),
         ],
         network_threats=[
-            ("ET MALWARE Cobalt Strike Beacon", "high", "TLS"),
-            ("ET TROJAN AsyncRAT CnC Activity", "high", "HTTP"),
+            ("ET MALWARE Cobalt Strike Beacon", "high", "tls"),
+            ("ET TROJAN AsyncRAT CnC Activity", "high", "http"),
         ],
         yara_rules=[
             ("Win_Trojan_CobaltStrike", "malicious"),

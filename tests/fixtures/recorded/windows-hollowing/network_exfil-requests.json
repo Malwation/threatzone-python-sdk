@@ -7,16 +7,21 @@
    "method": "POST",
    "apiMethod": "sendDocument",
    "targetId": "redacted",
-   "maskedTarget": "redacted",
+   "target": "redacted",
    "requestBytes": 4114,
    "replyStatus": null,
    "requestCount": 3,
    "capture": "decrypted_https",
-   "firstSeen": "2026-11-18T13:15:28.804Z",
+   "firstSeenAt": "2026-11-18T13:15:28.804Z",
    "score": 80,
-   "tier": "Malicious",
-   "processId": 1624,
-   "processImage": "redacted",
+   "level": "malicious",
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   },
    "text": "redacted"
   }
  ],

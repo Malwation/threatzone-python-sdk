@@ -3,6 +3,7 @@
   {
    "id": "65f0aa000000000000000010",
    "protocol": "udp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.3",
    "sourcePort": 55106,
    "destinationIp": "192.0.2.1",
@@ -25,17 +26,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 29480,
    "timeshiftSeconds": 29.48,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000011",
    "protocol": "udp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.3",
    "sourcePort": 61713,
    "destinationIp": "192.0.2.1",
@@ -58,17 +58,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 35000,
    "timeshiftSeconds": 35,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000012",
    "protocol": "udp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.3",
    "sourcePort": 54895,
    "destinationIp": "192.0.2.1",
@@ -91,13 +90,11 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 40500,
    "timeshiftSeconds": 40.5,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   }
  ],
  "total": 3,

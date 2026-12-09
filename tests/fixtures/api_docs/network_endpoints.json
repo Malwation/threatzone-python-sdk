@@ -14,8 +14,8 @@
         "TLS"
       ],
       "source": "sample",
-      "firstTimeshift": 1250,
-      "lastTimeshift": 12500,
+      "firstTimeshiftMs": 1250,
+      "lastTimeshiftMs": 12500,
       "requestCount": 14,
       "alertCount": 1,
       "maxAlertSeverity": "1",

@@ -66,12 +66,14 @@
      {
       "ip": "192.0.2.1",
       "port": 80,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 2

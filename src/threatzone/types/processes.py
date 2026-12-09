@@ -16,6 +16,22 @@ ProcessOrigin = Literal["sample", "shell"] | str
 the guest desktop). A newer server can send another value."""
 
 
+class ProcessRef(BaseModel):
+    """The process that a row points at."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    pid: int
+    pid_gen: int | None = Field(default=None, alias="pidGen")
+    """Incarnation number of the process. ``(pid, pid_gen)`` identifies one process. ``None``
+    when the report does not record it."""
+    name: str | None = None
+    image: str | None = None
+    """Full path of the process image."""
+    cwd: str | None = None
+    """Working directory at process start. ``None`` when the sandbox did not capture it."""
+
+
 class ProcessNetworkItem(BaseModel):
     """A single network endpoint contacted by a process."""
 
@@ -23,7 +39,10 @@ class ProcessNetworkItem(BaseModel):
 
     ip: str
     port: int
-    protocol: str
+    protocol: Literal["tcp", "udp", "dns", "http", "tls"] | str
+    """Protocol in lower case. A newer server can send another value."""
+    ip_version: int | None = Field(default=None, alias="ipVersion")
+    """IP version of ``ip``: ``4`` or ``6``. ``None`` when unknown."""
 
 
 class ProcessNetwork(BaseModel):

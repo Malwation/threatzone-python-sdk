@@ -12,8 +12,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
 
-from .common import ListEnvelopeFields
+from .common import ListEnvelopeFields, ThreatLevel
 from .ioc_rows import IoCGrade, IoCInfraCategory, IoCLabel, IoCReason
+from .processes import ProcessRef
 
 DnsRecordType = (
     Literal[
@@ -36,36 +37,7 @@ DnsRecordType = (
     ]
     | str
 )
-"""DNS record type of a query. Any other string is also accepted: the API sends ``"-"``
-when the sensor did not record the type, for example on a ``TIMEOUT`` query."""
-
-DnsStatus = (
-    Literal[
-        "NOERROR",
-        "FORMERR",
-        "SERVFAIL",
-        "NXDOMAIN",
-        "NOTIMP",
-        "REFUSED",
-        "YXDOMAIN",
-        "YXRRSET",
-        "NXRRSET",
-        "NOTAUTH",
-        "NOTZONE",
-        "BADVERS",
-        "BADKEY",
-        "BADTIME",
-        "BADMODE",
-        "BADNAME",
-        "BADALG",
-        "BADTRUNC",
-        "TIMEOUT",
-        "UNKNOWN",
-    ]
-    | str
-)
-"""DNS response status. ``TIMEOUT`` means that the query got no answer. ``UNKNOWN`` means that
-the sensor text is not a standard status; read ``status_text``."""
+"""DNS record type of a query. A newer server can send another value."""
 
 ConnectOutcome = Literal["established", "no_response", "refused", "not_captured"] | str
 """Outcome of a TCP or UDP connection attempt.
@@ -74,12 +46,14 @@ ConnectOutcome = Literal["established", "no_response", "refused", "not_captured"
 remote side reset the connection. ``not_captured``: the process monitor saw the connect, but the
 capture holds no flow for it, for example in a run without internet access."""
 
-ConnectionProtocol = Literal["tcp", "udp"] | str
-ThreatProtocol = Literal["TCP", "UDP"] | str
-ThreatAppProto = Literal["HTTP", "TLS", "DNS"] | str
-ThreatSeverity = Literal["high", "low", "info"] | str
-NetworkThreatSeverityLevel = Literal[1, 2, 3, 4] | int
-"""Suricata priority of a rule: ``1`` is the highest and ``4`` is the lowest."""
+ConnectionProtocol = Literal["tcp", "udp", "dns", "http", "tls"] | str
+"""Network protocol of a row, in lower case. A newer server can send another value."""
+ThreatProtocol = ConnectionProtocol
+"""Transport protocol of a network alert, in lower case."""
+ThreatAppProto = Literal["http", "tls", "dns"] | str
+"""Application protocol of a network alert, in lower case."""
+ThreatSeverity = Literal["high", "medium", "low", "info"] | str
+"""Label of the Suricata priority of a rule: ``1`` high, ``2`` medium, ``3`` low, ``4`` info."""
 NetworkThreatCapture = Literal["decrypted_https", "offline_scan"] | str
 NetworkExfilRequestApi = (
     Literal["telegram_bot", "discord_webhook", "slack_webhook", "stealer_panel"] | str
@@ -122,7 +96,8 @@ NetworkPacketDirection = Literal["send", "receive"] | str
 """Direction of a TCP or UDP packet. ``send``: from the analysis machine. ``receive``: from the
 remote endpoint."""
 
-NetworkHostFlowProtocol = Literal["DNS", "HTTP", "TCP", "UDP"] | str
+NetworkHostFlowProtocol = ConnectionProtocol
+"""Protocol of a host flow, in lower case."""
 
 
 def _decode_base64(value: object) -> object:
@@ -208,7 +183,9 @@ class NetworkSubmissionOnlyAlertRow(BaseModel):
     signature: str | None = None
     severity: int | None = None
     """Suricata priority, ``1`` (highest) to ``4``."""
-    protocol: str | None = None
+    protocol: ConnectionProtocol | None = None
+    ip_version: int | None = Field(default=None, alias="ipVersion")
+    """IP version of the addresses: ``4`` or ``6``. ``None`` when unknown."""
     source_ip: str | None = Field(default=None, alias="sourceIp")
     destination_ip: str | None = Field(default=None, alias="destinationIp")
 
@@ -278,18 +255,16 @@ class NetworkSummary(BaseModel):
 
 
 class NetworkRowSource(BaseModel):
-    """Source fields of a network row.
-
-    Each field is ``None`` when an older server omits it. A server with row
-    sources sends ``attribution="sample"`` for rows of older reports.
-    """
+    """Source fields of a network row."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     attribution: NetworkAttribution | None = None
     attribution_reason: str | None = Field(default=None, alias="attributionReason")
-    process_id: int | None = Field(default=None, alias="processId")
-    process_image: str | None = Field(default=None, alias="processImage")
+    process: ProcessRef | None = None
+    """The process that the row is linked to. ``None`` when unknown."""
+    ip_version: int | None = Field(default=None, alias="ipVersion")
+    """IP version of the remote address: ``4`` or ``6``. ``None`` when the row has no address."""
 
 
 class DnsQuery(NetworkRowSource):
@@ -300,17 +275,16 @@ class DnsQuery(NetworkRowSource):
     id: str
     host: str
     type: DnsRecordType | None = None
-    """Record type of the query. ``"-"`` when the sensor did not record it. ``None`` when the
-    server leaves it out."""
-    status: DnsStatus
-    status_text: str | None = Field(default=None, alias="statusText")
+    """Record type of the query. ``None`` when the sensor did not record it, for example on a
+    query that got no answer."""
+    rcode: str | None = None
+    """DNS response code, for example ``NOERROR`` or ``NXDOMAIN``. ``TIMEOUT`` means that the
+    query got no answer."""
     records: list[str]
     answered: bool | None = None
-    """``False`` when the query got no answer. ``None`` for rows of older reports and on older
-    servers."""
-    timeshift: float
+    """``False`` when the query got no answer. ``None`` when the report does not record it."""
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
-    """Seconds from the start of the capture. ``None`` when the server does not send it."""
+    """Seconds from the start of the capture. ``None`` when unknown."""
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
 
 
@@ -370,11 +344,9 @@ class Connection(NetworkRowSource):
     packets_omitted: int | None = Field(default=None, alias="packetsOmitted")
     """Capture packets that the report packet limit left out. Download the PCAP to read them."""
     connect_outcome: ConnectOutcome | None = Field(default=None, alias="connectOutcome")
-    """Outcome of the connection attempt. ``None`` for rows of older reports and on older
-    servers."""
-    timeshift: float
+    """Outcome of the connection attempt. ``None`` when the report does not record it."""
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
-    """Seconds from the start of the capture. ``None`` when the server does not send it."""
+    """Seconds from the start of the capture. ``None`` when unknown."""
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
 
 
@@ -399,24 +371,24 @@ class NetworkThreat(NetworkRowSource):
     signature: str
     description: str
     severity: ThreatSeverity
-    severity_level: NetworkThreatSeverityLevel | None = Field(default=None, alias="severityLevel")
-    """Suricata priority, ``1`` (highest) to ``4``. ``severity`` is the label of this value.
-    ``None`` when the stored value is not 1 to 4."""
+    """Label of ``priority``: ``1`` high, ``2`` medium, ``3`` low, ``4`` info."""
+    priority: int | None = None
+    """Suricata priority of the rule, ``1`` (highest) to ``4``."""
     protocol: ThreatProtocol
     app_proto: ThreatAppProto = Field(alias="appProto")
     source_ip: str | None = Field(default=None, alias="sourceIp")
     source_port: int | None = Field(default=None, alias="sourcePort")
     destination_ip: str = Field(alias="destinationIp")
     destination_port: int = Field(alias="destinationPort")
-    timeshift: float
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
-    """Seconds from the start of the capture. ``None`` when the server does not send it."""
+    """Seconds from the run start to the alert. ``None`` when unknown."""
     metadata: dict[str, list[str]] | None = Field(
         default=None,
         deprecated="metadata is removed from the API in its next release.",
     )
     """Deprecated: the Suricata rule metadata. Removed from the API in its next release."""
     details: dict[str, str | int]
+    """Rule details of the alert. The TLS fields are in ``tls``, not here."""
     tls: NetworkThreatTls | None = None
     capture: NetworkThreatCapture | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
@@ -426,8 +398,7 @@ class NetworkExfilRequest(BaseModel):
     """Chat bot or webhook requests read from the decrypted HTTPS capture.
 
     One entry groups the requests of one API, bot or webhook, and kind.
-    ``masked_target`` is the request target as sent, with the full bot token
-    or webhook secret. Old reports show a shortened token.
+    ``target`` is the request target as sent, with the full bot token or webhook secret.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -438,16 +409,17 @@ class NetworkExfilRequest(BaseModel):
     method: str | None = None
     api_method: str | None = Field(default=None, alias="apiMethod")
     target_id: str | None = Field(default=None, alias="targetId")
-    masked_target: str | None = Field(default=None, alias="maskedTarget")
+    target: str | None = None
     request_bytes: int | None = Field(default=None, alias="requestBytes")
     reply_status: int | None = Field(default=None, alias="replyStatus")
     request_count: int | None = Field(default=None, alias="requestCount")
     capture: NetworkExfilRequestCapture | None = None
-    first_seen: datetime | None = Field(default=None, alias="firstSeen")
+    first_seen_at: datetime | None = Field(default=None, alias="firstSeenAt")
+    """Time of the first request."""
     score: float | None = None
-    tier: str | None = None
-    process_id: int | None = Field(default=None, alias="processId")
-    process_image: str | None = Field(default=None, alias="processImage")
+    level: ThreatLevel | str | None = None
+    process: ProcessRef | None = None
+    """The process that sent the requests. ``None`` when unknown."""
     text: str | None = None
 
 
@@ -474,10 +446,8 @@ class NetworkHttpPacketResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    timeshift: float
-    """Milliseconds from the capture start to the response."""
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
-    """Seconds from the capture start to the response. ``None`` on older servers."""
+    """Seconds from the capture start to the response. ``None`` when unknown."""
     destination_ip: str = Field(alias="destinationIp")
     destination_port: int = Field(alias="destinationPort")
     headers: dict[str, str] | None = None
@@ -490,10 +460,8 @@ class NetworkHttpPacket(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    timeshift: float
-    """Milliseconds from the capture start to the request."""
     timeshift_seconds: float | None = Field(default=None, alias="timeshiftSeconds")
-    """Seconds from the capture start to the request. ``None`` on older servers."""
+    """Seconds from the capture start to the request. ``None`` when unknown."""
     url: str
     method: str
     """HTTP method as sent. A non-standard method is returned as sent."""
@@ -537,6 +505,8 @@ class NetworkFlowPackets(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     protocol: ConnectionProtocol
+    ip_version: int | None = Field(default=None, alias="ipVersion")
+    """IP version of the addresses: ``4`` or ``6``. ``None`` when unknown."""
     source_ip: str | None = Field(default=None, alias="sourceIp")
     source_port: int | None = Field(default=None, alias="sourcePort")
     destination_ip: str = Field(alias="destinationIp")
@@ -562,12 +532,15 @@ class NetworkEndpoint(BaseModel):
     ips: list[str]
     ports: list[int]
     """Remote ports. Port ``0`` is left out."""
-    protocols: list[str]
+    protocols: list[ConnectionProtocol]
+    """Protocols of the rows and alerts of the endpoint, in lower case."""
     source: NetworkAttribution
     """The strongest row source: ``sample``, ``sample_child``, ``sensor_only``, then
     ``windows_background``."""
-    first_timeshift: float | None = Field(default=None, alias="firstTimeshift")
-    last_timeshift: float | None = Field(default=None, alias="lastTimeshift")
+    first_timeshift_ms: float | None = Field(default=None, alias="firstTimeshiftMs")
+    """Milliseconds from the capture start to the first row. ``None`` when no row has a time."""
+    last_timeshift_ms: float | None = Field(default=None, alias="lastTimeshiftMs")
+    """Milliseconds from the capture start to the last row. ``None`` when no row has a time."""
     request_count: int = Field(alias="requestCount")
     """DNS queries, HTTP requests and TCP and UDP flows of the endpoint."""
     alert_count: int = Field(alias="alertCount")
@@ -581,11 +554,9 @@ class NetworkEndpoint(BaseModel):
     )
     """Deprecated: read ``max_alert_severity_level``. Highest alert severity as text. ``"1"`` is
     the highest. ``None`` without alerts."""
-    max_alert_severity_level: NetworkThreatSeverityLevel | None = Field(
-        default=None, alias="maxAlertSeverityLevel"
-    )
+    max_alert_severity_level: int | None = Field(default=None, alias="maxAlertSeverityLevel")
     """Highest alert severity, ``1`` (high) to ``4`` (info), on the scale of
-    ``NetworkThreat.severity_level``. ``None`` without alerts and on older servers."""
+    ``NetworkThreat.priority``. ``None`` without alerts."""
     process_ids: list[int] = Field(alias="processIds")
     attribution_note: str | None = Field(default=None, alias="attributionNote")
     group: NetworkHostGroup | None = None
@@ -619,8 +590,8 @@ class NetworkHostSummary(BaseModel):
     """Hosts of the ``sample`` group."""
     rated_count: int = Field(alias="ratedCount")
     """Hosts of the ``sample`` group that a Malicious or Suspicious detection names."""
-    protocols: list[str] = Field(default_factory=list)
-    """The protocols of the most ``sample`` hosts, at most four."""
+    protocols: list[ConnectionProtocol] = Field(default_factory=list)
+    """The protocols of the most ``sample`` hosts, at most four, in lower case."""
     shared_count: int = Field(alias="sharedCount")
     background_count: int = Field(alias="backgroundCount")
     background_with_alerts: int = Field(alias="backgroundWithAlerts")
@@ -659,6 +630,8 @@ class NetworkHostFlow(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     protocol: NetworkHostFlowProtocol
+    ip_version: int | None = Field(default=None, alias="ipVersion")
+    """IP version of ``remote_ip``: ``4`` or ``6``. ``None`` for a DNS query."""
     remote_ip: str | None = Field(default=None, alias="remoteIp")
     """``None`` for a DNS query."""
     remote_port: int | None = Field(default=None, alias="remotePort")
@@ -667,8 +640,10 @@ class NetworkHostFlow(BaseModel):
     count: int
     bytes_sent: int | None = Field(default=None, alias="bytesSent")
     bytes_received: int | None = Field(default=None, alias="bytesReceived")
-    first_timeshift: float | None = Field(default=None, alias="firstTimeshift")
-    last_timeshift: float | None = Field(default=None, alias="lastTimeshift")
+    first_timeshift_ms: float | None = Field(default=None, alias="firstTimeshiftMs")
+    """Milliseconds from the capture start to the first row of the flow."""
+    last_timeshift_ms: float | None = Field(default=None, alias="lastTimeshiftMs")
+    """Milliseconds from the capture start to the last row of the flow."""
     process_ids: list[int] = Field(alias="processIds")
     """Up to 5 process IDs."""
     methods: list[NetworkHostFlowMethod]
@@ -697,7 +672,8 @@ class NetworkHostAlert(BaseModel):
     severity: int | None = None
     """``1`` (high) to ``4`` (info). ``None`` when the alert does not record it."""
     count: int
-    first_timeshift: float | None = Field(default=None, alias="firstTimeshift")
+    first_timeshift_ms: float | None = Field(default=None, alias="firstTimeshiftMs")
+    """Milliseconds from the capture start to the first alert of the group."""
 
 
 class NetworkHostFlows(BaseModel):

@@ -559,7 +559,9 @@ class FakeThreatZoneAPI:
         verdict: ThreatLevelStr = "malicious",
         advance_after_polls: int = 2,
         indicators: list[tuple[str, str, list[int]]] | None = None,
-        network_threats: list[tuple[str, Literal["high", "low"], Literal["HTTP", "TLS", "DNS"]]]
+        network_threats: list[
+            tuple[str, Literal["high", "medium", "low", "info"], Literal["http", "tls", "dns"]]
+        ]
         | None = None,
         yara_rules: list[tuple[str, Literal["malicious", "suspicious", "benign"]]] | None = None,
         iocs: list[tuple[str, str]] | None = None,
@@ -780,7 +782,9 @@ class FakeThreatZoneAPI:
         verdict: ThreatLevelStr,
         advance_after_polls: int,
         indicators: list[tuple[str, str, list[int]]] | None,
-        network_threats: list[tuple[str, Literal["high", "low"], Literal["HTTP", "TLS", "DNS"]]]
+        network_threats: list[
+            tuple[str, Literal["high", "medium", "low", "info"], Literal["http", "tls", "dns"]]
+        ]
         | None,
         yara_rules: list[tuple[str, Literal["malicious", "suspicious", "benign"]]] | None,
         iocs: list[tuple[str, str]] | None,

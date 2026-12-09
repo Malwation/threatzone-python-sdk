@@ -3,6 +3,7 @@
   {
    "id": "65f0aa000000000000000023",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 49673,
    "destinationIp": "192.0.2.12",
@@ -25,17 +26,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 6220,
    "timeshiftSeconds": 6.22,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000024",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 49682,
    "destinationIp": "192.0.2.4",
@@ -58,17 +58,22 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 26900,
    "timeshiftSeconds": 26.9,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "id": "65f0aa000000000000000025",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 49683,
    "destinationIp": "192.0.2.1",
@@ -91,17 +96,22 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 27160,
    "timeshiftSeconds": 27.16,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "id": "65f0aa000000000000000026",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 49684,
    "destinationIp": "192.0.2.2",
@@ -124,17 +134,22 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 27350,
    "timeshiftSeconds": 27.35,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "id": "65f0aa000000000000000027",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.11",
    "sourcePort": 49686,
    "destinationIp": "192.0.2.7",
@@ -157,13 +172,17 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 35630,
    "timeshiftSeconds": 35.63,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   }
  ],
  "total": 5,

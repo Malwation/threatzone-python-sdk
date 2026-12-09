@@ -45,8 +45,7 @@ def _row_source() -> dict[str, Any]:
         "sourceScope": "submission_ip_scoped",
         "attribution": "sensor_only",
         "attributionReason": None,
-        "processId": None,
-        "processImage": None,
+        "process": None,
     }
 
 
@@ -72,7 +71,6 @@ def _tcp_row(**overrides: Any) -> dict[str, Any]:
         "packetsTotal": None,
         "packetsOmitted": None,
         "connectOutcome": None,
-        "timeshift": 0,
         **_row_source(),
     }
     row.update(overrides)
@@ -84,11 +82,9 @@ def _dns_row(**overrides: Any) -> dict[str, Any]:
         "id": "65f0aa000000000000000102",
         "host": "api.example.com",
         "type": "CNAME",
-        "status": "NOERROR",
-        "statusText": "NOERROR",
+        "rcode": "NOERROR",
         "records": ["edge.example.net"],
         "answered": None,
-        "timeshift": 1660,
         **_row_source(),
     }
     row.update(overrides)
@@ -122,13 +118,15 @@ class TestNetworkRowFields:
     def test_dns_answered(self, answered: bool | None) -> None:
         assert DnsQuery.model_validate(_dns_row(answered=answered)).answered is answered
 
-    def test_dns_unknown_status(self) -> None:
-        row = DnsQuery.model_validate(_dns_row(status="UNKNOWN", statusText="weird sensor text"))
-        assert row.status == "UNKNOWN"
+    def test_dns_unknown_rcode(self) -> None:
+        row = DnsQuery.model_validate(_dns_row(rcode="UNKNOWN"))
+        assert row.rcode == "UNKNOWN"
 
-    def test_dns_timeout_status_without_answer(self) -> None:
-        row = DnsQuery.model_validate(_dns_row(status="TIMEOUT", answered=False, records=[]))
-        assert (row.status, row.answered) == ("TIMEOUT", False)
+    def test_dns_timeout_rcode_without_answer(self) -> None:
+        row = DnsQuery.model_validate(
+            _dns_row(type=None, rcode="TIMEOUT", answered=False, records=[])
+        )
+        assert (row.type, row.rcode, row.answered) == (None, "TIMEOUT", False)
 
     def test_threat_info_severity(self) -> None:
         threat = NetworkThreat.model_validate(
@@ -136,20 +134,21 @@ class TestNetworkRowFields:
                 "signature": "ET INFO Example Lookup",
                 "description": "Example lookup",
                 "severity": "info",
-                "severityLevel": 4,
-                "protocol": "UDP",
-                "appProto": "DNS",
+                "priority": 4,
+                "protocol": "udp",
+                "ipVersion": 4,
+                "appProto": "dns",
                 "sourceIp": "192.0.2.10",
                 "sourcePort": 53000,
                 "destinationIp": "198.51.100.53",
                 "destinationPort": 53,
-                "timeshift": 2.5,
+                "timeshiftSeconds": 2.5,
                 "metadata": {},
                 "details": {},
                 **_row_source(),
             }
         )
-        assert (threat.severity, threat.severity_level) == ("info", 4)
+        assert (threat.severity, threat.priority, threat.app_proto) == ("info", 4, "dns")
 
     def test_endpoint_max_alert_severity_level(self) -> None:
         endpoint = NetworkEndpoint.model_validate(
@@ -158,10 +157,10 @@ class TestNetworkRowFields:
                 "host": "c2.example.com",
                 "ips": ["203.0.113.9"],
                 "ports": [4212],
-                "protocols": ["DNS", "TCP"],
+                "protocols": ["dns", "tcp"],
                 "source": "sample",
-                "firstTimeshift": 16600,
-                "lastTimeshift": 37770,
+                "firstTimeshiftMs": 16600,
+                "lastTimeshiftMs": 37770,
                 "requestCount": 2,
                 "alertCount": 1,
                 "maxAlertSeverity": "1",

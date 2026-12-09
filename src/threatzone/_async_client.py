@@ -2716,7 +2716,7 @@ class AsyncThreatZone:
                 returns every row except "windows_background".
 
         Returns:
-            DNS queries with host, type, status, records, and timeshift.
+            DNS queries with host, type, rcode, records, and timeshift_seconds.
             ``total`` counts the rows that match the request without ``skip`` and
             ``page_size``. ``next`` is the link of the next page, or ``None`` on the
             last page.
@@ -2955,7 +2955,7 @@ class AsyncThreatZone:
         Get chat bot and webhook requests read from the decrypted HTTPS capture.
 
         Each entry groups the requests of one API, bot or webhook, and kind.
-        ``masked_target`` holds the full bot token or webhook secret as sent.
+        ``target`` holds the full bot token or webhook secret as sent.
         Old reports, legacy reports, and non-Windows reports return an empty
         list. Read ``exfil_request_count`` on get_network_summary() for the count.
 

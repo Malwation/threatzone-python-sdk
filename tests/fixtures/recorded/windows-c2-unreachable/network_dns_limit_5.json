@@ -3,18 +3,21 @@
   {
    "id": "65f0aa000000000000000007",
    "host": "redacted",
-   "type": "-",
-   "status": "NXDOMAIN",
-   "statusText": "NXDOMAIN",
+   "type": null,
+   "rcode": "NXDOMAIN",
    "records": [],
    "answered": true,
-   "timeshift": 29480,
    "timeshiftSeconds": 29.48,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 596,
-   "processImage": "redacted"
+   "process": {
+    "pid": 596,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   }
  ],
  "total": 1,

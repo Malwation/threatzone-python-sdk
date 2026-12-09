@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import get_args
 
 import pytest
@@ -13,11 +14,15 @@ import threatzone
 import threatzone.types
 from tests.conftest import (
     artifact_payload,
+    connection_payload,
+    dns_payload,
     dynamic_verdict_payload,
+    exfil_payload,
     ioc_payload,
     reason_payload,
     run_notes_payload,
     summary_payload,
+    threat_payload,
     verdict_payload,
 )
 from threatzone import AsyncThreatZone, NotFoundError, ThreatZone
@@ -29,6 +34,8 @@ from threatzone.types import (
     ArtifactType,
     ArtifactTypeFilter,
     ConfigC2,
+    Connection,
+    DnsQuery,
     DynamicVerdictBrief,
     ExtractedConfig,
     Indicator,
@@ -37,7 +44,16 @@ from threatzone.types import (
     IoCsResponse,
     KillchainDroppedFile,
     KillchainDumpFile,
+    NetworkEndpoint,
+    NetworkExfilRequest,
+    NetworkHostAlert,
+    NetworkHostFlow,
+    NetworkHttpPacket,
+    NetworkHttpPacketResponse,
+    NetworkThreat,
     OverviewSummary,
+    ProcessNetworkItem,
+    ProcessRef,
     RunAnalysisCutShort,
     RunNotes,
     ScoreBreakdown,
@@ -530,3 +546,117 @@ class TestYaraConfigsArtifacts:
         killchain = sync_client.get_killchain(fake_api.default_uuid)
         [dump] = killchain.mem_dumps[0].regions[0].dumps
         assert isinstance(dump, KillchainDumpFile) and dump.file_name
+
+
+class TestNetwork:
+    def test_exfil_target_level_first_seen_at(self) -> None:
+        row = NetworkExfilRequest.model_validate(
+            exfil_payload(
+                target="https://api.telegram.org/bot1/sendMessage",
+                level="malicious",
+                firstSeenAt="2026-12-01T10:00:00Z",
+            )
+        )
+        assert row.target is not None and row.target.startswith("https://")
+        assert row.level == "malicious"
+        assert row.first_seen_at == datetime(2026, 12, 1, 10, tzinfo=timezone.utc)
+        assert {"masked_target", "tier", "first_seen"}.isdisjoint(NetworkExfilRequest.model_fields)
+
+    def test_threat_priority_and_severity(self) -> None:
+        t = NetworkThreat.model_validate(threat_payload(priority=2, severity="medium"))
+        assert (t.priority, t.severity) == (2, "medium")
+        assert "severity_level" not in NetworkThreat.model_fields
+
+    def test_dns_rcode_and_null_type(self) -> None:
+        q = DnsQuery.model_validate(dns_payload(type=None, rcode="NXDOMAIN"))
+        assert q.type is None and q.rcode == "NXDOMAIN"
+        assert {"status", "status_text", "timeshift"}.isdisjoint(DnsQuery.model_fields)
+
+    def test_protocol_is_lowercase_with_ip_version(self) -> None:
+        c = Connection.model_validate(connection_payload(protocol="tcp", ipVersion=6))
+        assert (c.protocol, c.ip_version) == ("tcp", 6)
+
+    def test_rows_carry_a_process_object(self) -> None:
+        q = DnsQuery.model_validate(
+            dns_payload(
+                process={
+                    "pid": 4242,
+                    "pidGen": 1,
+                    "name": "evil.exe",
+                    "image": "C:\\evil.exe",
+                    "cwd": None,
+                }
+            )
+        )
+        assert q.process is not None and q.process.pid == 4242
+        assert (q.process.pid_gen, q.process.name, q.process.cwd) == (1, "evil.exe", None)
+        assert {"process_id", "process_image"}.isdisjoint(DnsQuery.model_fields)
+
+    def test_process_ref_shape(self) -> None:
+        assert set(ProcessRef.model_fields) == {"pid", "pid_gen", "name", "image", "cwd"}
+        assert ProcessRef.model_fields["pid_gen"].alias == "pidGen"
+        assert threatzone.ProcessRef is ProcessRef
+
+    def test_exfil_rows_carry_a_process_object(self) -> None:
+        row = NetworkExfilRequest.model_validate(exfil_payload(process={"pid": 7}))
+        assert row.process is not None and row.process.pid == 7
+        assert {"process_id", "process_image"}.isdisjoint(NetworkExfilRequest.model_fields)
+
+    def test_timeshifts_carry_the_seconds_suffix(self) -> None:
+        for model in (Connection, NetworkThreat, NetworkHttpPacket, NetworkHttpPacketResponse):
+            assert "timeshift" not in model.model_fields
+            assert model.model_fields["timeshift_seconds"].alias == "timeshiftSeconds"
+        for model in (NetworkEndpoint, NetworkHostFlow):
+            assert {"first_timeshift", "last_timeshift"}.isdisjoint(model.model_fields)
+            assert model.model_fields["first_timeshift_ms"].alias == "firstTimeshiftMs"
+            assert model.model_fields["last_timeshift_ms"].alias == "lastTimeshiftMs"
+        assert "first_timeshift" not in NetworkHostAlert.model_fields
+        assert NetworkHostAlert.model_fields["first_timeshift_ms"].alias == "firstTimeshiftMs"
+
+    def test_threat_timeshift_can_be_null(self) -> None:
+        t = NetworkThreat.model_validate(threat_payload(timeshiftSeconds=None))
+        assert t.timeshift_seconds is None
+
+    def test_removed_network_aliases(self) -> None:
+        for name in ("NetworkThreatSeverityLevel", "DnsStatus"):
+            assert not hasattr(threatzone.types, name)
+
+    def test_process_network_item_protocol_and_ip_version(self) -> None:
+        item = ProcessNetworkItem.model_validate(
+            {"ip": "2001:db8::1", "port": 443, "protocol": "tcp", "ipVersion": 6}
+        )
+        assert (item.protocol, item.ip_version) == ("tcp", 6)
+
+    def test_fake_threats_follow_the_priority_map(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        threats = sync_client.get_network_threats(fake_api.default_uuid).items
+        assert threats
+        labels = {1: "high", 2: "medium", 3: "low", 4: "info"}
+        for threat in threats:
+            assert threat.priority is not None and threat.severity == labels[threat.priority]
+            assert threat.protocol == "tcp" and threat.app_proto in {"http", "tls", "dns"}
+            assert threat.ip_version == 4
+
+    def test_fake_rows_use_the_new_names(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        uuid = fake_api.default_uuid
+        [dns, *_] = sync_client.get_dns_queries(uuid).items
+        assert dns.rcode == "NOERROR" and dns.timeshift_seconds is not None
+        [tcp, *_] = sync_client.get_tcp_connections(uuid).items
+        assert tcp.protocol == "tcp" and tcp.ip_version == 4
+        endpoints = sync_client.get_network_endpoints(uuid).items
+        assert all(p == p.lower() for e in endpoints for p in e.protocols)
+        assert all(e.first_timeshift_ms is not None for e in endpoints)
+        flows = sync_client.get_network_host_flows(uuid, endpoints[0].key).flows
+        assert flows and all(flow.protocol == flow.protocol.lower() for flow in flows)
+        [process, *_] = sync_client.get_processes(uuid).items
+        assert all(item.protocol == "tcp" for item in process.network.items)
+
+    async def test_async_fake_exfil_rows_use_the_new_names(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        [row] = (await async_client.get_network_exfil_requests(fake_api.default_uuid)).items
+        assert row.target is not None and row.level == "malicious"
+        assert row.first_seen_at is not None

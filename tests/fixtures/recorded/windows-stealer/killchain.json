@@ -55,27 +55,32 @@
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "2001:db8::3",
       "port": 443,
-      "protocol": "UDPv6"
+      "protocol": "udp",
+      "ipVersion": 6
      },
      {
       "ip": "192.0.2.4",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 8
@@ -129,27 +134,32 @@
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "2001:db8::3",
       "port": 443,
-      "protocol": "UDPv6"
+      "protocol": "udp",
+      "ipVersion": 6
      },
      {
       "ip": "192.0.2.4",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 8

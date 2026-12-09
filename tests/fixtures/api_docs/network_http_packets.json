@@ -1,7 +1,6 @@
 {
   "items": [
     {
-      "timeshift": 3210,
       "timeshiftSeconds": 3.21,
       "url": "http://malware-c2.example.com/gate.php",
       "method": "POST",
@@ -21,7 +20,6 @@
         "data": "dGVzdA=="
       },
       "response": {
-        "timeshift": 3420,
         "timeshiftSeconds": 3.42,
         "destinationIp": "192.0.2.86",
         "destinationPort": 49712,

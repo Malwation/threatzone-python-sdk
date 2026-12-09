@@ -3,6 +3,7 @@
   {
    "id": "65f0aa000000000000000008",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.3",
    "sourcePort": 49673,
    "destinationIp": "192.0.2.2",
@@ -25,17 +26,16 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "established",
-   "timeshift": 5790,
    "timeshiftSeconds": 5.79,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "id": "65f0aa000000000000000009",
    "protocol": "tcp",
+   "ipVersion": 4,
    "sourceIp": "192.0.2.4",
    "sourcePort": 38099,
    "destinationIp": "192.0.2.3",
@@ -58,13 +58,11 @@
    "packetsTotal": null,
    "packetsOmitted": null,
    "connectOutcome": "no_response",
-   "timeshift": 99480,
    "timeshiftSeconds": 99.48,
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   }
  ],
  "total": 2,

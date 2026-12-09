@@ -375,7 +375,7 @@ def export_network_iocs(submission_uuid: str) -> List[NetIoc]:
               f"Threats: {summary.threat_count}")
 
         for dns in client.iter_dns_queries(submission_uuid):
-            rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.status}"))
+            rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.rcode}"))
 
         for http in client.iter_http_requests(submission_uuid):
             rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip))

@@ -156,6 +156,7 @@ from .types import (
     PlanPermissions,
     Process,
     ProcessesResponse,
+    ProcessRef,
     ProcessTreeResponse,
     ReportStatus,
     RunAnalysisCutShort,
@@ -354,6 +355,7 @@ __all__ = [
     # Types - Processes
     "Process",
     "ProcessesResponse",
+    "ProcessRef",
     "ProcessTreeResponse",
     # Types - Verdict and run notes
     "Verdict",

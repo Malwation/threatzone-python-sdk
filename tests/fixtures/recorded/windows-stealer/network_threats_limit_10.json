@@ -3,15 +3,15 @@
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 49695,
    "destinationIp": "192.0.2.9",
    "destinationPort": 443,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [],
@@ -54,21 +54,26 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 4256,
-   "processImage": "redacted"
+   "process": {
+    "pid": 4256,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 49695,
    "destinationIp": "192.0.2.9",
    "destinationPort": 443,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -105,21 +110,26 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 4256,
-   "processImage": "redacted"
+   "process": {
+    "pid": 4256,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "UDP",
-   "appProto": "DNS",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "udp",
+   "ipVersion": 4,
+   "appProto": "dns",
    "sourceIp": "192.0.2.11",
    "sourcePort": 59326,
    "destinationIp": "192.0.2.5",
    "destinationPort": 53,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [],
@@ -153,21 +163,26 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 49694,
    "destinationIp": "192.0.2.7",
    "destinationPort": 443,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [],
@@ -210,21 +225,26 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 4256,
-   "processImage": "redacted"
+   "process": {
+    "pid": 4256,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 49694,
    "destinationIp": "192.0.2.7",
    "destinationPort": 443,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -261,21 +281,26 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 4256,
-   "processImage": "redacted"
+   "process": {
+    "pid": 4256,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "TLS",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "tls",
    "sourceIp": "192.0.2.11",
    "sourcePort": 49682,
    "destinationIp": "192.0.2.4",
    "destinationPort": 443,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -309,14 +334,7 @@
      "redacted"
     ]
    },
-   "details": {
-    "sni": "redacted",
-    "version": "redacted",
-    "ja3_hash": "55555555555555555555555555555555",
-    "ja3_string": "redacted",
-    "ja3s_hash": "66666666666666666666666666666666",
-    "ja3s_string": "redacted"
-   },
+   "details": {},
    "tls": {
     "version": "redacted",
     "sni": "redacted",
@@ -329,8 +347,13 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample",
    "attributionReason": "redacted",
-   "processId": 2604,
-   "processImage": "redacted"
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   }
  ],
  "total": 6,

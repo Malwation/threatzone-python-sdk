@@ -1000,15 +1000,13 @@ class TestNetworkTypes:
         q = DnsQuery.model_validate(sample_dns_query)
         assert q.host == "malware.example.com"
         assert q.type == "A"
-        assert q.status == "NOERROR"
+        assert q.rcode == "NOERROR"
 
-    @pytest.mark.parametrize("record_type", ["-", "HTTPS", "SVCB"])
+    @pytest.mark.parametrize("record_type", ["HTTPS", "SVCB"])
     def test_dns_query_accepts_any_record_type(
         self, sample_dns_query: dict[str, Any], record_type: str
     ) -> None:
-        q = DnsQuery.model_validate(
-            {**sample_dns_query, "type": record_type, "status": "TIMEOUT", "statusText": "-"}
-        )
+        q = DnsQuery.model_validate({**sample_dns_query, "type": record_type, "rcode": "TIMEOUT"})
         assert q.type == record_type
 
     def test_dns_query_type_may_be_null_or_absent(self, sample_dns_query: dict[str, Any]) -> None:
@@ -1063,12 +1061,12 @@ class TestNetworkTypes:
     def test_network_threat(self, sample_network_threat: dict[str, Any]) -> None:
         t = NetworkThreat.model_validate(sample_network_threat)
         assert t.signature == "ET MALWARE Trojan Communication"
-        assert t.app_proto == "TLS"
+        assert (t.protocol, t.app_proto) == ("tcp", "tls")
         assert t.destination_port == 443
         assert t.tls is not None
         assert t.tls.ja3_hash == "abc123"
 
-    @pytest.mark.parametrize("severity", ["high", "low", "info"])
+    @pytest.mark.parametrize("severity", ["high", "medium", "low", "info"])
     def test_network_threat_accepts_every_known_severity(
         self, sample_network_threat: dict[str, Any], severity: str
     ) -> None:
@@ -1117,28 +1115,26 @@ class TestNetworkRowSourceTypes:
         for row in rows:
             assert row.attribution is None
             assert row.attribution_reason is None
-            assert row.process_id is None
-            assert row.process_image is None
-        assert rows[0].status == "NOERROR"
-        assert rows[0].status_text is None
+            assert row.process is None
+            assert row.ip_version is None
+        assert rows[0].rcode == "NOERROR"
         assert rows[2].destination_port == 443
 
     def test_rows_with_sources(self, sample_dns_query: dict[str, Any]) -> None:
         q = DnsQuery.model_validate(
             {
                 **sample_dns_query,
-                "status": "TIMEOUT",
-                "statusText": "NO RESPONSE",
+                "rcode": "TIMEOUT",
                 "attribution": "sample_child",
                 "attributionReason": "pid 2001 child",
-                "processId": 2001,
-                "processImage": "C:\\Windows\\System32\\cmd.exe",
+                "process": {"pid": 2001, "image": "C:\\Windows\\System32\\cmd.exe"},
             }
         )
         assert q.attribution == "sample_child"
         assert q.attribution_reason == "pid 2001 child"
-        assert q.process_id == 2001
-        assert q.status_text == "NO RESPONSE"
+        assert q.process is not None and q.process.pid == 2001
+        assert q.process.image == "C:\\Windows\\System32\\cmd.exe"
+        assert q.rcode == "TIMEOUT"
 
     def test_unknown_source_value_does_not_fail(self, sample_http_request: dict[str, Any]) -> None:
         r = HttpRequest.model_validate({**sample_http_request, "attribution": "future_source"})
@@ -2391,17 +2387,17 @@ class TestNetworkExfilFields:
         assert entry.kind == "send_file"
         assert entry.api_method == "sendDocument"
         assert entry.target_id == "123456789"
-        assert entry.masked_target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
+        assert entry.target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
         assert entry.request_bytes == 1051
         assert entry.reply_status is None
         assert entry.request_count == 1
         assert entry.capture == "decrypted_https"
-        assert entry.first_seen is not None
-        assert entry.first_seen.year == 2026
+        assert entry.first_seen_at is not None
+        assert entry.first_seen_at.year == 2026
         assert entry.score == 80
-        assert entry.tier == "Malicious"
-        assert entry.process_id == 1508
-        assert entry.process_image is not None
+        assert entry.level == "malicious"
+        assert entry.process is not None and entry.process.pid == 1508
+        assert entry.process.image is not None
         assert entry.text is not None
 
     def test_exfil_request_keeps_unknown_enum_values(
@@ -2422,8 +2418,9 @@ class TestNetworkExfilFields:
     def test_exfil_request_accepts_a_sparse_payload(self) -> None:
         entry = NetworkExfilRequest.model_validate({"api": "discord_webhook"})
         assert entry.api == "discord_webhook"
-        assert entry.masked_target is None
-        assert entry.first_seen is None
+        assert entry.target is None
+        assert entry.first_seen_at is None
+        assert entry.level is None and entry.process is None
 
 
 class TestPdfReportStatusTypes:
@@ -2810,24 +2807,22 @@ class TestNetworkSensorFields:
         assert (c.bytes_to_server, c.bytes_to_client) == (1832, 6120)
         assert (c.packets_total, c.packets_omitted) == (25, 0)
 
-    def test_older_server_threat_has_no_source_or_level(
-        self, sample_network_threat: dict[str, Any]
-    ) -> None:
+    def test_threat_without_source_or_priority(self, sample_network_threat: dict[str, Any]) -> None:
         t = NetworkThreat.model_validate(sample_network_threat)
         assert t.source_ip is None
         assert t.source_port is None
-        assert t.severity_level is None
+        assert t.priority is None
 
-    def test_threat_reads_the_source_and_level(
+    def test_threat_reads_the_source_and_priority(
         self, sample_network_threat_full: dict[str, Any]
     ) -> None:
         t = NetworkThreat.model_validate(sample_network_threat_full)
-        assert t.severity_level == 1
+        assert (t.priority, t.severity) == (1, "high")
         assert (t.source_ip, t.source_port) == ("192.0.2.86", 49712)
 
-    def test_threat_keeps_an_unknown_level(self, sample_network_threat: dict[str, Any]) -> None:
-        t = NetworkThreat.model_validate({**sample_network_threat, "severityLevel": 5})
-        assert t.severity_level == 5
+    def test_threat_keeps_an_unknown_priority(self, sample_network_threat: dict[str, Any]) -> None:
+        t = NetworkThreat.model_validate({**sample_network_threat, "priority": 5})
+        assert t.priority == 5
 
     def test_older_server_summary_has_no_new_fields(
         self, sample_network_summary: dict[str, Any]
@@ -2866,6 +2861,7 @@ class TestNetworkSensorFields:
         assert row.line_number == 812
         assert row.sid == 2034567
         assert row.severity == 1
+        assert row.protocol == "tcp"
         assert (row.source_ip, row.destination_ip) == ("192.0.2.86", "192.0.2.10")
 
     @pytest.mark.parametrize("omit", [False, True])
@@ -2920,7 +2916,7 @@ class TestNetworkPacketTypes:
             {
                 "items": [
                     {
-                        "timeshift": 1.0,
+                        "timeshiftSeconds": 1.0,
                         "url": "/",
                         "method": "PROPFIND",
                         "destinationIp": "192.0.2.10",
@@ -2995,8 +2991,8 @@ class TestNetworkEndpointTypes:
                     "key": "192.0.2.10",
                     "host": None,
                     "source": "future_source",
-                    "firstTimeshift": None,
-                    "lastTimeshift": None,
+                    "firstTimeshiftMs": None,
+                    "lastTimeshiftMs": None,
                     "maxAlertSeverity": None,
                     "attributionNote": "Several names resolved to this address",
                 }
@@ -3005,13 +3001,14 @@ class TestNetworkEndpointTypes:
         [endpoint] = NetworkEndpoints.model_validate(payload).items
         assert endpoint.host is None
         assert endpoint.source == "future_source"
-        assert endpoint.first_timeshift is None
+        assert endpoint.first_timeshift_ms is None
         assert endpoint.attribution_note == "Several names resolved to this address"
 
     def test_host_flows(self, sample_network_host_flows: dict[str, Any]) -> None:
         page = NetworkHostFlows.model_validate(sample_network_host_flows)
         [flow] = page.flows
-        assert flow.protocol == "HTTP"
+        assert flow.protocol == "http"
+        assert (flow.first_timeshift_ms, flow.last_timeshift_ms) == (3.21, 9.5)
         assert flow.remote_ip == "192.0.2.10"
         assert flow.local_port is None
         assert flow.bytes_sent is None
@@ -3024,7 +3021,7 @@ class TestNetworkEndpointTypes:
         assert alert.signature == "ET MALWARE Test beacon"
         assert alert.severity == 1
         assert alert.count == 3
-        assert alert.first_timeshift == 2.5
+        assert alert.first_timeshift_ms == 2.5
         assert page.next == (
             "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows"
             "?first=1&after=aGYxOjI"
@@ -3045,7 +3042,7 @@ class TestNetworkEndpointTypes:
         payload = {
             **sample_network_host_flows,
             "flows": [{**flow, "protocol": "QUIC"}],
-            "alerts": [{**alert, "severity": None, "firstTimeshift": None}],
+            "alerts": [{**alert, "severity": None, "firstTimeshiftMs": None}],
             "next": None,
         }
         page = NetworkHostFlows.model_validate(payload)
@@ -3727,7 +3724,7 @@ class TestPublicApi395Fields:
                 "summary": {
                     "hostCount": 12,
                     "ratedCount": 2,
-                    "protocols": ["DNS", "TLS"],
+                    "protocols": ["dns", "tls"],
                     "sharedCount": 5,
                     "backgroundCount": 9,
                     "backgroundWithAlerts": 1,
@@ -3761,7 +3758,6 @@ class TestPublicApi395Fields:
         assert option.short_description == "Analysis timeout in seconds"
         packet = NetworkHttpPacketResponse.model_validate(
             {
-                "timeshift": 3420,
                 "timeshiftSeconds": 3.42,
                 "destinationIp": "10.0.2.15",
                 "destinationPort": 49712,

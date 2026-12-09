@@ -722,9 +722,9 @@ def sample_dns_query() -> dict[str, Any]:
         "id": "dns-1",
         "host": "malware.example.com",
         "type": "A",
-        "status": "NOERROR",
+        "rcode": "NOERROR",
         "records": ["192.168.1.100"],
-        "timeshift": 1.234,
+        "timeshiftSeconds": 1.234,
     }
 
 
@@ -760,7 +760,7 @@ def sample_tcp_connection() -> dict[str, Any]:
         "asn": "AS15169",
         "country": "US",
         "packets": {"sent": 10, "received": 12, "empty": False},
-        "timeshift": 0.5,
+        "timeshiftSeconds": 0.5,
     }
 
 
@@ -780,7 +780,7 @@ def sample_udp_connection() -> dict[str, Any]:
         "asn": "AS15169",
         "country": "US",
         "packets": {"sent": 1, "received": 1, "empty": False},
-        "timeshift": 0.1,
+        "timeshiftSeconds": 0.1,
     }
 
 
@@ -795,11 +795,11 @@ def sample_network_threat() -> dict[str, Any]:
         "signature": "ET MALWARE Trojan Communication",
         "description": "Suricata alert",
         "severity": "high",
-        "protocol": "TCP",
-        "appProto": "TLS",
+        "protocol": "tcp",
+        "appProto": "tls",
         "destinationIp": "1.2.3.4",
         "destinationPort": 443,
-        "timeshift": 2.5,
+        "timeshiftSeconds": 2.5,
         "metadata": {"created_at": ["2024-01-15"]},
         "details": {"sid": 2024001, "rev": 3},
         "tls": {
@@ -848,7 +848,7 @@ def sample_network_summary_full(sample_network_summary: dict[str, Any]) -> dict[
                     "sid": 2034567,
                     "signature": "ET MALWARE Cobalt Strike Beacon",
                     "severity": 1,
-                    "protocol": "TCP",
+                    "protocol": "tcp",
                     "sourceIp": "192.0.2.86",
                     "destinationIp": "192.0.2.10",
                 }
@@ -879,7 +879,7 @@ def sample_tcp_connection_full(sample_tcp_connection: dict[str, Any]) -> dict[st
 def sample_network_threat_full(sample_network_threat: dict[str, Any]) -> dict[str, Any]:
     return {
         **sample_network_threat,
-        "severityLevel": 1,
+        "priority": 1,
         "sourceIp": "192.0.2.86",
         "sourcePort": 49712,
     }
@@ -890,7 +890,7 @@ def sample_http_request_packets() -> dict[str, Any]:
     return {
         "items": [
             {
-                "timeshift": 3.21,
+                "timeshiftSeconds": 3.21,
                 "url": "http://malware-c2.example.com/gate.php",
                 "method": "POST",
                 "destinationIp": "192.0.2.10",
@@ -906,7 +906,7 @@ def sample_http_request_packets() -> dict[str, Any]:
                     "data": "dGVzdA==",
                 },
                 "response": {
-                    "timeshift": 3.42,
+                    "timeshiftSeconds": 3.42,
                     "destinationIp": "192.0.2.86",
                     "destinationPort": 49712,
                     "headers": {"Content-Type": "text/html"},
@@ -964,10 +964,10 @@ def sample_network_endpoints() -> dict[str, Any]:
                 "host": "malware-c2.example.com",
                 "ips": ["192.0.2.10"],
                 "ports": [443],
-                "protocols": ["DNS", "TLS"],
+                "protocols": ["dns", "tls"],
                 "source": "sample",
-                "firstTimeshift": 1.25,
-                "lastTimeshift": 12.5,
+                "firstTimeshiftMs": 1.25,
+                "lastTimeshiftMs": 12.5,
                 "requestCount": 14,
                 "alertCount": 1,
                 "maxAlertSeverity": "1",
@@ -988,15 +988,15 @@ def sample_network_host_flows() -> dict[str, Any]:
     return {
         "flows": [
             {
-                "protocol": "HTTP",
+                "protocol": "http",
                 "remoteIp": "192.0.2.10",
                 "remotePort": 80,
                 "localPort": None,
                 "count": 3,
                 "bytesSent": None,
                 "bytesReceived": None,
-                "firstTimeshift": 3.21,
-                "lastTimeshift": 9.5,
+                "firstTimeshiftMs": 3.21,
+                "lastTimeshiftMs": 9.5,
                 "processIds": [1924],
                 "methods": [{"method": "POST", "count": 3}],
                 "samplePaths": ["http://malware-c2.example.com/gate.php"],
@@ -1008,7 +1008,7 @@ def sample_network_host_flows() -> dict[str, Any]:
                 "signature": "ET MALWARE Test beacon",
                 "severity": 1,
                 "count": 3,
-                "firstTimeshift": 2.5,
+                "firstTimeshiftMs": 2.5,
             }
         ],
         "next": "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows?first=1&after=aGYxOjI",
@@ -1940,16 +1940,21 @@ def sample_network_exfil_request() -> dict[str, Any]:
         "method": "POST",
         "apiMethod": "sendDocument",
         "targetId": "123456789",
-        "maskedTarget": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
+        "target": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
         "requestBytes": 1051,
         "replyStatus": None,
         "requestCount": 1,
         "capture": "decrypted_https",
-        "firstSeen": "2026-10-08T15:12:46.875Z",
+        "firstSeenAt": "2026-10-08T15:12:46.875Z",
         "score": 80,
-        "tier": "Malicious",
-        "processId": 1508,
-        "processImage": "C:\\Users\\analyst\\AppData\\Local\\Temp\\sample.exe",
+        "level": "malicious",
+        "process": {
+            "pid": 1508,
+            "pidGen": None,
+            "name": None,
+            "image": "C:\\Users\\analyst\\AppData\\Local\\Temp\\sample.exe",
+            "cwd": None,
+        },
         "text": "A file was uploaded to the Telegram bot 123456789.",
     }
 
@@ -2305,6 +2310,32 @@ def artifact_payload(**overrides: Any) -> dict[str, Any]:
 def submission_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of ``GET /submissions/{uuid}``, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("")
+    return {**payload, **overrides}
+
+
+def exfil_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/exfil-requests`` item, read from
+    the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/exfil-requests")["items"][0]
+    return {**payload, **overrides}
+
+
+def threat_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/threats`` item, read from the
+    fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/threats")["items"][0]
+    return {**payload, **overrides}
+
+
+def dns_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/dns`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/dns")["items"][0]
+    return {**payload, **overrides}
+
+
+def connection_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/tcp`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/tcp")["items"][0]
     return {**payload, **overrides}
 
 

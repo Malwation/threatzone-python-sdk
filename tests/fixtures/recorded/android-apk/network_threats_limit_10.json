@@ -3,15 +3,15 @@
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 50384,
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -58,21 +58,20 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 40326,
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -119,21 +118,20 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   },
   {
    "signature": "redacted",
    "description": "redacted",
-   "severity": "info",
-   "severityLevel": 3,
-   "protocol": "TCP",
-   "appProto": "HTTP",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "http",
    "sourceIp": "192.0.2.11",
    "sourcePort": 41724,
    "destinationIp": "192.0.2.6",
    "destinationPort": 80,
-   "timeshift": 0,
    "timeshiftSeconds": 0,
    "metadata": {
     "affected_product": [
@@ -180,8 +178,7 @@
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "processId": null,
-   "processImage": null
+   "process": null
   }
  ],
  "total": 3,

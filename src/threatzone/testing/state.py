@@ -32,8 +32,8 @@ class NetworkThreatSeed:
     """Seed data for a single Suricata network alert."""
 
     signature: str
-    severity: Literal["high", "low"]
-    app_proto: Literal["HTTP", "TLS", "DNS"]
+    severity: Literal["high", "medium", "low", "info"]
+    app_proto: Literal["http", "tls", "dns"]
 
 
 @dataclass

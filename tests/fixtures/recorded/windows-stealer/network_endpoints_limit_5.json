@@ -11,13 +11,13 @@
     443
    ],
    "protocols": [
-    "DNS",
-    "HTTP",
-    "TLS"
+    "dns",
+    "http",
+    "tls"
    ],
    "source": "sample",
-   "firstTimeshift": 0,
-   "lastTimeshift": 71210,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 71210,
    "requestCount": 4,
    "alertCount": 6,
    "maxAlertSeverity": "3",
@@ -39,13 +39,13 @@
     443
    ],
    "protocols": [
-    "DNS",
-    "HTTP",
-    "TLS"
+    "dns",
+    "http",
+    "tls"
    ],
    "source": "sample",
-   "firstTimeshift": 0,
-   "lastTimeshift": 71800,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 71800,
    "requestCount": 4,
    "alertCount": 4,
    "maxAlertSeverity": "3",
@@ -68,13 +68,13 @@
     53
    ],
    "protocols": [
-    "DNS",
-    "TLS",
-    "QUIC"
+    "dns",
+    "tls",
+    "quic"
    ],
    "source": "sample",
-   "firstTimeshift": 0,
-   "lastTimeshift": 63130,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 63130,
    "requestCount": 13,
    "alertCount": 2,
    "maxAlertSeverity": "3",
@@ -96,12 +96,12 @@
     443
    ],
    "protocols": [
-    "DNS",
-    "TLS"
+    "dns",
+    "tls"
    ],
    "source": "sample",
-   "firstTimeshift": 0,
-   "lastTimeshift": 62250,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 62250,
    "requestCount": 3,
    "alertCount": 1,
    "maxAlertSeverity": "3",
@@ -122,12 +122,12 @@
     443
    ],
    "protocols": [
-    "TLS",
-    "QUIC"
+    "tls",
+    "quic"
    ],
    "source": "sample",
-   "firstTimeshift": 11210,
-   "lastTimeshift": 63070,
+   "firstTimeshiftMs": 11210,
+   "lastTimeshiftMs": 63070,
    "requestCount": 6,
    "alertCount": 0,
    "maxAlertSeverity": null,

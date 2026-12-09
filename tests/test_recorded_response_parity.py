@@ -118,14 +118,16 @@ def test_fixtures_cover_every_route() -> None:
     assert routes == set(_ROUTES)
 
 
-def test_fixtures_keep_the_unrecorded_dns_type() -> None:
+def test_unknown_dns_type_is_null() -> None:
     rows = [
         row
         for path in FIXTURES.glob("*/network_dns_limit_5.json")
         for row in json.loads(path.read_text(encoding="utf-8"))["items"]
     ]
-    assert any(row["type"] == "-" for row in rows)
-    TypeAdapter(list[T.DnsQuery]).validate_python(rows)
+    assert not any(row["type"] == "-" for row in rows)
+    assert any(row["type"] is None for row in rows)
+    queries = TypeAdapter(list[T.DnsQuery]).validate_python(rows)
+    assert any(query.type is None for query in queries)
 
 
 def test_dropped_keys_reports_a_nested_key() -> None:

@@ -2492,7 +2492,7 @@ class TestNetworkExfilRequests:
         with ctx, ThreatZone(api_key=api_key) as client:
             entries = client.get_network_exfil_requests("sub-789")
         assert all(isinstance(e, NetworkExfilRequest) for e in entries.items)
-        assert entries.items[0].masked_target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
+        assert entries.items[0].target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
         assert _call_url(mock).endswith("/submissions/sub-789/network/exfil-requests")
         assert _call_params(mock) == {}
 

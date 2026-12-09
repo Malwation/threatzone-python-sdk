@@ -294,7 +294,7 @@ def _tcp(idx: int) -> dict[str, Any]:
         "destinationPort": 443,
         "packets": {"sent": 1, "received": 1, "empty": False},
         "connectOutcome": "established",
-        "timeshift": 1.5,
+        "timeshiftSeconds": 1.5,
     }
 
 

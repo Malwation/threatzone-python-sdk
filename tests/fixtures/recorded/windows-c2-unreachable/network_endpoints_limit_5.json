@@ -6,11 +6,11 @@
    "ips": [],
    "ports": [],
    "protocols": [
-    "DNS"
+    "dns"
    ],
    "source": "sample",
-   "firstTimeshift": 29480,
-   "lastTimeshift": 29480,
+   "firstTimeshiftMs": 29480,
+   "lastTimeshiftMs": 29480,
    "requestCount": 1,
    "alertCount": 0,
    "maxAlertSeverity": null,
@@ -30,11 +30,11 @@
     53
    ],
    "protocols": [
-    "DNS"
+    "dns"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 29480,
-   "lastTimeshift": 108890,
+   "firstTimeshiftMs": 29480,
+   "lastTimeshiftMs": 108890,
    "requestCount": 16,
    "alertCount": 0,
    "maxAlertSeverity": null,
@@ -53,8 +53,8 @@
    ],
    "protocols": [],
    "source": "sensor_only",
-   "firstTimeshift": 5790,
-   "lastTimeshift": 5790,
+   "firstTimeshiftMs": 5790,
+   "lastTimeshiftMs": 5790,
    "requestCount": 1,
    "alertCount": 0,
    "maxAlertSeverity": null,
@@ -73,8 +73,8 @@
    ],
    "protocols": [],
    "source": "sensor_only",
-   "firstTimeshift": 99480,
-   "lastTimeshift": 99480,
+   "firstTimeshiftMs": 99480,
+   "lastTimeshiftMs": 99480,
    "requestCount": 1,
    "alertCount": 0,
    "maxAlertSeverity": null,

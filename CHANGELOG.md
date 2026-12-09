@@ -25,6 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ExtractedConfig.family` is `str | None`. A configuration without a family is `None`, not `""`.
 - `ArtifactType` drops `dropped_file` and `screenshot` and adds `page_source`.
 - A kill chain memory dump is now `KillchainDumpFile`, and its `path` is now `file_name` (wire name `fileName`): the name of the stored dump file, not a path in the analysis machine. `KillchainDroppedFile` is a model of its own and keeps `path`.
+- `NetworkExfilRequest.masked_target` is now `target` (wire name `target`): the request target as sent, with the full bot token or webhook secret.
+- `NetworkExfilRequest.tier` is now `level` (`ThreatLevel | str`), a lower-case level.
+- `NetworkExfilRequest.first_seen` is now `first_seen_at` (wire name `firstSeenAt`).
+- `NetworkThreat.severity` follows one map: Suricata priority `1` is `high`, `2` is `medium`, `3` is `low` and `4` is `info`. In 1.4.0, `2` was `low` and `3` was `info`. `ThreatSeverity` adds `medium`.
+- `DnsQuery.status` is now `rcode` (`str | None`).
+- Every network `protocol` value is lower case: `tcp`, `udp`, `dns`, `http` or `tls`. This covers `NetworkThreat.protocol` and `app_proto`, `NetworkHostFlow.protocol`, `NetworkEndpoint.protocols`, `NetworkHostSummary.protocols`, `NetworkSubmissionOnlyAlertRow.protocol` and `ProcessNetworkItem.protocol` (`TCPv4` is now `tcp` with `ip_version` 4). `ThreatProtocol`, `ThreatAppProto` and `NetworkHostFlowProtocol` change their values to match.
+- `NetworkEndpoint` and `NetworkHostFlow` `first_timeshift` and `last_timeshift` are now `first_timeshift_ms` and `last_timeshift_ms` (milliseconds, wire names `firstTimeshiftMs` and `lastTimeshiftMs`). `NetworkHostAlert.first_timeshift` is now `first_timeshift_ms`.
+- `DnsQuery.type` is `None` when the sensor did not record the record type. In 1.4.0 the API sent `"-"`.
+- `process_id` and `process_image` on the network rows (`DnsQuery`, `HttpRequest`, `Connection`, `NetworkThreat`) and on `NetworkExfilRequest` are now `process` (`ProcessRef`: `pid`, `pid_gen`, `name`, `image`, `cwd`).
+- `FakeThreatZoneAPI.register_sample(network_threats=...)` takes the severities `high`, `medium`, `low` and `info` and the lower-case application protocols `http`, `tls` and `dns`.
 
 ### Removed
 
@@ -32,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Artifact.process_attribution` and `ArtifactProcessAttribution`. Read `Artifact.writer`.
 - `KillchainMemoryDump`. Read `KillchainDumpFile` for memory dumps and `KillchainDroppedFile` for dropped files.
 - `YaraRuleCategory`. Read `YaraRule.level` (`ThreatLevel | str`).
+- `NetworkThreat.severity_level` and `NetworkThreatSeverityLevel`. Read `NetworkThreat.priority`.
+- `timeshift` (milliseconds) on `DnsQuery`, `Connection`, `NetworkThreat`, `NetworkHttpPacket` and `NetworkHttpPacketResponse`. Read `timeshift_seconds`.
+- `DnsQuery.status_text` and `DnsStatus`. Read `DnsQuery.rcode`.
+- The TLS keys (`sni`, `version`, `ja3_hash`, `ja3s_hash`, `ja3_string`, `ja3s_string`) in `NetworkThreat.details`. Read `NetworkThreat.tls`.
 
 - `SubmissionListItem.source_url`. Read `url`.
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
@@ -61,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `artifact_index(uuid, refresh=False)` on both clients: every artifact of a submission by `id`, read once and kept on the client. Use it to join the artifact IDs of YARA rules, IoCs, the kill chain and configurations.
 - `type` and `analysis_status` parameters on `get_artifacts()` and `iter_artifacts()`, sent as `type` and `analysisStatus` (comma-separated). `ArtifactTypeFilter` and `ArtifactAnalysisStatusFilter` are their closed types.
 - `FakeThreatZoneAPI` serves `GET /submissions/{uuid}/artifacts/{artifact_id}`, the YARA `level` filter and the artifact `type` and `analysisStatus` filters.
+- `NetworkThreat.priority`, the Suricata priority of the rule (`1` to `4`).
+- `ip_version` (`4` or `6`) on the network rows, `NetworkFlowPackets`, `NetworkHostFlow`, `NetworkSubmissionOnlyAlertRow` and `ProcessNetworkItem`.
+- `ProcessRef`, the process that a row points at: `pid`, `pid_gen`, `name`, `image`, `cwd`.
 - The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
 - 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 - `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
@@ -95,6 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A list response that is not an envelope raises `ThreatZoneError`.
 - `MitreResponse`, `SignatureCheckResponse`, `BehaviourFacets`, `BehaviourMatches`, `NetworkHttpPackets` and `NetworkFlowPackets` carry the envelope fields. `MitreResponse.items` is required.
 - `BehaviourSummary.total_count` is now `total`, and `StringsPage.items_count` is now `total`.
+- `NetworkThreat.timeshift_seconds` is the alert time from the run start, or `None` when unknown.
+- `NetworkEndpoint.max_alert_severity_level` is `int | None`, on the scale of `NetworkThreat.priority`.
 
 ## [1.4.0] - 2026-11-28
 

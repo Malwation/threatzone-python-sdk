@@ -40,7 +40,7 @@ def test_rows_carry_the_sensor_fields(fake_api: FakeThreatZoneAPI, sync_client: 
     assert c2.source_ip is not None
     assert c2.packets_omitted == 0
     threat = sync_client.get_network_threats(uuid).items[0]
-    assert threat.severity_level == 1
+    assert (threat.priority, threat.severity) == (1, "high")
     summary = sync_client.get_network_summary(uuid)
     assert summary.https_pcap_available is True
     assert summary.attribution_counts is not None
@@ -80,7 +80,7 @@ def test_endpoint_flows_follow_the_next_link(
     flows = list(
         sync_client.iter_network_host_flows(uuid, c2.key, attribution=["sample"], page_size=2)
     )
-    assert {flow.protocol for flow in flows} == {"DNS", "HTTP", "TCP"}
+    assert {flow.protocol for flow in flows} == {"dns", "http", "tcp"}
     assert fake_api.requests_for("get_network_host_flows") == 3
     assert sync_client.get_network_endpoints(uuid, page_size=1).truncated is True
     with pytest.raises(BadRequestError):

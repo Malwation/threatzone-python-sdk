@@ -5,24 +5,36 @@
    "host": "redacted",
    "ip": "192.0.2.1",
    "port": 80,
+   "ipVersion": 4,
    "country": "US",
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 1624,
-   "processImage": "redacted"
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   },
   {
    "id": "65f0aa000000000000000023",
    "host": "redacted",
    "ip": "192.0.2.2",
    "port": 443,
+   "ipVersion": 4,
    "country": "GB",
    "sourceScope": "submission_ip_scoped",
    "attribution": "sample_child",
    "attributionReason": "redacted",
-   "processId": 1624,
-   "processImage": "redacted"
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
   }
  ],
  "total": 2,
