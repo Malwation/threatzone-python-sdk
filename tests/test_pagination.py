@@ -134,6 +134,15 @@ class TestIterSync:
         with pytest.raises(ThreatZoneError, match="repeated"):
             list(self.client.iter_indicators(self.uuid, page_size=10))
 
+    def test_iter_keeps_the_sdk_path_for_a_next_with_the_server_prefix(self) -> None:
+        self.fake.force_next(f"/public-api/submissions/{self.uuid}/indicators?page=2&pageSize=10")
+        with pytest.raises(ThreatZoneError, match="repeated"):
+            list(self.client.iter_indicators(self.uuid, page_size=10))
+        sent = [r for r in self.fake.request_log if r.url.path.endswith("/indicators")]
+        assert len(sent) == 2
+        assert all(r.url.path == f"/public-api/submissions/{self.uuid}/indicators" for r in sent)
+        assert sent[1].url.params["page"] == "2"
+
     def test_iter_on_an_empty_list_makes_one_request(self) -> None:
         assert list(self.client.iter_iocs(self.empty_uuid)) == []
         assert self.fake.requests_for("get_iocs") == 1

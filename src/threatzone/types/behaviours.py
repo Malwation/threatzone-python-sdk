@@ -13,14 +13,14 @@ from .common import ListEnvelopeFields
 
 BehaviourOs = Literal["windows", "linux", "android", "macos"] | str
 
-BehaviourEventSort = Literal["eventId", "time"] | str
+BehaviourEventSort = Literal["eventId", "time"]
 """Row order that ``get_behaviours(sort=...)`` asks for."""
 
 BehaviourPageOrder = Literal["eventId", "time", "file"] | str
 """Row order of a returned page. ``file`` is the order of the behaviour file when its event
 IDs are not in order."""
 
-BehaviourFacetField = Literal["operation", "type", "processName", "function", "subject"] | str
+BehaviourFacetField = Literal["operation", "type", "processName", "function", "subject"]
 """Event field that ``get_behaviour_facets()`` counts values of."""
 
 BehaviourExitStatus = Literal["succeeded", "failed", "signalled", "unknown"] | str

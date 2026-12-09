@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import ssl
 import time
 import uuid
 import weakref
@@ -144,6 +145,15 @@ def _connect_error(error: httpx.ConnectError, base_url: str) -> ConnectionError:
     return ConnectionError(f"Failed to connect: {error}")
 
 
+def _ssl_verify(verify_ssl: bool | str) -> bool | ssl.SSLContext:
+    """The httpx ``verify`` value: a CA bundle file or directory becomes an SSL context."""
+    if isinstance(verify_ssl, bool):
+        return verify_ssl
+    if Path(verify_ssl).is_dir():
+        return ssl.create_default_context(capath=verify_ssl)
+    return ssl.create_default_context(cafile=verify_ssl)
+
+
 def _call_timeout(timeout: float | None, client_timeout: httpx.Timeout) -> httpx.Timeout:
     """The timeout of one call, or the client timeout when ``timeout`` is ``None``."""
     return httpx.Timeout(timeout) if timeout is not None else client_timeout
@@ -254,7 +264,7 @@ class SyncHTTPClient(BaseClient):
             self._client = httpx.Client(
                 timeout=httpx.Timeout(config.timeout),
                 follow_redirects=True,
-                verify=config.verify_ssl,
+                verify=_ssl_verify(config.verify_ssl),
             )
             self._owns_client = True
 
@@ -466,7 +476,7 @@ class AsyncHTTPClient(BaseClient):
             self._client = httpx.AsyncClient(
                 timeout=httpx.Timeout(config.timeout),
                 follow_redirects=True,
-                verify=config.verify_ssl,
+                verify=_ssl_verify(config.verify_ssl),
             )
             self._owns_client = True
 

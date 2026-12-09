@@ -244,39 +244,36 @@ IoCTypeFilter = Literal[
 ]
 """Type filter of ``get_iocs()``."""
 
-IoCTierFilter = Literal["ioc", "strings", "all"] | str
+IoCTierFilter = Literal["ioc", "strings", "all"]
 """Tier filter of ``get_iocs()``. The report set is ``ioc``."""
 
-IoCGradeFilter = Literal["high", "medium", "low", "none"] | str
+IoCGradeFilter = Literal["high", "medium", "low", "none"]
 """Grade filter of ``get_iocs()``. ``none`` is a value without a grade."""
 
-IoCLabelledFilter = Literal["exclude", "include", "only"] | str
+IoCLabelledFilter = Literal["exclude", "include", "only"]
 """Labelled values filter of ``get_iocs()``. The server default is ``exclude``."""
 
-IoCGroup = Literal["value", "file"] | str
+IoCGroup = Literal["value", "file"]
 """Grouping of ``get_iocs()``. The report set is ``file``."""
 
-IoCSort = Literal["default", "grade"] | str
+IoCSort = Literal["default", "grade"]
 """Order of ``get_iocs()``. The server default is ``default``."""
 
-IoCExportType = (
-    Literal[
-        "ip",
-        "domain",
-        "url",
-        "email",
-        "file",
-        "hash",
-        "mutex",
-        "pipe",
-        "scheduled_task",
-        "service",
-        "registry_value",
-        "root_certificate",
-        "config_hash",
-    ]
-    | str
-)
+IoCExportType = Literal[
+    "ip",
+    "domain",
+    "url",
+    "email",
+    "file",
+    "hash",
+    "mutex",
+    "pipe",
+    "scheduled_task",
+    "service",
+    "registry_value",
+    "root_certificate",
+    "config_hash",
+]
 """IoC row type that the ``types`` filter of ``download_iocs()`` takes."""
 
 IoCFoundInKind = Literal["file", "process", "network", "config", "url_analysis"] | str
@@ -530,19 +527,19 @@ ArtifactTypeFilter = Literal[
 ]
 """Artifact type for the ``type`` filter of ``get_artifacts()``."""
 
-ArtifactSource = (
-    Literal[
-        "dynamic_report",
-        "static_report",
-        "url_report",
-        "unpacker",
-        "config_extractor",
-        "yara_generator",
-        "user_upload",
-        "manual",
-    ]
-    | str
-)
+ArtifactSourceFilter = Literal[
+    "dynamic_report",
+    "static_report",
+    "url_report",
+    "unpacker",
+    "config_extractor",
+    "yara_generator",
+    "user_upload",
+    "manual",
+]
+"""Artifact source for the ``source`` filter of ``get_artifacts()``."""
+
+ArtifactSource = ArtifactSourceFilter | str
 
 ArtifactAnalysisStatus = Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped"] | str
 

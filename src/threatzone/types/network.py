@@ -63,12 +63,13 @@ NetworkExfilRequestCapture = Literal["decrypted_https"] | str
 
 NetworkAvailabilityState = Literal["disabled", "unavailable", "verified_zero", "observed"] | str
 NetworkCoverage = Literal["none", "partial", "complete"] | str
-NetworkHostGroup = Literal["sample", "shared", "background"] | str
-"""Group of the Hosts section of the report. Also the ``group`` filter of
-``get_network_endpoints()``."""
+NetworkHostGroupFilter = Literal["sample", "shared", "background"]
+"""Hosts group for the ``group`` filter of ``get_network_endpoints()``."""
+NetworkHostGroup = NetworkHostGroupFilter | str
+"""Group of the Hosts section of the report."""
 NetworkHostPattern = Literal["beacon", "restart_loop", "refused_mail"] | str
 NetworkHostDetectionLevel = Literal["malicious", "suspicious", "benign"] | str
-NetworkEndpointSort = Literal["priority", "default", "first_contact", "last_contact"] | str
+NetworkEndpointSort = Literal["priority", "default", "first_contact", "last_contact"]
 """Order of ``get_network_endpoints()``. The server default is ``priority``."""
 
 NetworkAttribution = (

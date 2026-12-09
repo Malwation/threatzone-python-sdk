@@ -63,7 +63,7 @@ from .types import (
     Artifact,
     ArtifactAnalysisStatusFilter,
     ArtifactJob,
-    ArtifactSource,
+    ArtifactSourceFilter,
     ArtifactsResponse,
     ArtifactTypeFilter,
     AsyncUrlDownloadFile,
@@ -94,7 +94,7 @@ from .types import (
     IoCGroup,
     IoCLabelledFilter,
     IoCSort,
-    IoCSource,
+    IoCSourceFilter,
     IoCsResponse,
     IoCTierFilter,
     IoCTypeFilter,
@@ -118,7 +118,7 @@ from .types import (
     NetworkFlowPackets,
     NetworkHostFlow,
     NetworkHostFlows,
-    NetworkHostGroup,
+    NetworkHostGroupFilter,
     NetworkHttpPackets,
     NetworkSummary,
     NetworkThreat,
@@ -1421,7 +1421,7 @@ class AsyncThreatZone:
         *,
         types: Sequence[IoCTypeFilter] | None = None,
         tier: IoCTierFilter | None = None,
-        source: Sequence[IoCSource] | None = None,
+        source: Sequence[IoCSourceFilter] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
         exported: bool | None = None,
         labelled: IoCLabelledFilter | None = None,
@@ -1503,7 +1503,7 @@ class AsyncThreatZone:
         *,
         types: Sequence[IoCTypeFilter] | None = None,
         tier: IoCTierFilter | None = None,
-        source: Sequence[IoCSource] | None = None,
+        source: Sequence[IoCSourceFilter] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
         exported: bool | None = None,
         labelled: IoCLabelledFilter | None = None,
@@ -1615,7 +1615,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        source: ArtifactSource | None = None,
+        source: ArtifactSourceFilter | None = None,
         type: Sequence[ArtifactTypeFilter] | None = None,
         analysis_status: Sequence[ArtifactAnalysisStatusFilter] | None = None,
         page: int | None = None,
@@ -1653,7 +1653,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        source: ArtifactSource | None = None,
+        source: ArtifactSourceFilter | None = None,
         type: Sequence[ArtifactTypeFilter] | None = None,
         analysis_status: Sequence[ArtifactAnalysisStatusFilter] | None = None,
         page_size: int = 100,
@@ -2721,7 +2721,7 @@ class AsyncThreatZone:
         return UrlAnalysisIndicatorEvidence.model_validate(response.json())
 
     async def get_url_analysis_browser_section(
-        self, uuid: str, section: UrlAnalysisBrowserSectionName | str
+        self, uuid: str, section: UrlAnalysisBrowserSectionName
     ) -> UrlAnalysisBrowserSection:
         """
         Get one section of the browser snapshot of the current URL analysis run.
@@ -3328,7 +3328,7 @@ class AsyncThreatZone:
         *,
         attribution: Sequence[NetworkAttributionFilter] | None = None,
         sort: NetworkEndpointSort | None = None,
-        group: Sequence[NetworkHostGroup] | None = None,
+        group: Sequence[NetworkHostGroupFilter] | None = None,
         page_size: int | None = None,
     ) -> NetworkEndpoints:
         """
@@ -3375,7 +3375,7 @@ class AsyncThreatZone:
         *,
         attribution: Sequence[NetworkAttributionFilter] | None = None,
         sort: NetworkEndpointSort | None = None,
-        group: Sequence[NetworkHostGroup] | None = None,
+        group: Sequence[NetworkHostGroupFilter] | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[NetworkEndpoint]:
         """Yield every network endpoint. The filters are those of get_network_endpoints().

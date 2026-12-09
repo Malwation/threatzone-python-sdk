@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import io
+import shutil
+import ssl
 import tempfile
+import warnings
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import certifi
 import httpx
 import pytest
 
@@ -625,6 +629,56 @@ def test_async_client_passes_verify_to_httpx(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("threatzone._client.httpx.AsyncClient", spy)
     AsyncThreatZone(api_key="arrakis_2042", base_url=TEST_BASE)
     assert seen["verify"] is True
+
+
+def test_client_passes_a_ca_bundle_as_an_ssl_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+    real = httpx.Client
+
+    def spy(*args: object, **kwargs: object) -> httpx.Client:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("threatzone._client.httpx.Client", spy)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ThreatZone(api_key="arrakis_2042", base_url=TEST_BASE, verify_ssl=certifi.where()).close()
+    assert isinstance(seen["verify"], ssl.SSLContext)
+
+
+def test_async_client_passes_a_ca_bundle_as_an_ssl_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, object] = {}
+    real = httpx.AsyncClient
+
+    def spy(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("threatzone._client.httpx.AsyncClient", spy)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        AsyncThreatZone(api_key="arrakis_2042", base_url=TEST_BASE, verify_ssl=certifi.where())
+    assert isinstance(seen["verify"], ssl.SSLContext)
+
+
+def test_client_passes_a_ca_directory_as_an_ssl_context(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    shutil.copy(certifi.where(), tmp_path / "ca.pem")
+    seen: dict[str, object] = {}
+    real = httpx.Client
+
+    def spy(*args: object, **kwargs: object) -> httpx.Client:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("threatzone._client.httpx.Client", spy)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ThreatZone(api_key="arrakis_2042", base_url=TEST_BASE, verify_ssl=str(tmp_path)).close()
+    assert isinstance(seen["verify"], ssl.SSLContext)
 
 
 def test_certificate_error_names_the_opt_out() -> None:

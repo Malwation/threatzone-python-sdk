@@ -205,6 +205,7 @@ class SubmissionListItem(BaseModel):
     level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
     """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
+    """The first malware family that a configuration named, or ``None``."""
     families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
     config_extracted: bool = Field(default=False, alias="configExtracted")
     """``True`` when a configuration was extracted from the sample."""

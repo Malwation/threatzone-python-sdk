@@ -419,8 +419,9 @@ class FakeThreatZoneAPI:
 
     def force_next(self, path_and_query: str) -> None:
         """Send ``path_and_query`` as ``next`` in every later list response of its route,
-        until ``reset()``. The route is found from the path, so any UUID selects it."""
-        match = match_route("GET", urlparse(path_and_query).path)
+        until ``reset()``. The route is found from the path, so any UUID selects it. The path
+        can start with the server prefix (``/public-api``), as a server ``next`` does."""
+        match = match_route("GET", self._strip_prefix(urlparse(path_and_query).path))
         if match is None or match.name not in LIST_ROUTES:
             raise ValueError(f"Not a list route of the fake: {path_and_query}")
         self._forced_next[match.name] = path_and_query
@@ -895,9 +896,11 @@ class FakeThreatZoneAPI:
         return seed
 
     def _route_path(self, request: httpx.Request) -> str:
-        path = request.url.path
+        return self._strip_prefix(request.url.path)
+
+    def _strip_prefix(self, path: str) -> str:
         if self._path_prefix and path.startswith(self._path_prefix):
-            path = path[len(self._path_prefix) :] or "/"
+            return path[len(self._path_prefix) :] or "/"
         return path
 
     def _handle(self, request: httpx.Request) -> httpx.Response:

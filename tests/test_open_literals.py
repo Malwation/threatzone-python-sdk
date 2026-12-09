@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import types as pytypes
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
@@ -154,6 +155,45 @@ def test_yara_level_request_parameter_is_closed(client: type) -> None:
     for name in ("get_yara_rules", "iter_yara_rules"):
         hints = get_type_hints(getattr(client, name))
         assert hints["level"] == ThreatLevel | None, name
+
+
+def _open_literals(annotation: object) -> list[object]:
+    """Literal types in the annotation that are in a union with their base type."""
+    origin = get_origin(annotation)
+    if origin in _UNION_ORIGINS:
+        members = get_args(annotation)
+        found = [
+            member
+            for member in members
+            if get_origin(member) is Literal and _base_type(member) in members
+        ]
+        for member in members:
+            if get_origin(member) is not Literal:
+                found.extend(_open_literals(member))
+        return found
+    if origin is Annotated:
+        return _open_literals(get_args(annotation)[0])
+    return [found for arg in get_args(annotation) for found in _open_literals(arg)]
+
+
+def _open_request_parameters(client: type) -> list[str]:
+    return [
+        f"{name}({parameter})"
+        for name, method in inspect.getmembers(client, inspect.isfunction)
+        if not name.startswith("_")
+        for parameter, annotation in get_type_hints(method).items()
+        if parameter != "return" and _open_literals(annotation)
+    ]
+
+
+def test_open_literal_walker_sees_open_and_closed_literals() -> None:
+    assert _open_literals(Sequence[Literal["a"] | str] | None) != []
+    assert _open_literals(Literal["a"] | None) == []
+
+
+@pytest.mark.parametrize("client", [ThreatZone, AsyncThreatZone], ids=lambda c: c.__name__)
+def test_request_parameters_take_closed_literals(client: type) -> None:
+    assert _open_request_parameters(client) == []
 
 
 def test_informative_is_a_valid_indicator_level_filter(sync_client: ThreatZone) -> None:

@@ -11,7 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-IoCSource = Literal["network", "file", "host", "config", "url_analysis", "static"] | str
+IoCSourceFilter = Literal["network", "file", "host", "config", "url_analysis", "static"]
+"""Evidence source for the ``source`` filter of ``get_iocs()``."""
+
+IoCSource = IoCSourceFilter | str
 """Source of the evidence for a value."""
 
 IoCState = (
