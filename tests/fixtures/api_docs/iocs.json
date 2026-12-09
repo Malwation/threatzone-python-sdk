@@ -3,9 +3,6 @@
     {
       "type": "domain",
       "value": "evil-c2.example.com",
-      "artifacts": [
-        "6553f1c0e4b0a1a2b3c4d5e6"
-      ],
       "ports": [
         443
       ],
@@ -38,7 +35,6 @@
       "labelDetail": null,
       "exported": true,
       "notExportedReason": null,
-      "firstSeen": 12.4,
       "process": {
         "pid": 4120,
         "image": "C:\\Users\\admin\\AppData\\Roaming\\loader.exe",
@@ -66,14 +62,12 @@
       "resolvedIps": [
         "107.173.84.53"
       ],
-      "family": "AsyncRAT"
+      "family": "AsyncRAT",
+      "firstSeenSeconds": 12.4
     },
     {
       "type": "md5",
       "value": "9e8d6c0f6b1d4f1a0e3b2c5d7a9f8e1b",
-      "artifacts": [
-        "6553f1c0e4b0a1a2b3c4d5e7"
-      ],
       "tier": "ioc",
       "id": "41d2b6c0aa9f7e03",
       "source": "file",
@@ -102,7 +96,6 @@
       "labelDetail": null,
       "exported": true,
       "notExportedReason": null,
-      "firstSeen": 9.8,
       "process": {
         "pid": 3312,
         "image": "C:\\Users\\admin\\Desktop\\sample.exe",
@@ -131,7 +124,8 @@
         "artifactId": "6553f1c0e4b0a1a2b3c4d5e7"
       },
       "resolvedIps": [],
-      "family": null
+      "family": null,
+      "firstSeenSeconds": 9.8
     }
   ],
   "total": 12,

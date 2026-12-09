@@ -11,6 +11,8 @@ import threatzone
 import threatzone.types
 from tests.conftest import (
     dynamic_verdict_payload,
+    ioc_payload,
+    reason_payload,
     run_notes_payload,
     summary_payload,
     verdict_payload,
@@ -22,6 +24,8 @@ from threatzone.types import (
     DynamicVerdictBrief,
     Indicator,
     IndicatorRelated,
+    IoC,
+    IoCsResponse,
     OverviewSummary,
     RunAnalysisCutShort,
     RunNotes,
@@ -209,3 +213,97 @@ class TestLifecycle:
     def test_the_wait_padding_is_600_seconds(self) -> None:
         assert WAIT_PADDING_SECONDS == 600.0
         assert DEFAULT_WAIT_TIMEOUT == 600.0
+
+
+class TestIoCs:
+    def test_first_seen_seconds(self) -> None:
+        ioc = IoC.model_validate(ioc_payload(firstSeenSeconds=12.5))
+        assert ioc.first_seen_seconds == 12.5
+        assert {"first_seen", "artifacts"}.isdisjoint(IoC.model_fields)
+
+    def test_labelled_count(self) -> None:
+        page = IoCsResponse.model_validate(
+            {
+                "items": [],
+                "total": 0,
+                "page": 1,
+                "pageSize": 50,
+                "next": None,
+                "labelledCount": 3,
+            }
+        )
+        assert page.labelled_count == 3
+
+    def test_fake_counts_labelled_items(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        page = sync_client.get_iocs(fake_api.default_uuid)
+        assert page.labelled_count == 0
+
+    def test_new_filters_are_sent(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        sync_client.get_iocs(fake_api.default_uuid, artifacts=["a1", "a2"], pid=4242, search="evil")
+        params = fake_api.last_request.url.params
+        assert params.get_list("artifacts") == ["a1", "a2"]
+        assert params["pid"] == "4242"
+        assert params["search"] == "evil"
+
+    async def test_async_and_iter_send_the_new_filters(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        await async_client.get_iocs(fake_api.default_uuid, artifacts=["a1", "a2"], pid=1)
+        params = fake_api.last_request.url.params
+        assert params.get_list("artifacts") == ["a1", "a2"] and params["pid"] == "1"
+        _ = [
+            row
+            async for row in async_client.iter_iocs(
+                fake_api.default_uuid, artifacts=["a1"], search="x"
+            )
+        ]
+        params = fake_api.last_request.url.params
+        assert params.get_list("artifacts") == ["a1"] and params["search"] == "x"
+
+    def test_iter_iocs_sends_the_new_filters(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        _ = list(sync_client.iter_iocs(fake_api.default_uuid, pid=7, search="x"))
+        params = fake_api.last_request.url.params
+        assert params["pid"] == "7" and params["search"] == "x"
+
+    def test_type_filter_is_closed(self) -> None:
+        from typing import get_args
+
+        from threatzone.types import IoCTypeFilter
+
+        assert "domain" in get_args(IoCTypeFilter)
+        assert str not in get_args(IoCTypeFilter)
+
+    def test_reason_ref_and_network_refs(self) -> None:
+        ioc = IoC.model_validate(
+            ioc_payload(
+                networkRefs=[
+                    {
+                        "protocol": "dns",
+                        "endpointKey": "evil.example",
+                        "connectionId": None,
+                        "requestId": None,
+                    }
+                ],
+                reasons=[
+                    {
+                        **reason_payload(),
+                        "ref": {
+                            "yaraRule": "Coper_Android",
+                            "artifactId": "a1",
+                            "pid": None,
+                            "family": "Coper",
+                            "alertCount": None,
+                        },
+                    }
+                ],
+            )
+        )
+        assert ioc.network_refs[0].endpoint_key == "evil.example"
+        ref = ioc.reasons[0].ref
+        assert ref is not None and ref.yara_rule == "Coper_Android"

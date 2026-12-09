@@ -552,6 +552,9 @@ class IocQuery:
     labelled: str | None = None
     group: str | None = None
     sort: str | None = None
+    artifacts: list[str] | None = None
+    pid: int | None = None
+    search: str | None = None
 
 
 def ioc_row_id(ioc_type: str, value: str) -> str:
@@ -577,13 +580,14 @@ def _ioc_row(state: SubmissionState, ioc_type: str, value: str) -> dict[str, Any
                 "code": "contacted" if network else "static_string",
                 "text": "Contacted by the sample." if network else "Found in a file.",
                 "effect": "raises",
+                "ref": None,
             }
         ],
         "label": None,
         "labelDetail": None,
         "exported": True,
         "notExportedReason": None,
-        "firstSeen": 1.0 if network else None,
+        "firstSeenSeconds": 1.0 if network else None,
         "process": {"pid": 1508, "image": "malware.exe", "role": "sample"} if network else None,
         "foundIn": (
             [{"kind": "process", "name": "malware.exe", "pid": 1508}]
@@ -595,6 +599,7 @@ def _ioc_row(state: SubmissionState, ioc_type: str, value: str) -> dict[str, Any
         "file": None,
         "resolvedIps": [],
         "family": None,
+        "networkRefs": [],
     }
 
 
@@ -605,7 +610,6 @@ def _ioc_file_item(state: SubmissionState, hash_values: dict[str, str]) -> dict[
         {
             "type": "file",
             "value": sha256,
-            "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             "tier": "ioc",
             "source": "file",
             "sources": ["file"],
@@ -641,7 +645,6 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
             {
                 "type": ioc_type,
                 "value": seed.value,
-                "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
                 "rawType": seed.type,
                 "tier": "ioc",
             }
@@ -652,7 +655,7 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
     return items
 
 
-def _ioc_matches(item: dict[str, Any], query: IocQuery) -> bool:
+def _ioc_matches(state: SubmissionState, item: dict[str, Any], query: IocQuery) -> bool:
     item_type = item["type"]
     if query.type == "file":
         if item_type != "file" and item_type not in _HASH_IOC_TYPES:
@@ -666,6 +669,16 @@ def _ioc_matches(item: dict[str, Any], query: IocQuery) -> bool:
     if query.grade is not None and (item["grade"] or "none") not in query.grade:
         return False
     if query.exported is not None and item["exported"] != query.exported:
+        return False
+    if query.artifacts is not None and not (
+        state.artifact_ids and state.artifact_ids[0] in query.artifacts
+    ):
+        return False
+    if query.pid is not None and not any(
+        entry.get("pid") == query.pid for entry in [item["process"] or {}, *item["foundIn"]]
+    ):
+        return False
+    if query.search is not None and query.search.lower() not in item["value"].lower():
         return False
     return query.labelled != "only"
 
@@ -683,12 +696,13 @@ def build_iocs_response(
     IoC row and is exported; no seeded IoC is labelled."""
     if query is None:
         query = IocQuery(type=type_filter, tier=tier_filter)
-    items = [item for item in _ioc_items(state, query.group) if _ioc_matches(item, query)]
+    all_items = _ioc_items(state, query.group)
+    items = [item for item in all_items if _ioc_matches(state, item, query)]
     if query.sort == "grade":
         items.sort(key=lambda item: _GRADE_ORDER.get(item["grade"], 3))
-    return IoCsResponse.model_validate(
-        page_rows(items, page=page, page_size=page_size, default_size=20)
-    )
+    envelope = page_rows(items, page=page, page_size=page_size, default_size=20)
+    envelope["labelledCount"] = sum(1 for item in all_items if item["label"] is not None)
+    return IoCsResponse.model_validate(envelope)
 
 
 def build_yara_rules_response(

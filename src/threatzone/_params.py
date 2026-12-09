@@ -111,6 +111,16 @@ def _bool(value: bool | None) -> str | None:
     return None if value is None else str(value).lower()
 
 
+def _repeat(name: str, values: Sequence[str] | None) -> list[str] | None:
+    if values is None:
+        return None
+    if not values:
+        raise ValueError(f"{name} must not be empty. Pass None to leave out the filter.")
+    if isinstance(values, str):
+        return [values]
+    return list(values)
+
+
 def _drop_unset(params: dict[str, Any]) -> dict[str, Any]:
     return {name: value for name, value in params.items() if value is not None}
 
@@ -149,6 +159,9 @@ def ioc_params(
     labelled: str | None,
     group: str | None,
     sort: str | None,
+    artifacts: Sequence[str] | None,
+    pid: int | None,
+    search: str | None,
     page: int | None,
     page_size: int | None,
 ) -> dict[str, Any]:
@@ -163,6 +176,9 @@ def ioc_params(
             "labelled": labelled,
             "group": group,
             "sort": sort,
+            "artifacts": _repeat("artifacts", artifacts),
+            "pid": pid,
+            "search": search,
             "page": page,
             "pageSize": page_size,
         }

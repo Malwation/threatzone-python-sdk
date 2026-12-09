@@ -90,7 +90,7 @@ from .types import (
     IoCSource,
     IoCsResponse,
     IoCTierFilter,
-    IoCType,
+    IoCTypeFilter,
     Killchain,
     ListEnvelope,
     ListEnvelopeFields,
@@ -1160,7 +1160,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        type: IoCType | None = None,
+        type: IoCTypeFilter | None = None,
         tier: IoCTierFilter | None = None,
         source: Sequence[IoCSource] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
@@ -1168,11 +1168,17 @@ class ThreatZone:
         labelled: IoCLabelledFilter | None = None,
         group: IoCGroup | None = None,
         sort: IoCSort | None = None,
+        artifacts: Sequence[str] | None = None,
+        pid: int | None = None,
+        search: str | None = None,
         page: int | None = None,
         page_size: int | None = None,
     ) -> IoCsResponse:
         """
         Get Indicators of Compromise (IoCs) for a submission.
+
+        The default set is the report set (``tier="ioc"`` and ``group="file"``), the same
+        values as ``iocCount``. Other sets come from the parameters.
 
         Each item carries the fields of its IoC row (``id``, ``grade``, ``reasons``,
         ``exported``, ...), the row that the report, the web UI and ``download_iocs()`` read.
@@ -1182,9 +1188,7 @@ class ThreatZone:
             type: Filter by IoC type. ``"file"`` lists the items of files.
             tier: ``"ioc"`` for the indicators, ``"strings"`` for the values that only
                 strings found in the files of the submission hold, ``"all"`` for both. The
-                server default is ``"all"``. Each item carries its ``tier``. Servers
-                before the release that adds IoC tiers reject ``tier`` with
-                ``BadRequestError``; every row they return is an indicator.
+                report set is ``"ioc"``. Each item carries its ``tier``.
             source: Only values with evidence from one of these sources, for example
                 ``["network", "config"]``.
             grade: Only values of these grades. ``"none"`` is a value without a grade.
@@ -1193,11 +1197,15 @@ class ThreatZone:
             labelled: ``"exclude"`` (the server default) leaves out labelled values such
                 as shared infrastructure, ``"include"`` lists them too, ``"only"`` lists
                 only labelled values.
-            group: ``"value"`` (the server default) lists one item per type and value.
-                ``"file"`` lists one item per IoC row: a file is one item of type
-                ``"file"`` with its SHA-256 as ``value``.
+            group: ``"file"`` (the report set) lists one item per IoC row: a file is one
+                item of type ``"file"`` with its SHA-256 as ``value``. ``"value"`` lists one
+                item per type and value.
             sort: ``"default"`` (the server default) or ``"grade"``: graded values first,
                 then labelled values, then strings.
+            artifacts: Only IoCs of these artifacts (``Artifact.id``): the file of the
+                artifact, or a value found in it. Sent as a repeated parameter.
+            pid: Only IoCs of the process with this id.
+            search: Only IoCs whose value holds this text. The match ignores case.
             page: 1-indexed page number.
             page_size: Maximum items per page (1-100).
 
@@ -1221,6 +1229,9 @@ class ThreatZone:
             labelled=labelled,
             group=group,
             sort=sort,
+            artifacts=artifacts,
+            pid=pid,
+            search=search,
             page=page,
             page_size=page_size,
         )
@@ -1230,7 +1241,7 @@ class ThreatZone:
         self,
         uuid: str,
         *,
-        type: IoCType | None = None,
+        type: IoCTypeFilter | None = None,
         tier: IoCTierFilter | None = None,
         source: Sequence[IoCSource] | None = None,
         grade: Sequence[IoCGradeFilter] | None = None,
@@ -1238,6 +1249,9 @@ class ThreatZone:
         labelled: IoCLabelledFilter | None = None,
         group: IoCGroup | None = None,
         sort: IoCSort | None = None,
+        artifacts: Sequence[str] | None = None,
+        pid: int | None = None,
+        search: str | None = None,
         page_size: int = 100,
     ) -> Iterator[IoC]:
         """Yield every IoC of a submission. The filters are those of get_iocs().
@@ -1254,6 +1268,9 @@ class ThreatZone:
             labelled=labelled,
             group=group,
             sort=sort,
+            artifacts=artifacts,
+            pid=pid,
+            search=search,
             page=None,
             page_size=page_size,
         )
@@ -3381,7 +3398,7 @@ class ThreatZone:
         Args:
             uuid: Submission UUID.
             format: ``"csv"`` (``type``, ``value``, ``defanged``, ``sources``, ``port``, then
-                ``state``, ``grade``, ``first_seen``, ``process``, ``found_in``,
+                ``state``, ``grade``, ``first_seen_seconds``, ``process``, ``found_in``,
                 ``file_name``, ``md5``, ``sha1``, ``sha512`` and ``reasons``), ``"text"``
                 (one defanged value on each line), ``"stix"`` (STIX 2.1 bundle) or
                 ``"misp"`` (MISP event JSON). ``"stix"`` and ``"misp"`` need the

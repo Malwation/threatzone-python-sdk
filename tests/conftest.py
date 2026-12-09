@@ -2269,6 +2269,18 @@ def summary_payload(**overrides: Any) -> dict[str, Any]:
     return {**payload, **overrides}
 
 
+def ioc_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/iocs`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/iocs")["items"][0]
+    return {**payload, **overrides}
+
+
+def reason_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one IoC reason, read from the fake."""
+    payload: dict[str, Any] = ioc_payload()["reasons"][0]
+    return {**payload, **overrides}
+
+
 def submission_payload(**overrides: Any) -> dict[str, Any]:
     """Wire payload of ``GET /submissions/{uuid}``, read from the fake."""
     payload: dict[str, Any] = _completed_fake_payload("")

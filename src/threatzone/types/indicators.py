@@ -17,6 +17,7 @@ from .ioc_rows import (
     IoCGrade,
     IoCInfraCategory,
     IoCLabel,
+    IoCNetworkRef,
     IoCNotExportedReason,
     IoCReason,
     IoCSource,
@@ -263,8 +264,31 @@ IoCTier = Literal["ioc", "strings"] | str
 """``ioc`` for an indicator. ``strings`` for a value that only strings found in the files of
 the submission hold. A ``strings`` value is not counted as an IoC and is never exported."""
 
+IoCTypeFilter = Literal[
+    "ip",
+    "domain",
+    "url",
+    "email",
+    "sha512",
+    "sha256",
+    "sha1",
+    "md5",
+    "registry",
+    "path",
+    "uuid",
+    "mutex",
+    "pipe",
+    "scheduled_task",
+    "service",
+    "registry_value",
+    "root_certificate",
+    "config_hash",
+    "file",
+]
+"""Type filter of ``get_iocs()``."""
+
 IoCTierFilter = Literal["ioc", "strings", "all"] | str
-"""Tier filter of ``get_iocs()``. The server default is ``all``."""
+"""Tier filter of ``get_iocs()``. The report set is ``ioc``."""
 
 IoCGradeFilter = Literal["high", "medium", "low", "none"] | str
 """Grade filter of ``get_iocs()``. ``none`` is a value without a grade."""
@@ -273,7 +297,7 @@ IoCLabelledFilter = Literal["exclude", "include", "only"] | str
 """Labelled values filter of ``get_iocs()``. The server default is ``exclude``."""
 
 IoCGroup = Literal["value", "file"] | str
-"""Grouping of ``get_iocs()``. The server default is ``value``."""
+"""Grouping of ``get_iocs()``. The report set is ``file``."""
 
 IoCSort = Literal["default", "grade"] | str
 """Order of ``get_iocs()``. The server default is ``default``."""
@@ -379,7 +403,6 @@ class IoC(BaseModel):
 
     type: IoCType
     value: str
-    artifacts: list[str]
     raw_type: str | None = Field(
         default=None,
         alias="rawType",
@@ -426,7 +449,7 @@ class IoC(BaseModel):
     )
     """Why the value is not exported. ``None`` when it is exported, and for a value without
     an IoC row, which is never exported."""
-    first_seen: float | None = Field(default=None, alias="firstSeen")
+    first_seen_seconds: float | None = Field(default=None, alias="firstSeenSeconds")
     """Seconds from the start of the run to the first time the run saw the value."""
     process: IoCProcess | None = None
     found_in: list[IoCFoundIn] = Field(default_factory=list, alias="foundIn")
@@ -437,6 +460,8 @@ class IoC(BaseModel):
     """The addresses a domain resolved to that have no item of their own."""
     family: str | None = None
     """The malware family of a configuration value."""
+    network_refs: list[IoCNetworkRef] = Field(default_factory=list, alias="networkRefs")
+    """The network records that back the value."""
 
 
 class IoCsResponse(ListEnvelopeFields):
@@ -445,6 +470,8 @@ class IoCsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[IoC]
+    labelled_count: int = Field(default=0, alias="labelledCount")
+    """Number of labelled values of the submission, whatever the ``labelled`` filter lists."""
 
 
 YaraRuleCategory = Literal["malicious", "suspicious", "benign"] | str

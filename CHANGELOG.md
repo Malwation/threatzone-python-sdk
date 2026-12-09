@@ -17,8 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `wait_for_completion(timeout=None)` is the new default. The deadline is the requested analysis time of the dynamic report plus 600 seconds (`WAIT_PADDING_SECONDS`), or 600 seconds when the submission has no dynamic report or no requested time. The `AnalysisTimeoutError` message has the last `lifecycle`.
 - `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count, so a submission with no reports is not complete.
 - `Submission.finalized` is a `bool` (default `False`), not `bool | None`.
+- `IoC.first_seen` is now `IoC.first_seen_seconds` (wire name `firstSeenSeconds`): seconds from the start of the run.
+- The `get_iocs()` `type` parameter takes the closed `IoCTypeFilter`.
 
 ### Removed
+
+- `IoC.artifacts`. Read `IoC.found_in` for the files and processes of a value.
 
 - `SubmissionListItem.source_url`. Read `url`.
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
@@ -37,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `IoCsResponse.labelled_count`, the number of labelled values.
+- `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
+- `get_iocs()` and `iter_iocs()` parameters `artifacts`, `pid` and `search`. `artifacts` is sent as a repeated parameter.
+- `IoCTypeFilter`, the closed type of the `type` parameter of `get_iocs()`.
 - The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
 - `YaraRuleCategoryFilter`, the closed type of the `category` parameter of `get_yara_rules()`.
 - 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.

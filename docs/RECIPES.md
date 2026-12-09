@@ -94,6 +94,24 @@ def submit_and_wait(sample: Path) -> None:
 submit_and_wait(Path("./sample.exe"))
 ```
 
+The default set of `get_iocs()` is the report set (`tier="ioc"` and `group="file"`), the same values as `iocCount`. Other sets come from the parameters.
+
+`get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
+
+| Parameter or field | Value | Meaning |
+|---|---|---|
+| `tier` | `ioc` | The indicators. This is the report set. |
+| `tier` | `strings` | Values that only strings found in the files of the submission hold. |
+| `tier` | `all` | Both tiers. Each item carries its `tier`. |
+| `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
+| `group` | `file` | One item per IoC row. A file is one item of type `file` with its SHA-256 as `value`. This is the report set. |
+| `labelled` | `exclude` | Leaves out the values that the analysis stored with a label. |
+| `labelled` | `include` | Lists labelled values too. |
+| `labelled` | `only` | Lists only labelled values. `IoCsResponse.labelled_count` is their number. |
+| `binding` | `exact` | How the network evidence ties the value to the sample. Network values only. |
+| `binding` | `actor` | Same field as `exact`. Network values only. |
+| `binding` | `inferred` | Same field as `exact`. Network values only. |
+
 **Notes.**
 
 - `wait_for_completion()` polls `GET /submissions/:uuid` until

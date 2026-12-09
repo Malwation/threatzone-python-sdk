@@ -453,6 +453,11 @@ for ioc in iocs:
 for ioc in client.get_iocs(uuid, group="file", grade=["high", "medium"], sort="grade").items:
     print(ioc.id, ioc.type, ioc.value, ioc.grade, ioc.exported, [r.code for r in ioc.reasons])
 
+# The default set is the report set: tier="ioc" and group="file", the same values as
+# iocCount. Other sets come from parameters. Filters: artifacts, pid and search.
+for ioc in client.get_iocs(uuid, artifacts=["65f0aa000000000000000003"], pid=4120, search="evil").items:
+    print(ioc.value, ioc.first_seen_seconds, [ref.endpoint_key for ref in ioc.network_refs])
+
 # Filter by the stored source value; an unknown value raises BadRequestError.
 for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, page_size=50).items:
     print(artifact.filename, artifact.analysis_status, artifact.analysis_reason)
@@ -480,6 +485,22 @@ while True:
 for technique in client.get_mitre_techniques(uuid).items or []:
     print(technique.technique_id, technique.name, technique.tactic_ids, technique.indicator_ids)
 ```
+
+`get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
+
+| Parameter or field | Value | Meaning |
+|---|---|---|
+| `tier` | `ioc` | The indicators. This is the report set. |
+| `tier` | `strings` | Values that only strings found in the files of the submission hold. |
+| `tier` | `all` | Both tiers. Each item carries its `tier`. |
+| `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
+| `group` | `file` | One item per IoC row. A file is one item of type `file` with its SHA-256 as `value`. This is the report set. |
+| `labelled` | `exclude` | Leaves out the values that the analysis stored with a label. |
+| `labelled` | `include` | Lists labelled values too. |
+| `labelled` | `only` | Lists only labelled values. `IoCsResponse.labelled_count` is their number. |
+| `binding` | `exact` | How the network evidence ties the value to the sample. Network values only. |
+| `binding` | `actor` | Same field as `exact`. Network values only. |
+| `binding` | `inferred` | Same field as `exact`. Network values only. |
 
 `ArtifactJob.error_code` is a fixed code (`JOB_FAILED`, `JOB_DEAD_LETTERED`, `JOB_SKIPPED`).
 The API never returns the platform error text. `Artifact.download_link` is the path of the

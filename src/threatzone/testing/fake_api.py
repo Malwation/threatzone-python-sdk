@@ -1687,6 +1687,11 @@ class FakeThreatZoneAPI:
             labelled=self._first(query, "labelled"),
             group=self._first(query, "group"),
             sort=self._first(query, "sort"),
+            artifacts=[part for raw in query["artifacts"] for part in raw.split(",") if part]
+            if "artifacts" in query
+            else None,
+            pid=self._int(query, "pid"),
+            search=self._first(query, "search"),
         )
 
     def _handle_get_yara_rules(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:

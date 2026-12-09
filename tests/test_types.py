@@ -640,7 +640,6 @@ class TestIndicatorsSurfaceTypes:
     def test_ioc(self, sample_ioc: dict[str, Any]) -> None:
         ioc = IoC.model_validate(sample_ioc)
         assert ioc.type == "domain"
-        assert ioc.artifacts == ["art-1"]
 
     def test_ioc_without_raw_type(self, sample_ioc: dict[str, Any]) -> None:
         assert IoC.model_validate(sample_ioc).raw_type is None
@@ -3655,7 +3654,7 @@ class TestPublicApi395Fields:
                 "labelDetail": None,
                 "exported": True,
                 "notExportedReason": None,
-                "firstSeen": 4.2,
+                "firstSeenSeconds": 4.2,
                 "process": {"pid": 4120, "image": "loader.exe", "role": "child"},
                 "foundIn": [{"kind": "file", "name": "loader.exe", "artifactId": "a1"}],
                 "file": {
