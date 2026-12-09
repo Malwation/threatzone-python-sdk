@@ -70,16 +70,28 @@ Top-level submission types. Returned by `create_*_submission()`, `list_submissio
 | `ScoreContributor` | One finding with a large effect on the score: `source`, `indicator_id`, `title`, `points`, `level`. At most ten, largest effect first. `indicator_id` joins the contributor to its `get_indicators()` row, also for overview findings since Threat.Zone v3.9.0. | Nested in `ScoreBreakdown.contributors` |
 | `DynamicVerdictBrief` | `{tier, score, summary, headline, tier_reason, run_notes, comparison}`. The verdict of the behaviour run alone: `tier` and `score` equal `get_verdict()`, `run_notes` equals `get_run().run_notes`. `comparison` is a sentence set only when the submission `level` and the run `tier` are different scored tiers. | `Submission.dynamic_verdict`, `OverviewSummary.dynamic_verdict` |
 
+**Levels.** `ThreatLevel` lists the levels in priority order. `LEVEL_PRIORITY` maps each level to its sort position. A level that is not in the map is new to this SDK version.
+
+| Level | Priority | Meaning |
+|---|---|---|
+| `unknown` | 0 | Not measured. `score: 0` with `level: unknown` means not measured, not clean. |
+| `informative` | 1 | Findings that carry no risk. |
+| `benign` | 2 | No malicious behavior found. |
+| `suspicious` | 3 | Some indicators of malicious behavior. |
+| `malicious` | 4 | Confirmed malicious behavior. |
+
+A request parameter takes the closed `ThreatLevel`. A response field is `ThreatLevel | str`.
+
 **Discriminative fields.**
 
-- `Submission.level` is `ThreatLevel = Literal["unknown", "benign", "suspicious", "malicious"]`.
-- `Submission.type` is `Literal["file", "url"]`.
+- `Submission.level` is `ThreatLevel | str`. A level that the server adds later stays a string.
+- `Submission.type` is `Literal["file", "url"] | str`.
 - `search_by_sha256(..., scope=...)` takes `SubmissionSearchScope` (`workspace` or `public`).
   `workspace` (the server default) reads the file submissions of your workspace and the public
   file submissions of other workspaces. `public` reads only public submissions of all
   workspaces, also URL submissions whose downloaded payload has the SHA256.
-- `Submission.reports[].status` is `Literal["error", "not_started", "accepted", "in_progress", "clean_up", "completed"]`.
-- `Submission.reports[].type` is `Literal["dynamic", "static", "cdr", "url_analysis", "open_in_browser"]`.
+- `Submission.reports[].status` is `ReportStatusValue` (`error`, `not_started`, `accepted`, `in_progress`, `clean_up`, `completed`, or a new value).
+- `Submission.reports[].type` is `ReportType` (`dynamic`, `static`, `cdr`, `url_analysis`, `open_in_browser`, or a new value).
 - `Submission.is_complete()` returns `True` when every report is in `completed` or `error`.
 - `DeclineReason.code` is `DeclineReasonCode` (`vpn_credentials_missing`, `vpn_auth_rejected`, `vpn_profile_invalid`, `vpn_unreachable`, `sample_too_large`, `sample_unsupported`, `archive_unreadable`, `timeout_out_of_range`, `start_arguments_rejected`, `ended_without_behaviour`, or a new value). Treat an unknown code as no reason.
 - `DynamicSkipped.reason` is `no_environment_in_plan` or a new value; `platform` is `linux`, `android`, `macos` or `windows`; `architecture` is `x64`, `arm64` or `None`.
@@ -104,9 +116,9 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 | `IndicatorUrlAnalysis` | `{indicator_id, rule_id, family, checked_url, confidence, evidence_paths}`. Set only on URL analysis overview rows. `indicator_id` is the `UrlScoreIndicator.id` of the row. | nested in `Indicator.url_analysis` |
 | `IndicatorActor` | The process that did the behaviour: `image`, `pid`, `pid_gen`, `lineage`. | nested in `Indicator.actor` |
 | `IndicatorTarget` | The object that the behaviour acted on: `kind`, `value`. | nested in `Indicator.target` |
-| `IndicatorsResponse` | `{items, total, page, page_size, next, levels}` envelope. `levels` is a `{malicious, suspicious, benign}` severity rollup. `get_indicators(uuid, in_verdict_chain=True)` returns only the rows of the finding that set the dynamic verdict and the overview rows that set the submission level. | same |
+| `IndicatorsResponse` | `{items, total, page, page_size, next, levels}` envelope. `levels` is a `{malicious, suspicious, benign, informative}` severity rollup. `get_indicators(uuid, in_verdict_chain=True)` returns only the rows of the finding that set the dynamic verdict and the overview rows that set the submission level. | same |
 | `CompactIndicator` / `CompactIndicatorsResponse` | `get_compact_indicators()` (`view=compact`): rows with only `id`, `name`, `description`, `level`, `score`, `attack_codes`, `attempted_attack_codes`, `in_verdict_chain`, `actor`, `target`, `t_offset_s`, `event_ids`, `artifacts`, in the same envelope. | `GET /submissions/:uuid/indicators?view=compact` |
-| `IndicatorLevels` | Severity counts: `malicious`, `suspicious`, `benign`. | nested |
+| `IndicatorLevels` | Severity counts: `malicious`, `suspicious`, `benign`, `informative`. | nested |
 | `IoC` | `{type, value, artifacts, raw_type, tier, ports}` and the fields of its IoC row: `id`, `source`, `sources`, `state`, `binding`, `description`, `recorded_value`, `grade`, `reasons` (`IoCReason`: `code`, `text`, `effect`), `label`, `label_detail`, `exported`, `not_exported_reason`, `first_seen`, `process` (`IoCProcess`), `found_in` (`IoCFoundIn`), `file` (`IoCFile`), `resolved_ips`, `family`. The row fields are `None` or empty on older servers and when the server cannot read the IoC rows. `raw_type` is deprecated. | `GET /submissions/:uuid/iocs` |
 | `IoCsResponse` | Paginated IoC envelope. | same |
 | `YaraRule` | `{rule, category, artifacts}`. `category` is `malicious`/`suspicious`/`benign`. | `GET /submissions/:uuid/yara-rules` |
@@ -159,7 +171,7 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 - `IoC.ports` is `list[int] | None`: the ports an IP or domain IoC was contacted on. `None` when no port was recorded.
 - The IoC row literals accept new values: `IoCSource` (`network`, `file`, `host`, `config`, `url_analysis`, `static`), `IoCState` (`contacted`, `attempted`, `looked_up`, `resolved_only`, `configured`, `static`, `submitted`, `ran`, `written`, `downloaded`, `created`), `IoCBinding` (`exact`, `actor`, `inferred`), `IoCGrade` (`high`, `medium`, `low`), `IoCLabel` (`shared_infrastructure`, `known_component`, `partial_capture`, `unattributed`, `dead_drop_text`, `package_file`), `IoCInfraCategory`, `IoCNotExportedReason`, `IoCReasonCode` (documented in the API guide `iocs.md`) and `IoCReasonEffect` (`raises`, `lowers`, `note`).
 - `get_iocs()` takes the IoC row filters `source`, `grade` (`IoCGradeFilter`: a grade or `none`), `exported`, `labelled` (`exclude`, the server default, `include`, `only`), `group` (`value`, the server default, or `file`) and `sort` (`default` or `grade`). Older servers reject them with `BadRequestError`. When the server cannot read the IoC rows, a request with one of them raises `ServiceUnavailableError` (`STORAGE_UNAVAILABLE`).
-- `YaraRule.category` is `YaraRuleCategory = Literal["malicious", "suspicious", "benign"]`.
+- `YaraRule.category` is `YaraRuleCategory = Literal["malicious", "suspicious", "benign"] | str`. `get_yara_rules(category=...)` takes the closed `YaraRuleCategoryFilter`.
 - `Artifact.type` is `ArtifactType` (17-value literal including `sample`, `dropped_file`,
   `memory_dump`, `pcap`, `yara_rule`, `email_file`, `email_attachment`, `embedded_file`,
   &hellip;). Unknown values from a newer server are kept as plain strings.
@@ -360,12 +372,12 @@ permission.
 
 | Type | Purpose |
 |------|---------|
-| `AiReport` | HTTP 200 body: `status`, `job_id` (deprecated), `verdict`, `confidence`, `agrees_with_engine`, `family`, `family_status`, `report`, `updated_at`, `reason`, `error`, `analysis_finalized`. `report` and the verdict fields are set only when `status` is `completed` or `stale`. `reason` is `finalized`, `regenerate`, or `stale_refresh`. `error` is set only when `status` is `failed`. `analysis_finalized` is `True` when the analysis score is final; `regenerate_ai_report()` needs a final score. |
+| `AiReport` | HTTP 200 body: `status`, `job_id` (deprecated), `level`, `confidence`, `agrees_with_engine`, `family`, `family_status`, `report`, `updated_at`, `reason`, `error`, `analysis_finalized`. `report` and the verdict fields are set only when `status` is `completed` or `stale`. `reason` is `finalized`, `regenerate`, or `stale_refresh`. `error` is set only when `status` is `failed`. `analysis_finalized` is `True` when the analysis score is final; `regenerate_ai_report()` needs a final score. |
 | `AiReportError` | `{code}`. Machine-readable failure code, for example `PIPELINE_TIMEOUT`. The API never returns the platform error text. Treat an unknown code as a generic failure. |
 | `AiReportRegenerateResult` | HTTP 202 body of `regenerate_ai_report()`: `status` (`queued`), `message`. A subclass of `AiReportPending`. Poll `get_ai_report()` for the new report. |
 | `AiReportPending` | HTTP 202 body: `status` (`waiting_for_analysis`, `queued`, `in_progress`), `job_id` (deprecated), `stage` (`collecting`, `screenshots`, `writing`). `stage` is set only for `in_progress`. Poll again later. |
 | `AiReportContent` | `{summary, classification, iocs, techniques, attack_flow, narrative, screenshots, engine_agreement, recommendations, ioc_review}`. |
-| `AiReportSummary` | `{verdict, confidence, text, engine_verdict, agrees_with_engine, disagreement_reason}`. |
+| `AiReportSummary` | `{level, confidence, text, engine_verdict, agrees_with_engine, disagreement_reason}`. |
 | `AiReportClassification` / `AiReportFamily` | `{family, category, impersonated_brand}` / `{name, status, evidence}`. |
 | `AiReportIoc` | `{value, kind, status, reason, evidence}`. |
 | `AiReportTechnique` | `{id, name, tactic, origin, confidence, evidence}`. `origin` is `engine` or `ai_proposed`. |
@@ -545,7 +557,8 @@ Types shared across multiple surfaces.
 | `ReportStatus` | Per-report state &mdash; see Submissions section. |
 | `Message` | `{message}`. One-line acknowledgement returned by an action endpoint. |
 | `ReportOperatingSystem` | `{name, platform}`. `platform` is `OperatingSystemPlatform` (`windows`/`linux`/`android`/`macos`) or another string. The API can send `""` when it does not know the platform. |
-| `ThreatLevel` | Literal union: `unknown` / `benign` / `suspicious` / `malicious`. |
+| `ThreatLevel` | Literal union in priority order: `unknown` / `informative` / `benign` / `suspicious` / `malicious`. |
+| `LEVEL_PRIORITY` | Mapping from level to sort position (`unknown` 0 to `malicious` 4). |
 | `ReportType` | Literal union: `dynamic` / `static` / `cdr` / `url_analysis` / `open_in_browser`. |
 | `ReportStatusValue` | Literal union: `error` / `not_started` / `accepted` / `in_progress` / `clean_up` / `completed`. |
 | `OperatingSystemPlatform` | Literal union: `windows` / `linux` / `android` / `macos`. |

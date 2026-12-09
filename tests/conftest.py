@@ -1961,14 +1961,14 @@ def sample_ai_report(sample_ai_report_evidence: dict[str, Any]) -> dict[str, Any
     return {
         "jobId": None,
         "status": "completed",
-        "verdict": "malicious",
+        "level": "malicious",
         "confidence": "high",
         "agreesWithEngine": True,
         "family": "AgentTesla",
         "familyStatus": "confirmed",
         "report": {
             "summary": {
-                "verdict": "malicious",
+                "level": "malicious",
                 "confidence": "high",
                 "text": "The sample drops a stealer payload and contacts a C2 host.",
                 "engineVerdict": "malicious",

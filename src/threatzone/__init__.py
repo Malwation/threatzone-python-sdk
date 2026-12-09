@@ -41,6 +41,7 @@ from ._exceptions import (
 from ._streaming import AsyncDownloadResponse, DownloadResponse
 from ._sync_client import ThreatZone
 from .types import (
+    LEVEL_PRIORITY,
     AiReport,
     AiReportContent,
     AiReportError,
@@ -284,6 +285,7 @@ __all__ = [
     "IoCProcess",
     "IoCReason",
     "IoCsResponse",
+    "LEVEL_PRIORITY",
     "ListEnvelope",
     "YaraRule",
     "YaraRulesResponse",

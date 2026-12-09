@@ -15,6 +15,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import ThreatLevel
+
 StringObservableKind = (
     Literal[
         "url",
@@ -106,7 +108,7 @@ class StaticScanResponse(BaseModel):
     submission: str
     status: str
     report_format: str = Field(alias="reportFormat")
-    level: str
+    level: ThreatLevel | str
     score: float
     file_info: StaticScanFileInfo | None = Field(default=None, alias="fileInfo")
     strings: StaticScanStrings | None = None

@@ -18,8 +18,8 @@ from .common import (
 )
 from .verdict import DynamicVerdictBrief
 
-SubmissionLevel = ThreatLevel
-SubmissionType = Literal["file", "url"]
+SubmissionLevel = ThreatLevel | str
+SubmissionType = Literal["file", "url"] | str
 SubmissionReportStatus = ReportStatusValue
 SubmissionSearchScope = Literal["workspace", "public"]
 """Rows that ``search_by_sha256()`` reads: ``workspace`` (the default) or ``public``."""
@@ -140,6 +140,7 @@ class SubmissionIndicatorLevels(BaseModel):
     malicious: int
     suspicious: int
     benign: int
+    informative: int = 0
 
 
 class SubmissionIndicatorsRollup(BaseModel):

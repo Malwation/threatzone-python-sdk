@@ -80,7 +80,6 @@ from .types import (
     ExtractedConfigsResponse,
     HttpRequest,
     Indicator,
-    IndicatorLevel,
     IndicatorsResponse,
     IoC,
     IocExportFormat,
@@ -131,6 +130,7 @@ from .types import (
     SubmissionSearchScope,
     SyscallSearchResult,
     SyscallsResponse,
+    ThreatLevel,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSectionName,
     UrlAnalysisIndicatorEvidence,
@@ -142,7 +142,7 @@ from .types import (
     UserInfo,
     Verdict,
     YaraRule,
-    YaraRuleCategory,
+    YaraRuleCategoryFilter,
     YaraRulesResponse,
 )
 
@@ -826,7 +826,7 @@ class AsyncThreatZone:
         *,
         page: int = 1,
         page_size: int = 20,
-        level: list[str] | None = None,
+        level: Sequence[ThreatLevel] | None = None,
         type: str | None = None,
         sha256: str | None = None,
         filename: str | None = None,
@@ -843,7 +843,7 @@ class AsyncThreatZone:
         Args:
             page: Page number (1-indexed).
             page_size: Number of items per page (max 100).
-            level: Filter by threat levels (unknown, benign, suspicious, malicious).
+            level: Filter by threat levels (unknown, informative, benign, suspicious, malicious).
             type: Filter by submission type (file, url).
             sha256: Filter by SHA256 hash.
             filename: Filter by filename (partial match).
@@ -877,7 +877,7 @@ class AsyncThreatZone:
         self,
         *,
         page_size: int = 100,
-        level: list[str] | None = None,
+        level: Sequence[ThreatLevel] | None = None,
         type: str | None = None,
         sha256: str | None = None,
         filename: str | None = None,
@@ -1036,7 +1036,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        level: IndicatorLevel | None = None,
+        level: ThreatLevel | None = None,
         category: str | None = None,
         pid: int | None = None,
         attack_code: str | None = None,
@@ -1078,7 +1078,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        level: IndicatorLevel | None = None,
+        level: ThreatLevel | None = None,
         category: str | None = None,
         pid: int | None = None,
         attack_code: str | None = None,
@@ -1109,7 +1109,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        level: IndicatorLevel | None = None,
+        level: ThreatLevel | None = None,
         category: str | None = None,
         pid: int | None = None,
         attack_code: str | None = None,
@@ -1261,7 +1261,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        category: YaraRuleCategory | None = None,
+        category: YaraRuleCategoryFilter | None = None,
         page: int | None = None,
         page_size: int | None = None,
     ) -> YaraRulesResponse:
@@ -1284,7 +1284,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        category: YaraRuleCategory | None = None,
+        category: YaraRuleCategoryFilter | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[YaraRule]:
         """Yield every matched YARA rule of a submission.

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
 
-BehaviourOs = Literal["windows", "linux", "android", "macos"]
+BehaviourOs = Literal["windows", "linux", "android", "macos"] | str
 
 BehaviourEventSort = Literal["eventId", "time"] | str
 """Row order that ``get_behaviours(sort=...)`` asks for."""

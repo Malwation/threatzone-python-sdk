@@ -60,6 +60,7 @@ from .behaviours import (
 )
 from .cdr import CdrAction, CdrResponse, CdrSanitizedFileInfo, CdrSanitizedFileInfoDetail
 from .common import (
+    LEVEL_PRIORITY,
     DeclineReason,
     DeclineReasonCode,
     FileEntrypoint,
@@ -155,6 +156,7 @@ from .indicators import (
     SummaryNetwork,
     YaraRule,
     YaraRuleCategory,
+    YaraRuleCategoryFilter,
     YaraRulesResponse,
 )
 from .ioc_rows import (
@@ -388,6 +390,7 @@ __all__ = [
     "FileInfo",
     "FileSource",
     "Hashes",
+    "LEVEL_PRIORITY",
     "Message",
     "OperatingSystemPlatform",
     "ReportOperatingSystem",
@@ -520,6 +523,7 @@ __all__ = [
     "SummaryNetwork",
     "YaraRule",
     "YaraRuleCategory",
+    "YaraRuleCategoryFilter",
     "YaraRulesResponse",
     # EML
     "EmlAnalysis",

@@ -2476,7 +2476,7 @@ class TestAiReportTypes:
     def test_completed_report_reads_the_content(self, sample_ai_report: dict[str, Any]) -> None:
         report = AiReport.model_validate(sample_ai_report)
         assert report.status == "completed"
-        assert report.verdict == "malicious"
+        assert report.level == "malicious"
         assert report.family_status == "confirmed"
         assert report.updated_at is not None
         content = report.report
@@ -2509,7 +2509,7 @@ class TestAiReportTypes:
             {
                 "jobId": None,
                 "status": "failed",
-                "verdict": None,
+                "level": None,
                 "confidence": None,
                 "agreesWithEngine": None,
                 "family": None,
@@ -2529,19 +2529,19 @@ class TestAiReportTypes:
 
     def test_report_keeps_unknown_enum_values(self, sample_ai_report: dict[str, Any]) -> None:
         sample_ai_report["status"] = "archived"
-        sample_ai_report["verdict"] = "likely_malicious"
+        sample_ai_report["level"] = "likely_malicious"
         sample_ai_report["report"]["narrative"][0]["phase"] = "lateral_movement"
         sample_ai_report["report"]["iocs"][0]["evidence"][0]["source"] = "future_engine"
         report = AiReport.model_validate(sample_ai_report)
         assert report.status == "archived"
-        assert report.verdict == "likely_malicious"
+        assert report.level == "likely_malicious"
         assert report.report is not None
         assert report.report.narrative is not None
         assert report.report.narrative[0].phase == "lateral_movement"
 
     def test_report_accepts_a_sparse_content(self) -> None:
         report = AiReport.model_validate(
-            {"status": "stale", "report": {"summary": {"verdict": "benign"}}}
+            {"status": "stale", "report": {"summary": {"level": "benign"}}}
         )
         assert report.report is not None
         assert report.report.iocs is None

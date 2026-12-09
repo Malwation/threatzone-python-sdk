@@ -220,7 +220,7 @@ def submission_list_params(
     *,
     page: int | None,
     page_size: int | None,
-    level: list[str] | None,
+    level: Sequence[str] | None,
     type: str | None,
     sha256: str | None,
     filename: str | None,
@@ -236,7 +236,7 @@ def submission_list_params(
         {
             "page": page,
             "pageSize": page_size,
-            "level": level or None,
+            "level": list(level) if level else None,
             "type": type or None,
             "sha256": sha256 or None,
             "filename": filename or None,

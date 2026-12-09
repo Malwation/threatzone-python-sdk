@@ -16,7 +16,7 @@ class WorkspaceBasicInfo(BaseModel):
     name: str
     alias: str
     private: bool
-    type: Literal["personal", "organization"]
+    type: Literal["personal", "organization"] | str
 
 
 class LimitsCount(BaseModel):

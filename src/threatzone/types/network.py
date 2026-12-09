@@ -74,15 +74,17 @@ ConnectOutcome = Literal["established", "no_response", "refused", "not_captured"
 remote side reset the connection. ``not_captured``: the process monitor saw the connect, but the
 capture holds no flow for it, for example in a run without internet access."""
 
-ConnectionProtocol = Literal["tcp", "udp"]
-ThreatProtocol = Literal["TCP", "UDP"]
-ThreatAppProto = Literal["HTTP", "TLS", "DNS"]
+ConnectionProtocol = Literal["tcp", "udp"] | str
+ThreatProtocol = Literal["TCP", "UDP"] | str
+ThreatAppProto = Literal["HTTP", "TLS", "DNS"] | str
 ThreatSeverity = Literal["high", "low", "info"] | str
 NetworkThreatSeverityLevel = Literal[1, 2, 3, 4] | int
 """Suricata priority of a rule: ``1`` is the highest and ``4`` is the lowest."""
 NetworkThreatCapture = Literal["decrypted_https", "offline_scan"] | str
-NetworkExfilRequestApi = Literal["telegram_bot", "discord_webhook", "slack_webhook"] | str
-NetworkExfilRequestKind = Literal["poll", "send_message", "send_file"] | str
+NetworkExfilRequestApi = (
+    Literal["telegram_bot", "discord_webhook", "slack_webhook", "stealer_panel"] | str
+)
+NetworkExfilRequestKind = Literal["poll", "send_message", "send_file", "register"] | str
 NetworkExfilRequestCapture = Literal["decrypted_https"] | str
 
 NetworkAvailabilityState = Literal["disabled", "unavailable", "verified_zero", "observed"] | str

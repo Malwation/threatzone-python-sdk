@@ -2097,14 +2097,6 @@ def build_pdf_report_status(state: SubmissionState) -> PdfReportStatus:
     return PdfReportStatus.model_validate({"status": "ready"})
 
 
-_AI_VERDICTS: dict[str, str] = {
-    "malicious": "malicious",
-    "suspicious": "suspicious",
-    "benign": "benign",
-    "unknown": "inconclusive",
-}
-
-
 def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
     """Build the AI report: pending until the analysis completes.
 
@@ -2116,20 +2108,19 @@ def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
     if state.ai_report_queued:
         state.ai_report_queued = False
         return AiReportPending.model_validate({"status": "queued"})
-    verdict = _AI_VERDICTS[state.level]
     evidence = {"source": "submission", "ref": state.uuid, "label": "Submission"}
     return AiReport.model_validate(
         {
             "jobId": None,
             "status": "completed",
-            "verdict": verdict,
+            "level": state.level,
             "confidence": "high",
             "agreesWithEngine": True,
             "family": None,
             "familyStatus": "none",
             "report": {
                 "summary": {
-                    "verdict": verdict,
+                    "level": state.level,
                     "confidence": "high",
                     "text": f"The fake AI report for {state.filename}.",
                     "engineVerdict": state.level,

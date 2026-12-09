@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AiVerdict = Literal["malicious", "suspicious", "benign", "inconclusive"] | str
+AiVerdict = Literal["malicious", "suspicious", "benign", "unknown"] | str
 AiConfidence = Literal["high", "medium", "low"] | str
 AiReportStatus = Literal["completed", "stale", "failed", "skipped_quota", "in_progress"] | str
 AiReportPendingStatus = Literal["in_progress", "waiting_for_analysis", "queued"] | str
@@ -115,7 +115,7 @@ class AiReportSummary(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    verdict: AiVerdict | None = None
+    level: AiVerdict | None = None
     confidence: AiConfidence | None = None
     text: str | None = None
     engine_verdict: str | None = Field(default=None, alias="engineVerdict")
@@ -314,7 +314,7 @@ class AiReportError(BaseModel):
 class AiReport(BaseModel):
     """AI analyst report of a submission (HTTP 200).
 
-    ``report``, ``verdict``, ``confidence``, ``agrees_with_engine``, ``family``,
+    ``report``, ``level``, ``confidence``, ``agrees_with_engine``, ``family``,
     and ``family_status`` are set only when ``status`` is ``completed`` or
     ``stale``. ``error`` is set only when ``status`` is ``failed``.
     ``analysis_finalized`` is ``True`` when the analysis score is final;
@@ -331,7 +331,7 @@ class AiReport(BaseModel):
     )
     """Deprecated: the internal id of a URL analysis job. No route takes it. Removed from the
     API in its next release."""
-    verdict: AiVerdict | None = None
+    level: AiVerdict | None = None
     confidence: AiConfidence | None = None
     agrees_with_engine: bool | None = Field(default=None, alias="agreesWithEngine")
     family: str | None = None

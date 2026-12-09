@@ -58,7 +58,7 @@ class UrlAnalysisThreatStatus(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    verdict: ThreatLevel
+    verdict: ThreatLevel | str
     title: str
     description: str
 
@@ -160,7 +160,7 @@ class UrlAnalysisThreatOverviewItem(BaseModel):
     source: str
     title: str
     description: str
-    verdict: ThreatLevel
+    verdict: ThreatLevel | str
 
 
 class UrlAnalysisThreatDetailItem(BaseModel):
@@ -450,7 +450,7 @@ class UrlAnalysisResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    level: ThreatLevel
+    level: ThreatLevel | str
     status: ReportStatusValue
     job_id: str | None = Field(
         default=None,

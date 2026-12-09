@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown`.
+
 ### Removed
 
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
@@ -16,12 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
+- `YaraRuleCategoryFilter`, the closed type of the `category` parameter of `get_yara_rules()`.
 - 18 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows` and `iter_network_configs`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 - `ListEnvelope` is exported from `threatzone`. `ListEnvelopeFields` has the required fields `total`, `page`, `page_size` and `next`.
 - `FakeThreatZoneAPI` returns the envelope on every list route and adds `last_request`, `requests_for(route)`, `force_next(path_and_query)` and the lazy scenarios `default_uuid`, `url_uuid`, `paged_uuid` (23 indicators) and `empty_uuid`.
 
 ### Changed
 
+- The `level` parameter of `list_submissions()` and `iter_submissions()` is `Sequence[ThreatLevel]`. The `level` parameter of `get_indicators()` and `iter_indicators()` is `ThreatLevel`. `IndicatorLevel` includes `unknown` and `informative`.
+- Every response `Literal` is open (`Literal[...] | str`), so a value that the server adds later does not fail the parse. Request parameters keep closed types.
 - `verify_ssl` defaults to `True` and accepts a CA bundle path (breaking for on-premise servers with a private CA).
 - The two url_download methods use a 120 second timeout.
 - Every `limit=` keyword is now `page_size=` and is sent as `pageSize`.

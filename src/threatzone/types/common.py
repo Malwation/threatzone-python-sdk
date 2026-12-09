@@ -2,16 +2,28 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ReportType = Literal["dynamic", "static", "cdr", "url_analysis", "open_in_browser"]
-ReportStatusValue = Literal[
-    "error", "not_started", "accepted", "in_progress", "clean_up", "completed"
-]
-ThreatLevel = Literal["unknown", "benign", "suspicious", "malicious"]
-OperatingSystemPlatform = Literal["windows", "linux", "android", "macos"]
+ReportType = Literal["dynamic", "static", "cdr", "url_analysis", "open_in_browser"] | str
+ReportStatusValue = (
+    Literal["error", "not_started", "accepted", "in_progress", "clean_up", "completed"] | str
+)
+ThreatLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"]
+"""Threat level. Use it for a request parameter. A response field is ``ThreatLevel | str``,
+so a level that the server adds later does not fail the parse."""
+LEVEL_PRIORITY: Mapping[str, int] = {
+    "unknown": 0,
+    "informative": 1,
+    "benign": 2,
+    "suspicious": 3,
+    "malicious": 4,
+}
+"""Sort position of each level, from lowest to highest. A level that is not in the map is
+unknown to this SDK version."""
+OperatingSystemPlatform = Literal["windows", "linux", "android", "macos"] | str
 TagOrigin = (
     Literal[
         "dynamic",
@@ -116,7 +128,7 @@ class FileSource(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    type: Literal["upload", "url"]
+    type: Literal["upload", "url"] | str
     url: str | None = None
 
 
@@ -178,7 +190,7 @@ class ReportOperatingSystem(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     name: str
-    platform: OperatingSystemPlatform | str
+    platform: OperatingSystemPlatform
 
 
 class DeclineReason(BaseModel):
@@ -200,7 +212,7 @@ class ReportStatus(BaseModel):
 
     type: ReportType
     status: ReportStatusValue
-    level: ThreatLevel | None = None
+    level: ThreatLevel | str | None = None
     score: float | None = None
     duration: float | None = None
     format: str | None = None

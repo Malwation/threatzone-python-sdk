@@ -30,7 +30,7 @@ class MetafieldOption(BaseModel):
     """A one-line explanation. ``None`` on older servers."""
     long_description: str | None = Field(default=None, alias="longDescription")
     """A longer explanation. ``None`` when the metafield has none and on older servers."""
-    type: Literal["boolean", "number", "string", "select"]
+    type: Literal["boolean", "number", "string", "select"] | str
     default: bool | int | str
     active: bool
     accessible: bool
@@ -56,7 +56,7 @@ class EnvironmentOption(BaseModel):
 
     key: str
     name: str
-    platform: Literal["windows", "linux", "macos", "android"]
+    platform: Literal["windows", "linux", "macos", "android"] | str
     default: bool
     active: bool
     accessible: bool
@@ -69,7 +69,7 @@ class DevicePresetOption(BaseModel):
 
     id: str
     name: str
-    category: str
+    category: Literal["desktop", "mobile", "tablet"] | str
     base_key: str = Field(alias="baseKey")
     default: bool = False
 

@@ -25,10 +25,10 @@ from .ioc_rows import (
 from .network import NetworkAvailability, NetworkSourceScope
 from .verdict import DynamicVerdictBrief
 
-IndicatorLevel = Literal["malicious", "suspicious", "benign"] | str
+IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 """Indicator level. Any other string is also accepted, so a new server value does not fail
 the parse."""
-IndicatorAuthor = Literal["system", "user"]
+IndicatorAuthor = Literal["system", "user"] | str
 
 
 class IndicatorLevels(BaseModel):
@@ -39,6 +39,7 @@ class IndicatorLevels(BaseModel):
     malicious: int
     suspicious: int
     benign: int
+    informative: int = 0
 
 
 class IndicatorRelatedActor(BaseModel):
@@ -461,7 +462,8 @@ class IoCsResponse(ListEnvelopeFields):
     items: list[IoC]
 
 
-YaraRuleCategory = Literal["malicious", "suspicious", "benign"]
+YaraRuleCategory = Literal["malicious", "suspicious", "benign"] | str
+YaraRuleCategoryFilter = Literal["malicious", "suspicious", "benign"]
 
 
 class YaraRule(BaseModel):
@@ -658,6 +660,7 @@ class SummaryIndicatorLevels(BaseModel):
     malicious: int
     suspicious: int
     benign: int
+    informative: int = 0
 
 
 class SummaryIndicators(BaseModel):

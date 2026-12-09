@@ -2514,7 +2514,7 @@ class TestAiReport:
         with ctx, ThreatZone(api_key=api_key) as client:
             report = client.get_ai_report("sub-789")
         assert isinstance(report, AiReport)
-        assert report.verdict == "malicious"
+        assert report.level == "malicious"
         assert _call_url(mock).endswith("/submissions/sub-789/ai-report")
 
     def test_202_returns_a_pending_model(
