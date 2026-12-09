@@ -12,8 +12,10 @@ Recursive `ProcessTreeNode.children` and the new error envelope are also covered
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from pathlib import Path
 from types import UnionType
 from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
@@ -21,7 +23,9 @@ import httpx
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from tests._models import _dropped_keys
 from threatzone import AsyncThreatZone, ThreatZone
+from threatzone.testing import FakeThreatZoneAPI, scenarios
 from threatzone.types import (
     AiReport,
     AiReportPending,
@@ -113,7 +117,12 @@ from threatzone.types import (
     SignatureCheckResponse,
     SignatureCheckResult,
     SortOrder,
+    StaticScanApk,
+    StaticScanElf,
+    StaticScanOffice,
     StaticScanOneNoteEmbeddedFile,
+    StaticScanPdf,
+    StaticScanPe,
     StaticScanResponse,
     StringFact,
     StringFacts,
@@ -1367,7 +1376,9 @@ class TestStaticScanTypes:
         assert "metafields" not in type(resp).model_fields
         assert resp.model_extra is not None
         assert resp.model_extra["peExeSections"][0]["name"] == ".text"
-        assert resp.model_extra["imports"][0]["library"] == "kernel32.dll"
+        assert resp.model_extra["imports"]["entries"][0]["name"] == "VirtualAlloc"
+        assert resp.pe is not None and resp.pe.imports is not None
+        assert resp.pe.imports.entries[0].blacklist is True
 
     def test_static_scan_from_an_older_server(
         self, sample_static_scan_response: dict[str, Any]
@@ -1431,6 +1442,218 @@ class TestStaticScanTypes:
         assert files[0].extension is None
         assert files[0].entropy is None
         assert files[0].source_filepath is None
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+_FORMATS_OF: dict[type[BaseModel], tuple[str, ...]] = {
+    StaticScanPe: ("exe", "dotnet"),
+    StaticScanElf: ("elf",),
+    StaticScanOffice: ("office",),
+    StaticScanPdf: ("pdf",),
+    StaticScanApk: ("apk",),
+}
+_FORMAT_PROPERTIES = ("pe", "elf", "office", "pdf", "apk")
+
+
+def _recorded(run: str, route: str) -> dict[str, Any]:
+    path = _FIXTURES / "recorded" / run / f"{route}.json"
+    body: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return body
+
+
+def _hand_built(name: str) -> dict[str, Any]:
+    path = _FIXTURES / "static_scan" / f"{name}.json"
+    body: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return body
+
+
+def _recorded_static_scans_for(model: type[BaseModel]) -> list[dict[str, Any]]:
+    """Format keys of every recorded and hand-built static scan of the model's formats."""
+    paths = sorted(
+        [
+            *(_FIXTURES / "recorded").glob("*/static-scan.json"),
+            *(_FIXTURES / "static_scan").glob("*.json"),
+        ]
+    )
+    bodies = []
+    for path in paths:
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if body["format"] in _FORMATS_OF[model]:
+            bodies.append(StaticScanResponse.model_validate(body).model_extra or {})
+    return bodies
+
+
+def _typed_formats(resp: StaticScanResponse) -> list[str]:
+    return [name for name in _FORMAT_PROPERTIES if getattr(resp, name) is not None]
+
+
+class TestStaticScanFormats:
+    @pytest.mark.parametrize(
+        "run", ["windows-stealer", "windows-hollowing", "windows-c2-unreachable"]
+    )
+    def test_pe_sections_are_typed(self, run: str) -> None:
+        resp = StaticScanResponse.model_validate(_recorded(run, "static-scan"))
+        assert resp.pe is not None and resp.apk is None
+        dumped = resp.pe.model_dump(by_alias=True, exclude_none=True)
+        assert dumped
+        assert dumped.keys() <= set(resp.model_extra or {})
+
+    def test_apk_is_typed(self) -> None:
+        resp = StaticScanResponse.model_validate(_recorded("android-apk", "static-scan"))
+        assert resp.apk is not None and resp.pe is None
+        assert resp.apk.model_dump(by_alias=True, exclude_none=True)
+
+    @pytest.mark.parametrize(
+        "model", [StaticScanPe, StaticScanElf, StaticScanOffice, StaticScanPdf, StaticScanApk]
+    )
+    def test_format_model_keeps_every_recorded_key(self, model: type[BaseModel]) -> None:
+        bodies = _recorded_static_scans_for(model)
+        assert bodies
+        for body in bodies:
+            assert body
+            dumped = model.model_validate(body).model_dump(by_alias=True)
+            assert _dropped_keys(body, dumped) == []
+
+    @pytest.mark.parametrize(
+        ("name", "prop"), [("elf", "elf"), ("office", "office"), ("pdf", "pdf")]
+    )
+    def test_hand_built_format_is_typed(self, name: str, prop: str) -> None:
+        resp = StaticScanResponse.model_validate(_hand_built(name))
+        assert _typed_formats(resp) == [prop]
+        model = getattr(resp, prop)
+        assert model.model_dump(by_alias=True, exclude_none=True).keys() == set(
+            resp.model_extra or {}
+        )
+
+    @pytest.mark.parametrize("fmt", ["regular", "lnk", "html", "rtf", "eml", "onenote"])
+    def test_format_without_a_model_stays_in_model_extra(self, fmt: str) -> None:
+        body = {**_recorded("windows-stealer", "static-scan"), "format": fmt}
+        resp = StaticScanResponse.model_validate(body)
+        assert _typed_formats(resp) == []
+        assert resp.model_extra is not None
+        assert "peExeSections" in resp.model_extra
+
+    def test_pe_values(self) -> None:
+        resp = StaticScanResponse.model_validate(_recorded("windows-c2-unreachable", "static-scan"))
+        pe = resp.pe
+        assert pe is not None
+        assert pe.pe_exe_info is not None and pe.pe_exe_info.packed is False
+        assert pe.pe_exe_headers is not None and pe.pe_exe_headers.rich is not None
+        assert pe.pe_exe_headers.rich.comp_information[0].comp_id == 7194151
+        assert pe.pe_exe_headers.file is not None
+        assert pe.pe_exe_headers.file.compiler_flags is not None
+        assert pe.pe_exe_headers.file.compiler_flags.is_gs is True
+        assert pe.characteristics is not None and pe.characteristics.dll is not None
+        assert pe.imports is not None and pe.imports.entries[0].name == "WriteConsoleA"
+        assert pe.pe_exe_sections and pe.pe_exe_sections[0].entropy == 6.94
+        assert pe.pe_exe_resources and pe.pe_exe_resources[0].rtype == "RT_ICON"
+        assert pe.pe_exe_debug_info and pe.pe_exe_debug_info[0].size == 109
+
+    def test_pe_without_a_rich_header(self) -> None:
+        pe = StaticScanResponse.model_validate(_recorded("windows-stealer", "static-scan")).pe
+        assert pe is not None and pe.pe_exe_headers is not None
+        assert pe.pe_exe_headers.rich is None
+        assert pe.assembly_info is None
+
+    def test_dotnet_values(self) -> None:
+        body = _recorded("windows-hollowing", "static-scan")
+        body["deobfuscationResult"] = {
+            "decrypted_sizeof": 1,
+            "decrypted_constant": 2,
+            "decrypted_calli": 3,
+            "decrypted_proxy": 4,
+            "decrypted_math": 5,
+        }
+        resp = StaticScanResponse.model_validate(body)
+        assert resp.format == "dotnet"
+        pe = resp.pe
+        assert pe is not None
+        assert pe.assembly_info is not None and pe.assembly_info.function_count == 570
+        assert pe.anti_methods is not None and pe.anti_methods.anti_debug is False
+        assert pe.emulation_results and pe.emulation_results[0].position == 39
+        assert pe.deobfuscation_result is not None
+        assert pe.deobfuscation_result.decrypted_math == 5
+
+    def test_apk_values(self) -> None:
+        apk = StaticScanResponse.model_validate(_recorded("android-apk", "static-scan")).apk
+        assert apk is not None
+        assert apk.apk_info is not None and apk.apk_info.min_sdk_version == "26"
+        assert apk.apk_report_info is not None and apk.apk_report_info.firebase_db == []
+        assert apk.signer_certificate is not None
+        assert apk.signer_certificate.certificates[0].bit_size == 2048
+        assert apk.permissions and apk.permissions[0].protection_level == "dangerous"
+        assert apk.entrypoints is not None and apk.entrypoints.providers == ["redacted"]
+        assert apk.trackers is not None and apk.trackers.total_trackers == 428
+        assert apk.api_calls and apk.ids and apk.ids[0].matches[0].category == "compiler"
+        assert apk.files and apk.manifest_file_content == "redacted"
+
+    def test_elf_values(self) -> None:
+        elf = StaticScanResponse.model_validate(_hand_built("elf")).elf
+        assert elf is not None
+        assert elf.elf_header is not None and elf.elf_header.machine_type == "x86_64"
+        assert elf.elf_sections and elf.elf_sections[0].size == 8192
+        assert elf.dynamic_entries and elf.dynamic_entries[0].info == "libc.so.6"
+        assert elf.symbols is not None and elf.symbols.dynamic[0].i_e == "import"
+        assert elf.segments and elf.segments[0].sections == [".text"]
+
+    def test_office_values(self) -> None:
+        office = StaticScanResponse.model_validate(_hand_built("office")).office
+        assert office is not None
+        assert office.xlm_macro == '=EXEC("calc.exe")'
+        assert office.office_info is not None
+        assert office.office_info.external_relationships[0].relationship == "oleObject"
+        assert office.office_exports and office.office_exports[0].name == "DllRegisterServer"
+        assert office.office_resources and office.office_resources[0].size == "0x2f4"
+        assert office.ole_streams and office.ole_streams[0].vba_filename == "ThisDocument.cls"
+        [embedded] = office.office_embedded_files or []
+        assert embedded.size_bytes == 12345
+        assert embedded.artifact_id == "507f1f77bcf86cd799439011"
+        assert office.office_macro_analysis is not None
+        assert office.office_macro_analysis.auto_exec[0].keyword == "AutoOpen"
+
+    def test_pdf_values(self) -> None:
+        pdf = StaticScanResponse.model_validate(_hand_built("pdf")).pdf
+        assert pdf is not None
+        assert pdf.pdf_info is not None and pdf.pdf_info.page_count == 2
+        assert pdf.document_metadata is not None and pdf.document_metadata.trapped is False
+        assert pdf.keywords and pdf.keywords[0].risky is True
+        assert pdf.javascript_codes == ["app.alert('hello');"]
+        [embedded] = pdf.pdf_embedded_files or []
+        assert embedded.size_bytes == 12345
+        assert pdf.pdf_report_info is not None and pdf.pdf_report_info.xfa_resource is None
+        assert pdf.actions is not None
+        first, second = pdf.actions.page
+        assert first.type == "page_action" and first.page_index == 0
+        assert first.open is not None and first.open.launched_file == "cmd.exe"
+        assert first.close is not None and first.close.uri == "http://example.org/landing"
+        assert second.open is not None and second.open.javascript == "app.alert('page 2');"
+        assert pdf.actions.open_action == [{"type": "open_action", "javascript": "this.print();"}]
+
+    def test_absent_sections_are_none(self) -> None:
+        common = {"submission", "status", "format", "level", "score", "fileInfo", "strings"}
+        body = {k: v for k, v in _recorded("windows-stealer", "static-scan").items() if k in common}
+        pe = StaticScanResponse.model_validate(body).pe
+        assert pe is not None
+        assert pe.model_dump(exclude_none=True) == {}
+
+    def test_fake_static_scan_is_typed(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        created = sync_client.create_static_submission(b"PE")
+        resp = sync_client.get_static_scan_results(created.uuid)
+        assert resp.pe is not None
+        assert resp.pe.model_dump(by_alias=True, exclude_none=True)
+        assert resp.pe.pe_exe_sections and resp.pe.pe_exe_sections[0].name == ".text"
+
+    async def test_fake_static_scan_is_typed_async(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        created = await async_client.create_static_submission(b"PE")
+        resp = await async_client.get_static_scan_results(created.uuid)
+        assert resp.pe is not None
+        assert resp.pe.imports is not None and resp.pe.imports.files
 
 
 class TestStringFactsTypes:

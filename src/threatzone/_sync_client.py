@@ -1564,8 +1564,9 @@ class ThreatZone:
 
         The response is a per-submission static analysis report, discriminated
         by ``format``. Format-specific keys (e.g. ``peExeSections``,
-        ``apkInfo``) are inlined at the top level and preserved on
-        ``.model_extra``.
+        ``apkInfo``) are inlined at the top level and kept on ``.model_extra``.
+        Read them as typed models with ``.pe``, ``.elf``, ``.office``, ``.pdf``
+        or ``.apk``.
 
         Args:
             uuid: Submission UUID.

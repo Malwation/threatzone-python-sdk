@@ -944,7 +944,17 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
             "strings": {"totalCount": 1234},
             "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
             "analysisTimeSeconds": 2.0,
-            "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
+            "imports": {
+                "files": ["kernel32.dll"],
+                "entries": [
+                    {
+                        "address": "0x402000",
+                        "name": "VirtualAlloc",
+                        "blacklist": True,
+                        "filename": "kernel32.dll",
+                    }
+                ],
+            },
             "peExeSections": [{"name": ".text", "entropy": 6.5}],
         }
     )

@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
+from tests._models import _dropped_keys
 from threatzone import types as T
 
 FIXTURES = Path(__file__).parent / "fixtures" / "recorded"
@@ -64,28 +65,6 @@ _ROUTES: dict[str, type[BaseModel]] = {
     "url-analysis_indicators": T.UrlAnalysisIndicators,
     "url-analysis_session": T.UrlAnalysisSession,
 }
-
-
-def _dropped_keys(sent: Any, kept: Any, path: str = "$") -> list[str]:
-    if isinstance(sent, dict):
-        if not isinstance(kept, dict):
-            return [path]
-        dropped: list[str] = []
-        for key, value in sent.items():
-            if key not in kept:
-                dropped.append(f"{path}.{key}")
-            else:
-                dropped.extend(_dropped_keys(value, kept[key], f"{path}.{key}"))
-        return dropped
-    if isinstance(sent, list):
-        if not isinstance(kept, list) or len(kept) != len(sent):
-            return [path]
-        return [
-            key
-            for index, (item, dumped) in enumerate(zip(sent, kept, strict=True))
-            for key in _dropped_keys(item, dumped, f"{path}[{index}]")
-        ]
-    return []
 
 
 def _dump(route: str, payload: Any) -> Any:

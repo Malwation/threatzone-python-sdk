@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 import threatzone
 import threatzone.types
-from tests._models import _all_models
+from tests._models import STATIC_SCAN_ENGINE_KEY_MODELS, _all_models
 from tests.conftest import (
     artifact_payload,
     connection_payload,
@@ -1094,6 +1094,14 @@ class TestNoDeprecatedFields:
         assert dropped.analysis_status == "not_applicable"
 
 
+# Engine sizes keep the engine name; their unit differs per section (hex string or bytes).
+_STATIC_SCAN_ENGINE_SIZE_KEYS: dict[str, list[str]] = {
+    "StaticScanResource": ["size"],
+    "StaticScanDebugInfo": ["size"],
+    "StaticScanElfSection": ["size"],
+}
+
+
 def _is_datetime(annotation: object) -> bool:
     if annotation is datetime:
         return True
@@ -1120,7 +1128,7 @@ class TestUnits:
             }
             or re.search(r"[a-z]S$", f.alias or n)
         ]
-        assert bad == []
+        assert bad == _STATIC_SCAN_ENGINE_SIZE_KEYS.get(model.__name__, [])
 
     @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
     def test_at_fields_are_datetimes(self, model: type[BaseModel]) -> None:
@@ -1323,8 +1331,16 @@ class TestUnits:
 _SCAN_TYPE_KEYS: dict[type[BaseModel], set[str]] = {Metafields: {"url_analysis", "open_in_browser"}}
 
 
+# The ELF header "file_type" is the ELF object type (EXEC, DYN), not a MIME file type.
+_STATIC_SCAN_ENGINE_FILE_TYPE_KEYS: dict[str, list[str]] = {"StaticScanElfHeader": ["file_type"]}
+
+
 class TestNames:
-    @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
+    @pytest.mark.parametrize(
+        "model",
+        [m for m in _all_models() if m.__name__ not in STATIC_SCAN_ENGINE_KEY_MODELS],
+        ids=lambda m: m.__name__,
+    )
     def test_wire_names_are_camel_case(self, model: type[BaseModel]) -> None:
         exempt = _SCAN_TYPE_KEYS.get(model, set())
         bad = [
@@ -1336,6 +1352,23 @@ class TestNames:
         ]
         assert bad == []
 
+    def test_static_scan_engine_key_models_are_exported(self) -> None:
+        assert set(threatzone.types.__all__) >= STATIC_SCAN_ENGINE_KEY_MODELS
+        camel_case_models = {
+            "StaticScanPe",
+            "StaticScanPeHeaders",
+            "StaticScanPeCharacteristics",
+            "StaticScanElf",
+            "StaticScanElfSymbols",
+            "StaticScanOffice",
+            "StaticScanPdf",
+            "StaticScanPdfActions",
+            "StaticScanApk",
+            "StaticScanEmbeddedFile",
+        }
+        assert camel_case_models <= set(threatzone.types.__all__)
+        assert camel_case_models.isdisjoint(STATIC_SCAN_ENGINE_KEY_MODELS)
+
     @pytest.mark.parametrize("model", _all_models(), ids=lambda m: m.__name__)
     def test_no_mimetype_spelling(self, model: type[BaseModel]) -> None:
         bad = [
@@ -1343,7 +1376,7 @@ class TestNames:
             for n, f in model.model_fields.items()
             if (f.alias or n) in {"mimetype", "mime_type", "file_type"}
         ]
-        assert bad == []
+        assert bad == _STATIC_SCAN_ENGINE_FILE_TYPE_KEYS.get(model.__name__, [])
 
     def test_file_info_names(self) -> None:
         assert {"mime_type", "file_type", "size_bytes"} <= set(FileInfo.model_fields)

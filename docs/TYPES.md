@@ -96,7 +96,13 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 | `EmlAnalysis` | Parsed `.eml` artifact: `headers`, `other_headers`, `attachments`, `qr_results`, `artifact`. | `GET /submissions/:uuid/eml-analysis` |
 | `MitreResponse` | `{items, total, page, page_size, next, attack_version, domain}`. `attack_version` is the ATT&CK catalog version (`"20.0"`); `domain` is `AttackDomain` (`enterprise` or `mobile` for an Android report), and `items` holds only the techniques of that domain. `items` has one `MitreTechniqueUsage` for each matched technique that is in the ATT&CK catalog of the platform, sorted by `technique_id`. A matched code that is not in the catalog is not in `items`. | `GET /submissions/:uuid/mitre` |
 | `MitreTechniqueUsage` | `{technique_id, name, tactic_ids, score, in_verdict_chain, attempted, indicator_ids}`. `tactic_ids` lists every tactic of the technique in matrix order. `attempted` is `True` when every carrying indicator marks the technique attempted (a request that the sandbox did not confirm). `score` is the highest score (0 to 100) of the indicators that carry the technique. `indicator_ids` are `Indicator.id` values. | nested in `MitreResponse` |
-| `StaticScanResponse` | Static report singleton, discriminated by `format` (for example `exe`, `apk`, `elf`). Format-specific keys stay in `.model_extra`. `analysis_time_seconds` is the run time of the static analysis in seconds, or `None`. | `GET /submissions/:uuid/static-scan` |
+| `StaticScanResponse` | Static report singleton, discriminated by `format` (for example `exe`, `apk`, `elf`). Format-specific keys stay in `.model_extra`. The properties `pe`, `elf`, `office`, `pdf` and `apk` return them as typed models; each is `None` for another `format`. `analysis_time_seconds` is the run time of the static analysis in seconds, or `None`. | `GET /submissions/:uuid/static-scan` |
+| `StaticScanPe` | Format keys of an `exe` or `dotnet` report: `pe_exe_info` (`StaticScanPeInfo`), `pe_exe_headers` (`StaticScanPeHeaders`: `rich`, `file`), `characteristics` (`StaticScanPeCharacteristics`: `file`, `dll`), `assembly_info`, `deobfuscation_result`, `imports` (`StaticScanPeImports`: `files`, `entries`), `pe_exe_exports` (`StaticScanExport`), `anti_methods`, `emulation_results`, `pe_exe_sections` (`StaticScanSection`), `pe_exe_resources` (`StaticScanResource`), `pe_exe_debug_info` (`StaticScanDebugInfo`). Read it with `StaticScanResponse.pe`. | nested in `StaticScanResponse` |
+| `StaticScanElf` | Format keys of an `elf` report: `elf_header` (`StaticScanElfHeader`), `elf_sections` (`StaticScanElfSection`), `dynamic_entries` (`StaticScanElfDynamicEntry`), `symbols` (`StaticScanElfSymbols`: `static`, `dynamic`, lists of `StaticScanElfSymbol`), `segments` (`StaticScanElfSegment`). Read it with `StaticScanResponse.elf`. | same |
+| `StaticScanOffice` | Format keys of an `office` report: `xlm_macro`, `office_info` (`StaticScanOfficeInfo`), `office_exports`, `office_sections`, `office_resources`, `office_debug_info` (the PE models above), `ole_streams` (`StaticScanOfficeOleStream`), `office_embedded_files` (`StaticScanEmbeddedFile`), `office_macro_analysis` (`StaticScanMacroAnalysis`: `auto_exec`, `suspicious`, `ioc`). Read it with `StaticScanResponse.office`. | same |
+| `StaticScanPdf` | Format keys of a `pdf` report: `pdf_info` (`StaticScanPdfInfo`), `document_metadata` (`StaticScanPdfDocumentMetadata`), `keywords` (`StaticScanPdfKeyword`), `javascript_codes`, `pdf_embedded_files` (`StaticScanEmbeddedFile`), `pdf_report_info` (`StaticScanPdfReportInfo`), `actions` (`StaticScanPdfActions`: `page`, `open_action`). Read it with `StaticScanResponse.pdf`. | same |
+| `StaticScanApk` | Format keys of an `apk` report: `apk_info` (`StaticScanApkInfo`), `apk_report_info` (`StaticScanApkReportInfo`), `manifest_file_content`, `signer_certificate` (`StaticScanApkSignerCertificate`), `permissions` (`StaticScanApkPermission`), `entrypoints` (`StaticScanApkEntrypoints`), `files`, `trackers` (`StaticScanApkTrackers`), `api_calls` (`StaticScanApkApiCall`), `ids` (`StaticScanApkIdItem`). Read it with `StaticScanResponse.apk`. | same |
+| `StaticScanEmbeddedFile` | One `officeEmbeddedFiles[]` or `pdfEmbeddedFiles[]` entry: `{name, size_bytes, type, md5, sha1, sha256, artifact_id, download_link, display_name, mime_type}`. `size_bytes` is the size of the embedded file in bytes. `artifact_id` and `download_link` are empty when no artifact was stored. | same |
 | `StaticScanFileInfo` | `{md5, sha1, sha256, ssdeep, mime_type, file_type, entropy, size_bytes, real_filename, real_sha256}`. `size_bytes` is the file size in bytes. | nested in `StaticScanResponse` |
 | `StaticScanOneNoteEmbeddedFile` | One `oneNoteEmbeddedFiles[]` entry of an `onenote` report: `size_bytes` is the size of the embedded file in bytes. Read it with `StaticScanResponse.one_note_embedded_files`. | same |
 | `StringFacts` | `{observables, facts, total, truncated}`. | `GET /submissions/:uuid/static-scan/string-facts` |
@@ -149,6 +155,17 @@ in this group carries the list envelope (`items`, `total`, `page`, `page_size`, 
 - `StaticScanFileInfo.real_filename` and `real_sha256` come from the NSRL (National Software
   Reference Library) check. Both are `None` when the engine did not record a value and on older
   servers.
+- `StaticScanPe`, `StaticScanElf`, `StaticScanOffice`, `StaticScanPdf` and `StaticScanApk`:
+  every field is optional. A section that the report does not contain is `None`. The keys
+  inside a section are the engine keys as the engine writes them (snake_case, for example
+  `has_overlay`, `virtual_address`). The model field has the same name. Engine values are not
+  converted: `StaticScanResource.size` is the hex string of the engine, `StaticScanDebugInfo.size`
+  and `StaticScanElfSection.size` are bytes. `StaticScanElfHeader.file_type` is the ELF object
+  type (`EXEC`, `DYN`). `StaticScanPeHeaders.rich` is `None` when the binary has no rich header.
+  `StaticScanPdfPageAction.type` is `Literal["page_action"] | str`. `StaticScanPdfActions.open_action`
+  holds free-form dicts; their keys change with the action type.
+- The `regular`, `lnk`, `html`, `rtf`, `eml` and `onenote` formats have no format model. Their
+  keys stay in `.model_extra`.
 - `StaticScanResponse.one_note_embedded_files` is `list[StaticScanOneNoteEmbeddedFile] | None`.
   It is `None` when the report has no `oneNoteEmbeddedFiles` key. The new engine fields
   (`extension`, `identity`, `entropy`, `last_modified_time`, `embedded_file_name`,

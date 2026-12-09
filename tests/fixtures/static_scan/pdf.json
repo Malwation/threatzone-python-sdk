@@ -1,0 +1,98 @@
+{
+  "submission": "00000000-0000-4000-8000-000000000005",
+  "status": "completed",
+  "format": "pdf",
+  "level": "suspicious",
+  "score": 55,
+  "fileInfo": {
+    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ssdeep": "3:aaaa:aaaa",
+    "mimeType": "application/pdf",
+    "fileType": "PDF document, version 1.7",
+    "entropy": 7.42,
+    "sizeBytes": 90112,
+    "realFilename": null,
+    "realSha256": null
+  },
+  "strings": {
+    "totalCount": 845
+  },
+  "dieResults": [],
+  "analysisTimeSeconds": 0.8,
+  "pdfInfo": {
+    "pdf_version": "1.7",
+    "page_count": 2,
+    "count_of_eof": 1,
+    "data_after_eof": 0,
+    "entropy_in_streams": 7.81,
+    "entropy_out_of_streams": 4.92
+  },
+  "documentMetadata": {
+    "title": "Invoice",
+    "author": "Accounts",
+    "subject": null,
+    "creator": "Microsoft Word",
+    "producer": "Microsoft: Print To PDF",
+    "creation_date": "D:20241001120000Z",
+    "modification_date": "D:20241001120500Z",
+    "trapped": false
+  },
+  "keywords": [
+    {
+      "name": "/JavaScript",
+      "count": 2,
+      "risky": true
+    }
+  ],
+  "javascriptCodes": [
+    "app.alert('hello');"
+  ],
+  "pdfEmbeddedFiles": [
+    {
+      "name": "invoice.docm",
+      "sizeBytes": 12345,
+      "type": "application/x-dosexec",
+      "md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "artifactId": "507f1f77bcf86cd799439011",
+      "downloadLink": "/public-api/submissions/00000000-0000-4000-8000-000000000005/download/artifact/507f1f77bcf86cd799439011",
+      "displayName": "invoice.docm",
+      "mimeType": "application/x-dosexec"
+    }
+  ],
+  "pdfReportInfo": {
+    "overlay_data": false,
+    "xfa_resource": null
+  },
+  "actions": {
+    "page": [
+      {
+        "type": "page_action",
+        "page_index": 0,
+        "open": {
+          "launched_file": "cmd.exe",
+          "parameter": "/c calc.exe"
+        },
+        "close": {
+          "uri": "http://example.org/landing"
+        }
+      },
+      {
+        "type": "page_action",
+        "page_index": 1,
+        "open": {
+          "javascript": "app.alert('page 2');"
+        }
+      }
+    ],
+    "openAction": [
+      {
+        "type": "open_action",
+        "javascript": "this.print();"
+      }
+    ]
+  }
+}

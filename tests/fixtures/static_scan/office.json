@@ -1,0 +1,127 @@
+{
+  "submission": "00000000-0000-4000-8000-000000000004",
+  "status": "completed",
+  "format": "office",
+  "level": "malicious",
+  "score": 87,
+  "fileInfo": {
+    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ssdeep": "3:aaaa:aaaa",
+    "mimeType": "application/vnd.ms-word.document.macroEnabled.12",
+    "fileType": "Microsoft Word 2007+",
+    "entropy": 7.91,
+    "sizeBytes": 48211,
+    "realFilename": null,
+    "realSha256": null
+  },
+  "strings": {
+    "totalCount": 312
+  },
+  "dieResults": [],
+  "analysisTimeSeconds": 1.4,
+  "xlmMacro": "=EXEC(\"calc.exe\")",
+  "officeInfo": {
+    "vba_stomping": false,
+    "vba_project_bin_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "external_relationships": [
+      {
+        "relationship": "oleObject",
+        "target": "http://example.org/payload.bin"
+      }
+    ],
+    "dde_links": [
+      "DDEAUTO c:\\windows\\system32\\cmd.exe \"/k calc.exe\""
+    ]
+  },
+  "officeExports": [
+    {
+      "address": "0x10001000",
+      "name": "DllRegisterServer"
+    }
+  ],
+  "officeSections": [
+    {
+      "name": ".text",
+      "virtual_address": "0x1000",
+      "virtual_size": "0x2a00",
+      "raw_size": "0x2c00",
+      "entropy": 6.41,
+      "md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "characteristics": "0x60000020",
+      "readable_characteristics": [
+        "IMAGE_SCN_CNT_CODE",
+        "IMAGE_SCN_MEM_EXECUTE",
+        "IMAGE_SCN_MEM_READ"
+      ]
+    }
+  ],
+  "officeResources": [
+    {
+      "rtype": "RT_VERSION",
+      "name": null,
+      "id": "1",
+      "size": "0x2f4",
+      "offset": "0x5060",
+      "resource_magic": "data",
+      "lang": "LANG_ENGLISH",
+      "sublang": "SUBLANG_ENGLISH_US",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "entropy": 3.21
+    }
+  ],
+  "officeDebugInfo": [
+    {
+      "time_date_stamp": "0x5f5e1000",
+      "major_version": 0,
+      "minor_version": 0,
+      "size": 84,
+      "address_of_rawdata": 20480,
+      "pointer_to_rawdata": 18432,
+      "type": "IMAGE_DEBUG_TYPE_CODEVIEW",
+      "pdb_file_name": "payload.pdb"
+    }
+  ],
+  "oleStreams": [
+    {
+      "stream": "VBA/ThisDocument",
+      "vba_filename": "ThisDocument.cls",
+      "vba_code": "Sub AutoOpen()\nShell \"calc.exe\"\nEnd Sub"
+    }
+  ],
+  "officeEmbeddedFiles": [
+    {
+      "name": "invoice.docm",
+      "sizeBytes": 12345,
+      "type": "application/x-dosexec",
+      "md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "artifactId": "507f1f77bcf86cd799439011",
+      "downloadLink": "/public-api/submissions/00000000-0000-4000-8000-000000000004/download/artifact/507f1f77bcf86cd799439011",
+      "displayName": "invoice.docm",
+      "mimeType": "application/x-dosexec"
+    }
+  ],
+  "officeMacroAnalysis": {
+    "auto_exec": [
+      {
+        "keyword": "AutoOpen",
+        "description": "Runs when the Word document is opened"
+      }
+    ],
+    "suspicious": [
+      {
+        "keyword": "Shell",
+        "description": "May run an executable file or a system command"
+      }
+    ],
+    "ioc": [
+      {
+        "keyword": "calc.exe",
+        "description": "Executable file name"
+      }
+    ]
+  }
+}
