@@ -89,23 +89,30 @@ def submit_and_wait(sample: Path) -> None:
 submit_and_wait(Path("./sample.exe"))
 ```
 
-The default set of `get_iocs()` is the report set (`tier="ioc"` and `group="file"`), the same values as `iocCount`. Other sets come from the parameters.
+`get_iocs()` sets:
+
+| Set | Request | Items |
+|---|---|---|
+| Report set (default) | `get_iocs(uuid)` | One item per IoC row in the `ioc` tier without a label. `total` equals `OverviewSummary.ioc_count`. |
+| Every stored value | `get_iocs(uuid, tier="all", group="value")` | One item per stored type and value, strings tier included. |
+| Export set | `get_iocs(uuid, group="file", exported=True)` | The rows of the IoC exports (`download_iocs()`). |
 
 `get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
 
 | Parameter or field | Value | Meaning |
 |---|---|---|
-| `tier` | `ioc` | The indicators. This is the report set. |
+| `tier` | `ioc` (default) | Indicators. |
 | `tier` | `strings` | Values that only strings found in the files of the submission hold. |
-| `tier` | `all` | Both tiers. Each item carries its `tier`. |
+| `tier` | `all` | Both tiers, each item with its `tier`. |
+| `group` | `file` (default) | One item per IoC row. A file is one item of `type` `file`. |
 | `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
-| `group` | `file` | One item per IoC row. A file is one item of type `file` with its SHA-256 as `value`. This is the report set. |
-| `labelled` | `exclude` | Leaves out the values that the analysis stored with a label. |
+| `labelled` | `exclude` (default) | Leaves out labelled values. `IoCsResponse.labelled_count` counts them. |
 | `labelled` | `include` | Lists labelled values too. |
-| `labelled` | `only` | Lists only labelled values. `IoCsResponse.labelled_count` is their number. |
-| `binding` | `exact` | How the network evidence ties the value to the sample. Network values only. |
-| `binding` | `actor` | Same field as `exact`. Network values only. |
-| `binding` | `inferred` | Same field as `exact`. Network values only. |
+| `labelled` | `only` | Lists only labelled values. |
+| `binding` (item field) | `exact` | The network evidence joins the process's own record. |
+| `binding` (item field) | `actor` | The network evidence names the process by its endpoint or name, without that proof. |
+| `binding` (item field) | `inferred` | The network evidence comes from another connection of the process. |
+| `binding` (item field) | `None` | The value has no network evidence. |
 
 **Notes.**
 
@@ -451,8 +458,8 @@ with ThreatZone() as client:
 - `ReportUnavailableError.code` is one of `DYNAMIC_REPORT_UNAVAILABLE`,
   `STATIC_REPORT_UNAVAILABLE`, `CDR_REPORT_UNAVAILABLE`, or
   `URL_ANALYSIS_REPORT_UNAVAILABLE`. Branch on this if you're wrapping several endpoints.
-  `stop_url_analysis_session()` also raises it with `SESSION_NOT_RUNNING` when the session
-  has not reached its browser yet.
+  A `409` with another code, for example `SESSION_NOT_RUNNING`, raises `ConflictError`, not
+  `ReportUnavailableError`.
 - `.current_status` is `None` when the report has not even been scheduled yet (e.g.
   a static-only submission's dynamic report). Treat `None` as "never coming" and exit
   early.
@@ -480,9 +487,10 @@ with ThreatZone() as client:
 
 **Notes.**
 
-- `list_submissions()` also accepts `level`, `type`, `sha256`, `filename`, `start_date`,
-  `end_date`, `private`, `tags`, `scope`, `report_type`, `report_status`, `environment`,
-  `ai_report_status`, `search`, `min_score` and `max_score` for server-side filtering.
+- `list_submissions()` also accepts `level`, `type`, `sha256`, `start_date`, `end_date`,
+  `private`, `tags`, `scope`, `report_type`, `report_status`, `environment`,
+  `ai_report_status`, `search`, `min_score` and `max_score` for server-side filtering. Use
+  `search` to find a file name.
   `get_submission_metrics()` takes the same filters and returns the counts.
 - Each `SubmissionListItem` carries the full indicator rollup
   (`item.indicators.levels.malicious`) and the aggregated `item.overview.status`, so

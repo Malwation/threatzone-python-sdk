@@ -133,7 +133,7 @@ def test_strings_page_rejects_bad_parameters(
     body = exc_info.value.body
     assert body is not None
     assert body["code"] == "INVALID_QUERY_PARAM"
-    assert body["details"] == {"param": param}
+    assert body["details"] == {"field": param}
 
 
 def test_string_routes_need_the_static_report(

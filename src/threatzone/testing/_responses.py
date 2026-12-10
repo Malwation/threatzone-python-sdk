@@ -157,7 +157,7 @@ _TAGS: list[dict[str, Any]] = [
 def build_tags(state: SubmissionState) -> list[dict[str, Any]]:
     """Engine tags first, then the user tags of the submission."""
     user_tags: list[dict[str, Any]] = [
-        {"type": "custom", "value": value, "origins": [], "author": "user"}
+        {"type": "user", "value": value, "origins": [], "author": "user"}
         for value in state.user_tags
     ]
     return [dict(tag) for tag in _TAGS] + user_tags
@@ -2650,13 +2650,14 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
     )
 
 
+def dynamic_report_in_progress(state: SubmissionState) -> bool:
+    """True while the dynamic report is ``in_progress``."""
+    return state.has_dynamic_report and state.report_status_for("dynamic") == "in_progress"
+
+
 def dynamic_session_running(state: SubmissionState) -> bool:
     """True while the dynamic report is ``in_progress`` and the VM was not stopped."""
-    return (
-        state.has_dynamic_report
-        and state.report_status_for("dynamic") == "in_progress"
-        and state.dynamic_session_stopped_at is None
-    )
+    return dynamic_report_in_progress(state) and state.dynamic_session_stopped_at is None
 
 
 def _dynamic_session_expires_at(state: SubmissionState) -> datetime:
@@ -2910,10 +2911,18 @@ def build_url_analysis_indicators(
 ) -> UrlAnalysisIndicators:
     """Build the URL score explanation. A run that is not complete reports ``pending``.
     ``dispositions`` keeps only the indicators with these dispositions."""
+    return UrlAnalysisIndicators.model_validate(
+        url_analysis_indicators_payload(state, dispositions)
+    )
+
+
+def url_analysis_indicators_payload(
+    state: SubmissionState, dispositions: frozenset[str] | None = None
+) -> dict[str, Any]:
+    """The JSON body of the URL score explanation. ``scoredAt`` is the stored text, so the
+    evidence route can compare it character by character."""
     if state.current_status() != "completed":
-        return UrlAnalysisIndicators.model_validate(
-            {"state": "pending", "unavailableReason": None, "snapshot": None}
-        )
+        return {"state": "pending", "unavailableReason": None, "snapshot": None}
     score = _THREAT_SCORE_BY_LEVEL[state.level]
     indicators = [
         indicator
@@ -2944,7 +2953,7 @@ def build_url_analysis_indicators(
             "verdictAdjustments": [],
         },
     }
-    return UrlAnalysisIndicators.model_validate(payload)
+    return payload
 
 
 def url_score_evidence_ref_available(

@@ -429,7 +429,7 @@ class TestHostFlowEnvelope:
         self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
     ) -> None:
         page = sync_client.get_network_host_flows(
-            fake_api.default_uuid, "malware-c2.example.com", first=1
+            fake_api.default_uuid, "malware-c2.example.com", page_size=1
         )
         assert len(page.items) == 1 and page.total is None
         assert (page.page, page.page_size) == (1, 1)

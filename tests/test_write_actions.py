@@ -12,8 +12,9 @@ from pydantic import ValidationError
 from tests.conftest import RequestRecorder
 from threatzone import (
     AsyncThreatZone,
+    BadRequestError,
+    ConflictError,
     NotFoundError,
-    ReportUnavailableError,
     ServiceUnavailableError,
     TagLimitReachedError,
     ThreatZone,
@@ -74,11 +75,47 @@ class TestSubmissionWriteActions:
         self.client.delete_submission(self.fake.default_uuid)
         with pytest.raises(NotFoundError) as info:
             self.client.delete_submission(self.fake.default_uuid)
-        assert info.value.code == "SUBMISSION_NOT_FOUND"
+        assert info.value.code == "NOT_FOUND"
 
     def test_unknown_submission_is_not_found(self) -> None:
         with pytest.raises(NotFoundError):
             self.client.add_submission_tag("missing", "x")
+
+    def test_user_tag_type_is_user(self) -> None:
+        tags = self.client.add_submission_tag(self.fake.default_uuid, "campaign-x")
+        assert [(t.type, t.author) for t in tags.items if t.value == "campaign-x"] == [
+            ("user", "user")
+        ]
+
+    def test_same_tag_twice_is_a_conflict(self) -> None:
+        self.client.add_submission_tag(self.fake.default_uuid, "twice")
+        with pytest.raises(ConflictError) as info:
+            self.client.add_submission_tag(self.fake.default_uuid, "twice")
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "CONFLICT")
+
+    def test_same_tag_on_a_full_submission_is_tag_limit_reached(self) -> None:
+        for value in ("a", "b", "c"):
+            self.client.add_submission_tag(self.fake.default_uuid, value)
+        with pytest.raises(TagLimitReachedError):
+            self.client.add_submission_tag(self.fake.default_uuid, "a")
+
+    @pytest.mark.parametrize("value", ["", "x" * 25, "blazekit"])
+    def test_bad_tag_value_is_invalid_request_body(self, value: str) -> None:
+        with pytest.raises(BadRequestError) as info:
+            self.client.add_submission_tag(self.fake.default_uuid, value)
+        assert (info.value.code, info.value.field) == ("INVALID_REQUEST_BODY", "value")
+
+    def test_bad_private_body_is_invalid_request_body(self) -> None:
+        with self.fake.as_httpx_client() as http:
+            response = http.patch(
+                f"/submissions/{self.fake.default_uuid}",
+                json={},
+                headers={"Authorization": "Bearer test-key"},
+            )
+        body = response.json()
+        assert (response.status_code, body["code"]) == (400, "INVALID_REQUEST_BODY")
+        assert body["details"] == {"field": "private"}
 
 
 class TestAsyncSubmissionWriteActions:
@@ -113,6 +150,18 @@ class TestAsyncSubmissionWriteActions:
         assert await self.client.delete_submission(self.fake.default_uuid) is None
         with pytest.raises(NotFoundError):
             await self.client.get_submission(self.fake.default_uuid)
+
+    async def test_async_same_tag_twice_is_a_conflict(self) -> None:
+        await self.client.add_submission_tag(self.fake.default_uuid, "twice")
+        with pytest.raises(ConflictError) as info:
+            await self.client.add_submission_tag(self.fake.default_uuid, "twice")
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "CONFLICT")
+
+    async def test_async_bad_tag_value_is_invalid_request_body(self) -> None:
+        with pytest.raises(BadRequestError) as info:
+            await self.client.add_submission_tag(self.fake.default_uuid, "x" * 25)
+        assert (info.value.code, info.value.field) == ("INVALID_REQUEST_BODY", "value")
 
 
 def test_write_requests(recorder: RequestRecorder[ThreatZone]) -> None:
@@ -203,30 +252,76 @@ class TestSessionActions:
         assert result.state == "running" and result.extensions_used == 1
         assert isinstance(result.expires_at, datetime)
 
-    def test_extend_finished_url_session_is_a_409(self) -> None:
-        with pytest.raises(ReportUnavailableError) as info:
-            self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
-        assert info.value.status_code == 409
-
-    def test_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
+    def test_dynamic_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
         uuid = self.fake.running_dynamic_uuid
         for _ in range(3):
             self.client.extend_dynamic_session(uuid)
-        with pytest.raises(ReportUnavailableError) as info:
+        with pytest.raises(ConflictError) as info:
             self.client.extend_dynamic_session(uuid)
+        assert type(info.value) is ConflictError
         assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
 
-    def test_stop_a_stopped_session_is_session_not_running(self) -> None:
-        uuid = self.fake.running_dynamic_uuid
-        self.client.stop_dynamic_session(uuid)
-        with pytest.raises(ReportUnavailableError) as info:
-            self.client.stop_dynamic_session(uuid)
+    @pytest.mark.parametrize("call", ["extend_dynamic_session", "stop_dynamic_session"])
+    def test_dynamic_action_on_a_run_that_is_not_running_is_session_not_running(
+        self, call: str
+    ) -> None:
+        with pytest.raises(ConflictError) as info:
+            getattr(self.client, call)(self.fake.default_uuid)
+        assert type(info.value) is ConflictError
         assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
 
-    def test_extend_finished_url_session_is_session_not_running(self) -> None:
-        with pytest.raises(ReportUnavailableError) as info:
-            self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
-        assert info.value.code == "SESSION_NOT_RUNNING"
+    def test_dynamic_stop_of_a_stopped_run_is_session_service_unavailable(self) -> None:
+        uuid = self.fake.running_dynamic_uuid
+        self.client.stop_dynamic_session(uuid)
+        with pytest.raises(ServiceUnavailableError) as info:
+            self.client.stop_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (503, "SESSION_SERVICE_UNAVAILABLE")
+
+    @pytest.mark.parametrize("call", ["extend_url_analysis_session", "stop_url_analysis_session"])
+    def test_url_action_on_a_finished_session_is_session_not_running(self, call: str) -> None:
+        with pytest.raises(ConflictError) as info:
+            getattr(self.client, call)(self.fake.finished_url_session_uuid)
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
+
+    def test_url_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
+        uuid = self.fake.running_url_session_uuid
+        for _ in range(3):
+            self.client.extend_url_analysis_session(uuid)
+        with pytest.raises(ConflictError) as info:
+            self.client.extend_url_analysis_session(uuid)
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
+
+    def test_url_extend_without_a_session_is_session_not_found(self) -> None:
+        with pytest.raises(NotFoundError) as info:
+            self.client.extend_url_analysis_session(self.fake.url_uuid)
+        assert (info.value.status_code, info.value.code) == (404, "SESSION_NOT_FOUND")
+
+    @pytest.mark.parametrize(
+        ("call", "scenario"),
+        [
+            ("extend_dynamic_session", "running_dynamic_uuid"),
+            ("stop_dynamic_session", "running_dynamic_uuid"),
+            ("extend_url_analysis_session", "running_url_session_uuid"),
+            ("stop_url_analysis_session", "running_url_session_uuid"),
+        ],
+    )
+    def test_session_service_down_is_session_service_unavailable(
+        self, call: str, scenario: str
+    ) -> None:
+        uuid = getattr(self.fake, scenario)
+        self.fake.mark_session_service_unavailable(retry_after=12)
+        with pytest.raises(ServiceUnavailableError) as info:
+            getattr(self.client, call)(uuid)
+        assert (info.value.status_code, info.value.code) == (503, "SESSION_SERVICE_UNAVAILABLE")
+        assert info.value.retry_after == 12.0
+
+    def test_reset_ends_the_session_service_outage(self) -> None:
+        self.fake.mark_session_service_unavailable()
+        self.fake.reset()
+        result = self.client.extend_dynamic_session(self.fake.running_dynamic_uuid)
+        assert result.extensions_used == 1
 
 
 class TestAsyncSessionActions:
@@ -254,25 +349,78 @@ class TestAsyncSessionActions:
         assert result.state == "running" and result.extensions_used == 1
         assert isinstance(result.expires_at, datetime)
 
-    async def test_async_extend_finished_url_session_is_a_409(self) -> None:
-        with pytest.raises(ReportUnavailableError) as info:
-            await self.client.extend_url_analysis_session(self.fake.finished_url_session_uuid)
-        assert info.value.status_code == 409
-
-    async def test_async_extend_past_the_limit_is_session_extension_limit_reached(self) -> None:
+    async def test_async_dynamic_extend_past_the_limit_is_session_extension_limit_reached(
+        self,
+    ) -> None:
         uuid = self.fake.running_dynamic_uuid
         for _ in range(3):
             await self.client.extend_dynamic_session(uuid)
-        with pytest.raises(ReportUnavailableError) as info:
+        with pytest.raises(ConflictError) as info:
             await self.client.extend_dynamic_session(uuid)
+        assert type(info.value) is ConflictError
         assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
 
-    async def test_async_stop_a_stopped_session_is_session_not_running(self) -> None:
+    @pytest.mark.parametrize("call", ["extend_dynamic_session", "stop_dynamic_session"])
+    async def test_async_dynamic_action_on_a_run_that_is_not_running_is_session_not_running(
+        self, call: str
+    ) -> None:
+        with pytest.raises(ConflictError) as info:
+            await getattr(self.client, call)(self.fake.default_uuid)
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
+
+    async def test_async_dynamic_stop_of_a_stopped_run_is_session_service_unavailable(
+        self,
+    ) -> None:
         uuid = self.fake.running_dynamic_uuid
         await self.client.stop_dynamic_session(uuid)
-        with pytest.raises(ReportUnavailableError) as info:
+        with pytest.raises(ServiceUnavailableError) as info:
             await self.client.stop_dynamic_session(uuid)
+        assert (info.value.status_code, info.value.code) == (503, "SESSION_SERVICE_UNAVAILABLE")
+
+    @pytest.mark.parametrize("call", ["extend_url_analysis_session", "stop_url_analysis_session"])
+    async def test_async_url_action_on_a_finished_session_is_session_not_running(
+        self, call: str
+    ) -> None:
+        with pytest.raises(ConflictError) as info:
+            await getattr(self.client, call)(self.fake.finished_url_session_uuid)
+        assert type(info.value) is ConflictError
         assert (info.value.status_code, info.value.code) == (409, "SESSION_NOT_RUNNING")
+
+    async def test_async_url_extend_past_the_limit_is_session_extension_limit_reached(
+        self,
+    ) -> None:
+        uuid = self.fake.running_url_session_uuid
+        for _ in range(3):
+            await self.client.extend_url_analysis_session(uuid)
+        with pytest.raises(ConflictError) as info:
+            await self.client.extend_url_analysis_session(uuid)
+        assert type(info.value) is ConflictError
+        assert (info.value.status_code, info.value.code) == (409, "SESSION_EXTENSION_LIMIT_REACHED")
+
+    async def test_async_url_extend_without_a_session_is_session_not_found(self) -> None:
+        with pytest.raises(NotFoundError) as info:
+            await self.client.extend_url_analysis_session(self.fake.url_uuid)
+        assert (info.value.status_code, info.value.code) == (404, "SESSION_NOT_FOUND")
+
+    @pytest.mark.parametrize(
+        ("call", "scenario"),
+        [
+            ("extend_dynamic_session", "running_dynamic_uuid"),
+            ("stop_dynamic_session", "running_dynamic_uuid"),
+            ("extend_url_analysis_session", "running_url_session_uuid"),
+            ("stop_url_analysis_session", "running_url_session_uuid"),
+        ],
+    )
+    async def test_async_session_service_down_is_session_service_unavailable(
+        self, call: str, scenario: str
+    ) -> None:
+        uuid = getattr(self.fake, scenario)
+        self.fake.mark_session_service_unavailable(retry_after=12)
+        with pytest.raises(ServiceUnavailableError) as info:
+            await getattr(self.client, call)(uuid)
+        assert (info.value.status_code, info.value.code) == (503, "SESSION_SERVICE_UNAVAILABLE")
+        assert info.value.retry_after == 12.0
 
 
 @pytest.mark.parametrize(

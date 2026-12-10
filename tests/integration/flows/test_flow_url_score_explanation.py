@@ -143,7 +143,7 @@ def test_evidence_rejects_a_malformed_revision(
         )
     assert _error_code(exc_info.value) == "INVALID_QUERY_PARAM"
     assert isinstance(exc_info.value.body, dict)
-    assert exc_info.value.body["details"] == {"param": "revision"}
+    assert exc_info.value.body["details"] == {"field": "revision"}
 
 
 def test_evidence_without_a_snapshot_lets_the_api_reject_the_request(

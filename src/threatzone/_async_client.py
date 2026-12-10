@@ -19,9 +19,9 @@ from ._client import (
     _call_timeout,
     _connect_error,
     _default_wait_timeout,
-    _iso_time,
     _may_retry_timeout,
     _normalize_metafields,
+    _scored_at_text,
     _timeout_error,
 )
 from ._config import ClientConfig
@@ -176,7 +176,7 @@ def _sandbox_options_payload(
     metafields: dict[str, Any] | list[dict[str, Any]] | None,
     private: bool,
     entrypoint: str | None,
-    configurations: dict[str, str] | None,
+    configurations: Mapping[str, str | int | None] | None,
 ) -> dict[str, Any]:
     """Build the JSON body fields that a sandbox run accepts."""
     payload: dict[str, Any] = {"private": private}
@@ -190,7 +190,7 @@ def _sandbox_options_payload(
     if entrypoint is not None:
         payload["entrypoint"] = entrypoint
     if configurations is not None:
-        payload["configurations"] = configurations
+        payload["configurations"] = dict(configurations)
     return payload
 
 
@@ -390,7 +390,7 @@ class AsyncThreatZone:
         private: bool = False,
         entrypoint: str | None = None,
         password: str | None = None,
-        configurations: dict[str, str] | None = None,
+        configurations: Mapping[str, str | int | None] | None = None,
         idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
@@ -415,7 +415,8 @@ class AsyncThreatZone:
             configurations: Advanced execution configuration options including:
                 - preScript: Script to run before analysis
                 - startArguments: Command line arguments for the sample
-                - networkConfig: Network configuration ID (MongoDB ObjectId)
+                - networkConfig: Network configuration ID (MongoDB ObjectId), or ``None``
+                - sessionDurationSeconds: Session duration in seconds (30-600), or ``None``
             idempotency_key: Value of the ``Idempotency-Key`` header, 1 to 128 characters.
                 When it is omitted, the SDK sends a new UUID4 and reuses it on its own
                 retries. An SDK error raised by this call carries the key it sent as
@@ -440,6 +441,11 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option:
+                ``private``, a metafield value or the ``environment`` (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
+            FileTooLargeError: When the file is larger than the plan file size limit
+                (HTTP 413, ``FILE_TOO_LARGE``).
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
@@ -454,7 +460,7 @@ class AsyncThreatZone:
             private=private,
             entrypoint=entrypoint,
             password=password,
-            configurations=configurations,
+            configurations=dict(configurations) if configurations is not None else None,
             **extra_fields,
         )
         response = await self._http.post_keyed(
@@ -466,6 +472,7 @@ class AsyncThreatZone:
         self,
         file: FileInput,
         *,
+        metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
         entrypoint: str | None = None,
         password: str | None = None,
@@ -477,6 +484,9 @@ class AsyncThreatZone:
 
         Args:
             file: File to analyze. Can be a file path, bytes, or file-like object.
+            metafields: Optional static metafields, as a dict map or a list of
+                {"key": ..., "value": ...} objects. The SDK drops a ``None`` value.
+                Discover the accepted keys with get_metafields("static").
             private: If True, submission is private to your workspace.
             entrypoint: Entry point for archive files.
             password: Password for encrypted archives.
@@ -508,11 +518,17 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option, for
+                example ``private`` or a metafield value (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
+            FileTooLargeError: When the file is larger than the plan file size limit
+                (HTTP 413, ``FILE_TOO_LARGE``).
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         multipart = self._http._build_multipart_data(
             file,
+            metafields=metafields,
             private=private,
             entrypoint=entrypoint,
             password=password,
@@ -527,6 +543,7 @@ class AsyncThreatZone:
         self,
         file: FileInput,
         *,
+        metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
         entrypoint: str | None = None,
         password: str | None = None,
@@ -538,6 +555,9 @@ class AsyncThreatZone:
 
         Args:
             file: File to sanitize. Can be a file path, bytes, or file-like object.
+            metafields: Optional cdr metafields, as a dict map or a list of
+                {"key": ..., "value": ...} objects. The SDK drops a ``None`` value.
+                Discover the accepted keys with get_metafields("cdr").
             private: If True, submission is private to your workspace.
             entrypoint: Entry point for archive files.
             password: Password for encrypted archives.
@@ -569,11 +589,19 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option, for
+                example ``private`` or a metafield value (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
+            FileTooLargeError: When the file is larger than the plan file size limit
+                (HTTP 413, ``FILE_TOO_LARGE``).
+            UnprocessableEntityError: When the file is an email container, which CDR does not
+                take (HTTP 422, ``UNSUPPORTED_FILE_TYPE``).
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
         multipart = self._http._build_multipart_data(
             file,
+            metafields=metafields,
             private=private,
             entrypoint=entrypoint,
             password=password,
@@ -631,6 +659,9 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option, for
+                example ``private`` or a metafield value (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
@@ -639,7 +670,7 @@ class AsyncThreatZone:
         if normalized_metafields is not None:
             payload["metafields"] = normalized_metafields
         if configurations is not None:
-            payload["configurations"] = configurations
+            payload["configurations"] = dict(configurations)
 
         response = await self._http.post_keyed(
             "/submissions/url-analysis", idempotency_key=idempotency_key, json=payload
@@ -653,7 +684,7 @@ class AsyncThreatZone:
         environment: str | None = None,
         metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
-        configurations: dict[str, str] | None = None,
+        configurations: Mapping[str, str | int | None] | None = None,
         idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
@@ -696,6 +727,9 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option:
+                ``private``, a metafield value or the ``environment`` (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
@@ -706,7 +740,7 @@ class AsyncThreatZone:
         if normalized_metafields is not None:
             payload["metafields"] = normalized_metafields
         if configurations is not None:
-            payload["configurations"] = configurations
+            payload["configurations"] = dict(configurations)
 
         response = await self._http.post_keyed(
             "/submissions/open-in-browser", idempotency_key=idempotency_key, json=payload
@@ -724,7 +758,7 @@ class AsyncThreatZone:
         private: bool = False,
         entrypoint: str | None = None,
         password: str | None = None,
-        configurations: dict[str, str] | None = None,
+        configurations: Mapping[str, str | int | None] | None = None,
         idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """
@@ -779,6 +813,11 @@ class AsyncThreatZone:
                 is still running (HTTP 409, ``IDEMPOTENCY_IN_PROGRESS``). Send it again later
                 with the same key: once the first request has finished, the server returns
                 its submission if it succeeded, and runs the new request if it failed.
+            PlanFeatureNotAllowedError: When the plan does not allow a requested option:
+                ``private``, a metafield value or the ``environment`` (HTTP 403,
+                ``PLAN_FEATURE_NOT_ALLOWED``). ``field`` names the option.
+            FileTooLargeError: When the file is larger than the plan file size limit
+                (HTTP 413, ``FILE_TOO_LARGE``).
             IdempotencyKeyReusedError: When ``idempotency_key`` was sent before with a
                 different request (HTTP 422, ``IDEMPOTENCY_KEY_REUSED``).
         """
@@ -810,7 +849,7 @@ class AsyncThreatZone:
         metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
         private: bool = False,
         entrypoint: str | None = None,
-        configurations: dict[str, str] | None = None,
+        configurations: Mapping[str, str | int | None] | None = None,
         idempotency_key: str | None = None,
     ) -> UrlDownloadSubmission:
         """
@@ -855,7 +894,9 @@ class AsyncThreatZone:
             FileTooLargeError: When the file is larger than the plan file size limit.
             BadRequestError: When the request is not valid, or ``password`` does not
                 open the archive (``ARCHIVE_PASSWORD_INCORRECT``).
-            PermissionDeniedError: When the plan has no ``urlDownload`` permission.
+            PlanFeatureNotAllowedError: When the plan has no ``urlDownload`` permission, or
+                does not allow a requested option: ``private``, a metafield value or the
+                ``environment`` (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``).
             RateLimitError: When a submission or API request limit is reached.
             QuotaUnavailableError: When the server cannot check the submission quota.
             SubmissionInProgressError: When a submission with the same ``idempotency_key``
@@ -898,7 +939,6 @@ class AsyncThreatZone:
         level: Sequence[ThreatLevel] | None = None,
         type: SubmissionTypeFilter | None = None,
         sha256: str | None = None,
-        filename: str | None = None,
         start_date: datetime | str | None = None,
         end_date: datetime | str | None = None,
         private: bool | None = None,
@@ -925,7 +965,6 @@ class AsyncThreatZone:
             level: Filter by threat levels (unknown, informative, benign, suspicious, malicious).
             type: Filter by submission type (file, url).
             sha256: Filter by SHA256 hash.
-            filename: Filter by filename (partial match).
             start_date: Filter submissions created after this date.
             end_date: Filter submissions created before this date.
             private: Filter by privacy status.
@@ -942,7 +981,8 @@ class AsyncThreatZone:
             environment: Keep submissions that ran in this environment. Read the keys from
                 get_environments().
             ai_report_status: Keep submissions whose AI report has this status.
-            search: Free text that the server matches against the submissions.
+            search: Free text (at most 255 characters) that the server matches against the
+                submissions, for example a part of the file name.
             min_score: Keep submissions with a score of at least this value (0-100).
             max_score: Keep submissions with a score of at most this value (0-100).
 
@@ -955,7 +995,6 @@ class AsyncThreatZone:
             level=level,
             type=type,
             sha256=sha256,
-            filename=filename,
             start_date=start_date,
             end_date=end_date,
             private=private,
@@ -982,7 +1021,6 @@ class AsyncThreatZone:
         level: Sequence[ThreatLevel] | None = None,
         type: SubmissionTypeFilter | None = None,
         sha256: str | None = None,
-        filename: str | None = None,
         start_date: datetime | str | None = None,
         end_date: datetime | str | None = None,
         private: bool | None = None,
@@ -1011,7 +1049,6 @@ class AsyncThreatZone:
             level=level,
             type=type,
             sha256=sha256,
-            filename=filename,
             start_date=start_date,
             end_date=end_date,
             private=private,
@@ -1041,7 +1078,6 @@ class AsyncThreatZone:
         level: Sequence[ThreatLevel] | None = None,
         type: SubmissionTypeFilter | None = None,
         sha256: str | None = None,
-        filename: str | None = None,
         start_date: datetime | str | None = None,
         end_date: datetime | str | None = None,
         private: bool | None = None,
@@ -1071,7 +1107,6 @@ class AsyncThreatZone:
             level=level,
             type=type,
             sha256=sha256,
-            filename=filename,
             start_date=start_date,
             end_date=end_date,
             private=private,
@@ -1116,10 +1151,18 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
-            value: Text of the tag.
+            value: Text of the tag, 1 to 24 characters. The value ``blazekit`` is reserved.
 
         Returns:
             All tags of the submission after the change.
+
+        Raises:
+            BadRequestError: When ``value`` is empty, longer than 24 characters or reserved
+                (HTTP 400, ``INVALID_REQUEST_BODY``). ``field`` is ``value``.
+            TagLimitReachedError: When the submission already holds 3 user tags
+                (HTTP 409, ``TAG_LIMIT_REACHED``).
+            ConflictError: When the submission already has this tag (HTTP 409, ``CONFLICT``).
+            NotFoundError: When the submission does not exist.
         """
         response = await self._http.post(f"/submissions/{uuid}/tags", json={"value": value})
         return ListEnvelope[Tag].model_validate(envelope_page(response))
@@ -1139,6 +1182,10 @@ class AsyncThreatZone:
 
         Returns:
             All tags of the submission after the change.
+
+        Raises:
+            NotFoundError: When the submission does not exist or has no user tag with this
+                value (HTTP 404, ``NOT_FOUND``).
         """
         response = await self._http.delete(f"/submissions/{uuid}/tags/{quote(value, safe='')}")
         return ListEnvelope[Tag].model_validate(envelope_page(response))
@@ -1158,6 +1205,12 @@ class AsyncThreatZone:
 
         Returns:
             The submission details after the change.
+
+        Raises:
+            NotFoundError: When the submission does not exist (HTTP 404, ``NOT_FOUND``).
+            PlanFeatureNotAllowedError: When the plan does not allow private submissions
+                (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``, ``feature`` and ``field`` are
+                ``private``).
         """
         response = await self._http.patch(f"/submissions/{uuid}", json={"private": private})
         return Submission.model_validate(response.json())
@@ -1953,11 +2006,19 @@ class AsyncThreatZone:
 
         Raises:
             NotFoundError: When the submission does not exist.
+            PlanFeatureNotAllowedError: When the plan does not allow session extensions
+                (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``, ``feature`` is
+                ``session_extension``).
             PermissionDeniedError: When the caller has no right to change the session
                 (HTTP 403).
-            ReportUnavailableError: When the session is not running
+            ConflictError: When the dynamic analysis is not running
                 (HTTP 409, ``SESSION_NOT_RUNNING``) or all extensions are used
                 (HTTP 409, ``SESSION_EXTENSION_LIMIT_REACHED``).
+            ReportUnavailableError: When the submission is a URL submission
+                (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE``).
+            ServiceUnavailableError: When the sandbox does not accept the command
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
+                seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/dynamic/session/extend")
         return SessionState.model_validate(response.json())
@@ -1979,8 +2040,13 @@ class AsyncThreatZone:
             NotFoundError: When the submission does not exist.
             PermissionDeniedError: When the caller has no right to change the session
                 (HTTP 403).
-            ReportUnavailableError: When the session is not running
+            ConflictError: When the dynamic analysis is not running
                 (HTTP 409, ``SESSION_NOT_RUNNING``).
+            ReportUnavailableError: When the submission is a URL submission
+                (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE``).
+            ServiceUnavailableError: When the sandbox does not accept the command
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). The sandbox can refuse a second
+                stop while the dynamic report is still in progress.
         """
         response = await self._http.post(f"/submissions/{uuid}/dynamic/session/stop")
         return SessionState.model_validate(response.json())
@@ -2406,6 +2472,7 @@ class AsyncThreatZone:
         failed_only: bool | None = None,
         apis: Sequence[str] | None = None,
         after_line: int | None = None,
+        page: int | None = None,
         page_size: int | None = None,
     ) -> SyscallSearchResult:
         """
@@ -2426,6 +2493,7 @@ class AsyncThreatZone:
                 (``ntdll!NtCreateFile``) or by the name (``NtCreateFile``).
             after_line: Start the scan after this 1-based line number. ``0`` or unset
                 starts at line 1.
+            page: Page number that ``next`` carries, from 1. The server default is 1.
             page_size: Maximum number of hits (default 200, maximum 500).
 
         Returns:
@@ -2447,6 +2515,7 @@ class AsyncThreatZone:
                 failed_only=failed_only,
                 apis=apis,
                 after_line=after_line,
+                page=page,
                 page_size=page_size,
             ),
         )
@@ -2506,6 +2575,10 @@ class AsyncThreatZone:
             UrlAnalysisSession. `link` is None until `vnc_available` is True, and
             again after the session expires. `queue_position` is set only while
             `state` is "queued" and `queue_reason` is "workspace_queue".
+
+        Raises:
+            ReportUnavailableError: When the submission is a file submission
+                (HTTP 409, ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
         """
         response = await self._http.get(f"/submissions/{uuid}/url-analysis/session")
         return UrlAnalysisSession.model_validate(response.json())
@@ -2528,6 +2601,9 @@ class AsyncThreatZone:
             ReportUnavailableError: When the submission is a file submission,
                 or when the URL report is in ``error`` (HTTP 409). Use
                 restart_url_analysis() for a new capture.
+            ServiceUnavailableError: When the session service does not answer
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
+                seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/url-analysis/session")
         return Message.model_validate(response.json())
@@ -2550,6 +2626,9 @@ class AsyncThreatZone:
             ReportUnavailableError: When the submission is a file submission,
                 or when the URL report is in ``error`` (HTTP 409). Use
                 restart_url_analysis() for a new capture.
+            ServiceUnavailableError: When the session service does not answer
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
+                seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/url-analysis/session/restart")
         return Message.model_validate(response.json())
@@ -2575,9 +2654,13 @@ class AsyncThreatZone:
         Raises:
             NotFoundError: When no interactive session exists for the submission
                 (``SESSION_NOT_FOUND``).
-            ReportUnavailableError: When the session has not reached its browser yet, or it
-                belongs to a superseded run (HTTP 409, ``SESSION_NOT_RUNNING``), or when
-                the submission is a file submission (``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            ConflictError: When the session has not reached its browser yet, belongs to a
+                superseded run or has ended (HTTP 409, ``SESSION_NOT_RUNNING``).
+            ReportUnavailableError: When the submission is a file submission
+                (HTTP 409, ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            ServiceUnavailableError: When the session service does not answer
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
+                seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/url-analysis/session/stop")
         return UrlAnalysisSessionStop.model_validate(response.json())
@@ -2599,12 +2682,21 @@ class AsyncThreatZone:
             ``extensions_used``.
 
         Raises:
-            NotFoundError: When the submission does not exist.
+            NotFoundError: When the submission does not exist, or when the submission has no
+                interactive session (HTTP 404, ``SESSION_NOT_FOUND``).
+            PlanFeatureNotAllowedError: When the plan does not allow session extensions
+                (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``, ``feature`` is
+                ``session_extension``).
             PermissionDeniedError: When the caller has no right to change the session
                 (HTTP 403).
-            ReportUnavailableError: When the session is not running
+            ConflictError: When the session is not running
                 (HTTP 409, ``SESSION_NOT_RUNNING``) or all extensions are used
                 (HTTP 409, ``SESSION_EXTENSION_LIMIT_REACHED``).
+            ReportUnavailableError: When the submission is a file submission
+                (HTTP 409, ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            ServiceUnavailableError: When the session service does not answer
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
+                seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/url-analysis/session/extend")
         return SessionState.model_validate(response.json())
@@ -2628,6 +2720,12 @@ class AsyncThreatZone:
                 wait.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
+            ConflictError: When a restart of the submission is still running
+                (HTTP 409, ``RESTART_IN_PROGRESS``).
+            ReportUnavailableError: When the submission has no URL analysis report
+                (HTTP 409, ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            ServiceUnavailableError: When the server cannot start the new run
+                (HTTP 503, ``DISPATCH_FAILED``). Retry after ``retry_after`` seconds.
         """
         response = await self._http.post(f"/submissions/{uuid}/url-analysis/restart")
         return Message.model_validate(response.json())
@@ -2636,7 +2734,7 @@ class AsyncThreatZone:
         self,
         uuid: str,
         *,
-        disposition: Sequence[UrlScoreIndicatorDispositionFilter] | None = None,
+        disposition: UrlScoreIndicatorDispositionFilter | None = None,
     ) -> UrlAnalysisIndicators:
         """
         Get the stored explanation of the URL threat score.
@@ -2646,8 +2744,8 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID (must be a URL submission).
-            disposition: Only the indicators with these dispositions, for example
-                ``["contributing"]``.
+            disposition: Only the indicators with this disposition, for example
+                ``"contributing"``. The server takes one value.
 
         Returns:
             UrlAnalysisIndicators. ``snapshot`` is set when ``state`` is
@@ -2674,7 +2772,7 @@ class AsyncThreatZone:
         reference_id: str,
         *,
         revision: str | None = None,
-        scored_at: datetime | None = None,
+        scored_at: datetime | str | None = None,
     ) -> UrlAnalysisIndicatorEvidence:
         """
         Get one evidence item of an indicator in the URL score explanation.
@@ -2691,8 +2789,9 @@ class AsyncThreatZone:
             indicator_id: ``UrlScoreIndicator.id`` of the snapshot.
             reference_id: ``UrlScoreEvidenceRef.id`` of the indicator.
             revision: ``UrlScoreExplanation.revision`` of the snapshot.
-            scored_at: ``UrlScoreExplanation.scored_at`` of the snapshot. The SDK
-                sends it in UTC with milliseconds, for example
+            scored_at: ``UrlScoreExplanation.scored_at_text`` of the snapshot. The server
+                compares it with the stored text character by character, so the SDK sends a
+                text unchanged. A ``datetime`` is sent in UTC with milliseconds, for example
                 ``2026-11-12T09:30:00.000Z``.
 
         Returns:
@@ -2712,11 +2811,12 @@ class AsyncThreatZone:
             snapshot = (await self.get_url_analysis_indicators(uuid)).snapshot
             if snapshot is not None:
                 revision = snapshot.revision if revision is None else revision
-                scored_at = snapshot.scored_at if scored_at is None else scored_at
+                if scored_at is None:
+                    scored_at = snapshot.scored_at_text or snapshot.scored_at
         response = await self._http.get(
             f"/submissions/{uuid}/url-analysis/indicators/{quote(indicator_id, safe='')}"
             f"/evidence/{quote(reference_id, safe='')}",
-            params={"revision": revision, "scoredAt": _iso_time(scored_at)},
+            params={"revision": revision, "scoredAt": _scored_at_text(scored_at)},
         )
         return UrlAnalysisIndicatorEvidence.model_validate(response.json())
 
@@ -2860,7 +2960,7 @@ class AsyncThreatZone:
                 another workspace, or when the plan has no ``aiReport``
                 permission.
             NotFoundError: When the submission does not exist.
-            ReportUnavailableError: When the analysis score is not final
+            ConflictError: When the analysis score is not final
                 (``code == "AI_REPORT_NOT_FINALIZED"``) or an AI report is in
                 progress (``code == "AI_REPORT_IN_PROGRESS"``).
             RateLimitError: When the caller used the daily AI report quota.
@@ -2904,8 +3004,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             DNS queries with host, type, rcode, records, and timeshift_seconds.
@@ -2955,8 +3056,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             HTTP requests in slimmed-down shape.
@@ -3004,8 +3106,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             TCP connections with destination, geolocation, and packet counts.
@@ -3053,8 +3156,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             UDP connections with destination, geolocation, and packet counts.
@@ -3102,8 +3206,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return.
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             Network threats with Suricata signature, protocol, and TLS fingerprint.
@@ -3156,8 +3261,9 @@ class AsyncThreatZone:
             page_size: Maximum number of items to return (1-1000).
             skip: Number of items to skip.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
 
         Returns:
             Chat bot and webhook requests, in the order of the first request.
@@ -3329,6 +3435,7 @@ class AsyncThreatZone:
         attribution: Sequence[NetworkAttributionFilter] | None = None,
         sort: NetworkEndpointSort | None = None,
         group: Sequence[NetworkHostGroupFilter] | None = None,
+        page: int | None = None,
         page_size: int | None = None,
     ) -> NetworkEndpoints:
         """
@@ -3343,14 +3450,16 @@ class AsyncThreatZone:
         Args:
             uuid: Submission UUID.
             attribution: Row sources to return: "sample", "sample_child",
-                "sensor_only", "windows_background". When unset, the server
-                returns every row except "windows_background".
+                "sensor_only", "windows_background", "host_app_background". When unset,
+                the server returns every row except "windows_background" and
+                "host_app_background".
             sort: ``"priority"`` (the server default since Threat.Zone v3.9.0) is the Hosts
                 order of the report, by ``rank``. ``"default"`` keeps the order of before:
                 sample endpoints first, then by alerts, flows and first time.
                 ``"first_contact"`` and ``"last_contact"`` sort by contact time.
             group: Only endpoints of these Hosts groups: ``"sample"``, ``"shared"``,
                 ``"background"``. ``page_size`` applies after this filter.
+            page: Page number, from 1. The server default is 1.
             page_size: Maximum number of endpoints (1-500). The server default is 300.
 
         ``sort`` and ``group`` need Threat.Zone v3.9.0 or later; older servers reject them
@@ -3365,7 +3474,7 @@ class AsyncThreatZone:
             ReportUnavailableError: When the dynamic report is not yet available.
         """
         params = network_endpoint_params(
-            attribution=attribution, sort=sort, group=group, page_size=page_size
+            attribution=attribution, sort=sort, group=group, page=page, page_size=page_size
         )
         return await self._page(f"/submissions/{uuid}/network/endpoints", params, NetworkEndpoints)
 
@@ -3384,7 +3493,7 @@ class AsyncThreatZone:
         page.
         """
         params = network_endpoint_params(
-            attribution=attribution, sort=sort, group=group, page_size=page_size
+            attribution=attribution, sort=sort, group=group, page=None, page_size=page_size
         )
         path = f"/submissions/{uuid}/network/endpoints"
         async for row in aiterate(lambda query: self._page(path, query, NetworkEndpoints), params):
@@ -3396,7 +3505,8 @@ class AsyncThreatZone:
         host: str,
         *,
         attribution: Sequence[NetworkAttributionFilter] | None = None,
-        first: int | None = None,
+        page_size: int | None = None,
+        after: str | None = None,
     ) -> NetworkHostFlows:
         """
         Get one page of the flows and alerts of one network endpoint.
@@ -3408,7 +3518,10 @@ class AsyncThreatZone:
             uuid: Submission UUID.
             host: ``key`` of an endpoint of get_network_endpoints(). The match ignores case.
             attribution: Row sources. Send the value of the get_network_endpoints() call.
-            first: Flows of the page (1-200). The server default is 50.
+            page_size: Flows of the page (1-200), sent as ``pageSize``. The server default
+                is 50.
+            after: Cursor of the page to read: the ``after`` value of the ``next`` link of
+                the previous page. Unset reads the first page.
 
         Returns:
             The flows in ``items``, the totals and the alert groups of the host. An unknown
@@ -3417,13 +3530,13 @@ class AsyncThreatZone:
 
         Raises:
             RateLimitError: When the token sent too many heavy-route requests.
-            BadRequestError: When ``host``, ``first`` or ``attribution`` is not
-                valid.
+            BadRequestError: When ``host``, ``page_size``, ``after`` or ``attribution`` is
+                not valid.
             ReportUnavailableError: When the dynamic report is not yet available.
         """
         return await self._host_flows_page(
             f"/submissions/{uuid}/network/endpoints/{quote(host, safe='')}/flows",
-            host_flow_params(attribution=attribution, first=first),
+            host_flow_params(attribution=attribution, page_size=page_size, after=after),
         )
 
     async def iter_network_host_flows(
@@ -3434,12 +3547,12 @@ class AsyncThreatZone:
         attribution: Sequence[NetworkAttributionFilter] | None = None,
         page_size: int = 100,
     ) -> AsyncIterator[NetworkHostFlow]:
-        """Yield every flow of one network endpoint. ``page_size`` is sent as ``first``
+        """Yield every flow of one network endpoint. ``page_size`` is sent as ``pageSize``
         (1-200); the other arguments are those of get_network_host_flows().
 
         The SDK follows ``next`` to the last page.
         """
-        params = host_flow_params(attribution=attribution, first=page_size)
+        params = host_flow_params(attribution=attribution, page_size=page_size, after=None)
         path = f"/submissions/{uuid}/network/endpoints/{quote(host, safe='')}/flows"
 
         async def fetch(query: Mapping[str, Any]) -> Rows[NetworkHostFlow]:
@@ -3502,7 +3615,8 @@ class AsyncThreatZone:
         Raises:
             UrlFetchError: When the server cannot fetch the URL. ``code`` tells the cause.
             FileTooLargeError: When the file is larger than the plan file size limit.
-            PermissionDeniedError: When the plan has no ``urlDownload`` permission.
+            PlanFeatureNotAllowedError: When the plan has no ``urlDownload`` permission
+                (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``).
             RateLimitError: When the API request limit is reached.
         """
         response, stream_context = await self._open_post_stream(
@@ -3558,11 +3672,17 @@ class AsyncThreatZone:
         """
         Download network capture (PCAP) file for a submission.
 
+        The plan needs the ``downloadReport`` permission.
+
         Args:
             uuid: Submission UUID.
 
         Returns:
             AsyncDownloadResponse for streaming or saving the file.
+
+        Raises:
+            PlanFeatureNotAllowedError: When the plan does not have the ``downloadReport``
+                permission (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``).
         """
         return await self._http.get_stream(f"/submissions/{uuid}/download/pcap")
 
@@ -3582,8 +3702,10 @@ class AsyncThreatZone:
 
         Raises:
             ValueError: When ``parts`` is empty.
-            PermissionDeniedError: When the plan does not have the ``downloadReport``
-                permission.
+            PlanFeatureNotAllowedError: When the plan does not have the ``downloadReport``
+                permission (HTTP 403, ``PLAN_FEATURE_NOT_ALLOWED``).
+            NotFoundError: When the run did not store a requested part (HTTP 404,
+                ``NOT_FOUND``). ``field`` is ``parts`` and ``missing`` lists the parts.
         """
         params = archive_params(parts=parts)
         return await self._http.get_stream(f"/submissions/{uuid}/download/archive", params=params)
@@ -3871,8 +3993,8 @@ class AsyncThreatZone:
             PdfReportPendingError: When ``wait`` is False and the server
                 answers 202, or when the PDF is not ready before ``timeout``.
             InternalServerError: When the status route reports ``failed``.
-            ReportUnavailableError: When ``wait`` is False and the analysis
-                is not finished (HTTP 409).
+            ConflictError: When ``wait`` is False and the analysis or its score is
+                not final (HTTP 409, ``CONFLICT``).
         """
         if not wait:
             return await self._open_pdf_report(uuid)

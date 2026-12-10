@@ -31,6 +31,7 @@ from threatzone._exceptions import (
     BehaviourIndexBuildingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
+    ConflictError,
     ConnectionError,
     FileTooLargeError,
     InternalServerError,
@@ -690,7 +691,6 @@ class TestAsyncQuerySubmissions:
                     level=["malicious"],
                     type="file",
                     sha256="abc",
-                    filename="evil.exe",
                     start_date="2024-01-01",
                     end_date="2024-01-31",
                     private=True,
@@ -2585,7 +2585,7 @@ class TestAsyncRegenerateAiReport:
         ctx, _ = _patched_async_client(_make_response(409, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(ReportUnavailableError) as exc_info:
+                with pytest.raises(ConflictError) as exc_info:
                     await client.regenerate_ai_report("sub-789")
         assert exc_info.value.code == "AI_REPORT_IN_PROGRESS"
 
@@ -2710,8 +2710,9 @@ class TestAsyncUrlSessionConflict:
         ctx, _ = _patched_async_client(_make_response(409, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(ReportUnavailableError) as exc_info:
+                with pytest.raises(ConflictError) as exc_info:
                     await client.stop_url_analysis_session(submission_uuid)
+        assert type(exc_info.value) is ConflictError
         assert exc_info.value.code == "SESSION_NOT_RUNNING"
 
 
@@ -2900,25 +2901,25 @@ class TestNetworkEndpoints:
                     "sub-789",
                     "fe80::1%eth0",
                     attribution=["sample"],
-                    first=20,
+                    page_size=20,
                 )
         assert _call_url(mock).endswith(
             "/submissions/sub-789/network/endpoints/fe80%3A%3A1%25eth0/flows"
         )
-        assert _call_params(mock) == {"attribution": "sample", "first": 20}
+        assert _call_params(mock) == {"attribution": "sample", "pageSize": 20}
 
     async def test_host_flows_400(self, api_key: str) -> None:
         body = {
             "statusCode": 400,
             "error": "Bad Request",
-            "message": "first must not be less than 1",
+            "message": "pageSize must not be less than 1",
             "code": "INVALID_QUERY_PARAM",
         }
         ctx, _ = _patched_async_client(_make_response(400, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 with pytest.raises(BadRequestError):
-                    await client.get_network_host_flows("sub-789", "c2.example.com", first=0)
+                    await client.get_network_host_flows("sub-789", "c2.example.com", page_size=0)
 
 
 def _call_json(mock: AsyncMock) -> Any:
@@ -3456,7 +3457,7 @@ CALLS: dict[str, AsyncCall] = {
     "search_syscalls": lambda r: r.client.search_syscalls(r.uuid, search="NtCreateFile"),
     "get_iocs": lambda r: r.client.get_iocs(r.uuid, types=["domain"]),
     "iter_iocs": _iter_iocs,
-    "list_submissions": lambda r: r.client.list_submissions(filename="a.exe"),
+    "list_submissions": lambda r: r.client.list_submissions(search="a.exe"),
 }
 
 CANONICAL_PATHS: list[tuple[str, str]] = [
@@ -3480,7 +3481,7 @@ QUERY_RENAMES: list[tuple[str, str, str]] = [
     ("search_syscalls", "search", "NtCreateFile"),
     ("get_iocs", "types", "domain"),
     ("iter_iocs", "types", "domain"),
-    ("list_submissions", "filename", "a.exe"),
+    ("list_submissions", "search", "a.exe"),
 ]
 
 RENAMED_QUERY_KEYWORDS: list[tuple[str, str, str]] = [

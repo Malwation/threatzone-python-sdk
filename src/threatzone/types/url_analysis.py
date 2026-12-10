@@ -5,10 +5,18 @@ Mirrors the `url-analysis.response.dto.ts` DTO in the Threat.Zone Public API.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ModelWrapValidatorHandler,
+    PrivateAttr,
+    model_validator,
+)
 
 from .common import (
     NullableMetafieldMap,
@@ -646,8 +654,8 @@ class UrlScoreExplanation(BaseModel):
     """Revision of the explanation (32 hex characters).
     ``get_url_analysis_indicator_evidence()`` sends it to the evidence route."""
     scored_at: datetime | None = Field(default=None, alias="scoredAt")
-    """Time of the scoring pass. ``get_url_analysis_indicator_evidence()`` sends it to the
-    evidence route."""
+    """Time of the scoring pass. ``scored_at_text`` holds the text that the evidence route
+    needs."""
     browser_snapshot: UrlScoreBrowserSnapshot | None = Field(default=None, alias="browserSnapshot")
     threat_score: float = Field(alias="threatScore")
     verdict: UrlScoreVerdict
@@ -656,6 +664,26 @@ class UrlScoreExplanation(BaseModel):
     verdict_adjustments: list[UrlScoreVerdictAdjustment] = Field(
         default_factory=list, alias="verdictAdjustments"
     )
+    _scored_at_text: str | None = PrivateAttr(default=None)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _keep_scored_at_text(
+        cls, data: Any, handler: ModelWrapValidatorHandler[UrlScoreExplanation]
+    ) -> UrlScoreExplanation:
+        explanation = handler(data)
+        if isinstance(data, Mapping):
+            text = data.get("scoredAt", data.get("scored_at"))
+            if isinstance(text, str):
+                explanation._scored_at_text = text
+        return explanation
+
+    @property
+    def scored_at_text(self) -> str | None:
+        """``scoredAt`` exactly as the server sent it, or ``None``. The evidence route compares
+        this text character by character, so ``get_url_analysis_indicator_evidence()`` sends
+        it unchanged."""
+        return self._scored_at_text
 
 
 class UrlAnalysisIndicators(BaseModel):

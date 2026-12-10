@@ -19,13 +19,17 @@ import zlib
 from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 from urllib.parse import parse_qs, quote, urlparse
 
 import httpx
 from pydantic import BaseModel
 
-from threatzone.types import AiReportPending
+from threatzone.types import (
+    AiReportPending,
+    UrlAnalysisIndicators,
+    UrlScoreIndicatorDispositionFilter,
+)
 
 from . import _responses
 from .routes import LIST_ROUTES, RouteMatch, match_route
@@ -79,6 +83,9 @@ _BEHAVIOUR_INDEX_KEYS: frozenset[str] = frozenset(
 
 _CALLER_WORKSPACE = "test-workspace"
 _USER_TAG_LIMIT = 3
+_USER_TAG_MAX_LENGTH = 24
+_RESERVED_TAG_VALUES = frozenset({"blazekit"})
+_URL_SCORE_DISPOSITIONS = frozenset(get_args(UrlScoreIndicatorDispositionFilter))
 
 _QUOTA_CHECKED_ROUTES: frozenset[str] = frozenset(
     {
@@ -211,6 +218,16 @@ def _serialize_list(models: list[BaseModel]) -> bytes:
 
 def _next_link(request: httpx.Request, name: str, value: int | str) -> str:
     url = request.url.copy_set_param(name, str(value))
+    return f"{url.path}?{url.query.decode()}"
+
+
+def _host_flow_next_link(request: httpx.Request, cursor: str, page_size: int) -> str:
+    url = (
+        request.url.copy_remove_param("first")
+        .copy_remove_param("limit")
+        .copy_set_param("pageSize", str(page_size))
+        .copy_set_param("after", cursor)
+    )
     return f"{url.path}?{url.query.decode()}"
 
 
@@ -367,6 +384,7 @@ class FakeThreatZoneAPI:
         self._poll_counts: Counter[str] = Counter()
         self._heavy_route_retry_after: int | None = None
         self._quota_retry_after: int | None = None
+        self._session_service_retry_after: int | None = None
         self._forced_next: dict[str, str] = {}
         self._scenario_uuids: dict[str, str] = {}
         self._idempotency: dict[tuple[str, str], tuple[str, httpx.Response]] = {}
@@ -404,6 +422,7 @@ class FakeThreatZoneAPI:
         self._poll_counts.clear()
         self._heavy_route_retry_after = None
         self._quota_retry_after = None
+        self._session_service_retry_after = None
         self._forced_next.clear()
         self._scenario_uuids.clear()
         self._idempotency.clear()
@@ -517,8 +536,9 @@ class FakeThreatZoneAPI:
 
     @property
     def finished_url_session_uuid(self) -> str:
-        """UUID of a URL submission whose interactive browser session is ``finished``. The
-        first read seeds it."""
+        """UUID of a URL submission whose interactive browser session is ``finished``: the
+        session ended, so a stop or an extend answers 409 ``SESSION_NOT_RUNNING``. The first
+        read seeds it."""
         return self._scenario("finished_url_session", self._seed_finished_url_session, settle=False)
 
     def _scenario(self, key: str, seed: Callable[[], str], *, settle: bool = True) -> str:
@@ -572,7 +592,9 @@ class FakeThreatZoneAPI:
             self, url="https://finished-session.example.com"
         )
         submission_uuid = self._url_to_uuid[url]
-        self._states[submission_uuid].session_stop_requested_at = datetime.now(timezone.utc)
+        state = self._states[submission_uuid]
+        state.session_stop_requested_at = datetime.now(timezone.utc)
+        state.session_ended = True
         return submission_uuid
 
     def _seed_stuck_static(self) -> str:
@@ -741,17 +763,24 @@ class FakeThreatZoneAPI:
         ``reset()`` ends it."""
         self._quota_retry_after = retry_after
 
+    def mark_session_service_unavailable(self, retry_after: int = 30) -> None:
+        """Answer the session commands (dynamic extend and stop, URL session start, restart,
+        stop and extend) with 503 ``SESSION_SERVICE_UNAVAILABLE``, as a server whose session
+        service does not answer does. ``reset()`` ends it."""
+        self._session_service_retry_after = retry_after
+
     def deny_download_report(self, submission_uuid: str) -> None:
-        """Answer the raw behaviour, syscall and HTTPS capture downloads with 403, as a plan
-        without the ``downloadReport`` permission does."""
+        """Answer the raw behaviour, syscall, HTTPS capture and archive downloads with 403
+        ``PLAN_FEATURE_NOT_ALLOWED``, as a plan without the ``downloadReport`` permission
+        does."""
         state = self._states.get(submission_uuid)
         if state is None:
             raise KeyError(f"Unknown submission uuid: {submission_uuid}")
         state.download_report_allowed = False
 
     def deny_stix_report(self, submission_uuid: str) -> None:
-        """Answer the ``stix`` and ``misp`` IoC exports with 403, as a plan without the
-        ``stixReport`` permission does."""
+        """Answer the ``stix`` and ``misp`` IoC exports with 403 ``PLAN_FEATURE_NOT_ALLOWED``,
+        as a plan without the ``stixReport`` permission does."""
         state = self._states.get(submission_uuid)
         if state is None:
             raise KeyError(f"Unknown submission uuid: {submission_uuid}")
@@ -937,7 +966,7 @@ class FakeThreatZoneAPI:
             )
 
         if match.params.get("uuid") in self._deleted_uuids:
-            return _error(404, "Not Found", "Submission not found", "SUBMISSION_NOT_FOUND")
+            return _error(404, "Not Found", "Submission not found", "NOT_FOUND")
         handler = self._handlers().get(match.name)
         if handler is None:
             return _error(
@@ -1126,6 +1155,15 @@ class FakeThreatZoneAPI:
             raise _BadQueryParam("pageSize") from exc
 
     @staticmethod
+    def _host_flow_page_size(query: dict[str, list[str]]) -> int | None:
+        """Read ``pageSize``, or its silent aliases ``first`` and ``limit``."""
+        key = next((name for name in ("pageSize", "first", "limit") if name in query), "pageSize")
+        try:
+            return FakeThreatZoneAPI._int(query, key)
+        except _BadQueryParam as exc:
+            raise _BadQueryParam("pageSize") from exc
+
+    @staticmethod
     def _float(query: dict[str, list[str]], key: str) -> float | None:
         raw = FakeThreatZoneAPI._first(query, key)
         if raw is None:
@@ -1216,7 +1254,7 @@ class FakeThreatZoneAPI:
             "Bad Request",
             message or f"Invalid query parameter: {param}",
             "INVALID_QUERY_PARAM",
-            {"param": param},
+            {"field": param},
         )
 
     def _require_state(
@@ -1265,6 +1303,20 @@ class FakeThreatZoneAPI:
             "RATE_LIMIT_EXCEEDED",
             self._heavy_route_retry_after,
             limit="heavy_route",
+        )
+
+    def _session_service_check(self) -> httpx.Response | None:
+        if self._session_service_retry_after is None:
+            return None
+        return self._session_service_unavailable(self._session_service_retry_after)
+
+    def _session_service_unavailable(self, retry_after: int = 30) -> httpx.Response:
+        return self._limit_response(
+            503,
+            "Service Unavailable",
+            "The session service did not accept the command. Retry shortly.",
+            "SESSION_SERVICE_UNAVAILABLE",
+            retry_after,
         )
 
     def _quota_check(self) -> httpx.Response | None:
@@ -1383,7 +1435,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Unknown scan type: {scan_type}",
                 "INVALID_QUERY_PARAM",
-                {"param": "scan_type"},
+                {"field": "scan_type"},
             )
         items = _responses.build_metafields_for(scan_type)
         return _json_list(list(items))
@@ -1414,7 +1466,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         if page_size < 1 or page_size > 100:
             return _error(
@@ -1422,7 +1474,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 "pageSize must be between 1 and 100",
                 "INVALID_QUERY_PARAM",
-                {"param": "pageSize"},
+                {"field": "pageSize"},
             )
         if page < 1:
             return _error(
@@ -1430,7 +1482,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 "page must be >= 1",
                 "INVALID_QUERY_PARAM",
-                {"param": "page"},
+                {"field": "page"},
             )
         items = self._filtered_submissions(query)
         return _paged(
@@ -1479,19 +1531,28 @@ class FakeThreatZoneAPI:
             assert err is not None
             return err
         value = (self._json_body(request) or {}).get("value")
-        if not isinstance(value, str) or not value:
+        if (
+            not isinstance(value, str)
+            or not 1 <= len(value) <= _USER_TAG_MAX_LENGTH
+            or value in _RESERVED_TAG_VALUES
+        ):
             return _error(
-                400, "Bad Request", "The tag value must be a non-empty string.", "BAD_REQUEST"
+                400,
+                "Bad Request",
+                "value must be a string of 1 to 24 characters and not a reserved value",
+                "INVALID_REQUEST_BODY",
+                {"field": "value"},
             )
-        if value not in state.user_tags:
-            if len(state.user_tags) >= _USER_TAG_LIMIT:
-                return _error(
-                    409,
-                    "Conflict",
-                    "A submission holds at most 3 user tags.",
-                    "TAG_LIMIT_REACHED",
-                )
-            state.user_tags.append(value)
+        if len(state.user_tags) >= _USER_TAG_LIMIT:
+            return _error(
+                409,
+                "Conflict",
+                "A submission has at most 3 user tags. Remove a tag first.",
+                "TAG_LIMIT_REACHED",
+            )
+        if value in state.user_tags:
+            return _error(409, "Conflict", "This tag already exists on the submission.", "CONFLICT")
+        state.user_tags.append(value)
         return _json_payload(_responses.build_tag_list(state), status_code=201)
 
     def _handle_remove_submission_tag(
@@ -1503,7 +1564,9 @@ class FakeThreatZoneAPI:
             return err
         value = match.params["value"]
         if value not in state.user_tags:
-            return _error(404, "Not Found", "Tag not found", "NOT_FOUND")
+            return _error(
+                404, "Not Found", "The submission has no user tag with this value.", "NOT_FOUND"
+            )
         state.user_tags.remove(value)
         return _json_payload(_responses.build_tag_list(state))
 
@@ -1516,7 +1579,13 @@ class FakeThreatZoneAPI:
             return err
         private = (self._json_body(request) or {}).get("private")
         if not isinstance(private, bool):
-            return _error(400, "Bad Request", "The private flag must be a boolean.", "BAD_REQUEST")
+            return _error(
+                400,
+                "Bad Request",
+                "private must be a boolean value",
+                "INVALID_REQUEST_BODY",
+                {"field": "private"},
+            )
         state.private = private
         return _json(_responses.build_submission(state))
 
@@ -1543,7 +1612,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         scope = self._first(query, "scope") or "workspace"
         if scope not in {"workspace", "public"}:
@@ -1823,7 +1892,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         if page_size is not None and (page_size < 1 or page_size > 100):
             return _error(
@@ -1831,7 +1900,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 "pageSize must be between 1 and 100",
                 "INVALID_QUERY_PARAM",
-                {"param": "pageSize"},
+                {"field": "pageSize"},
             )
         raw_pid = self._first(query, "pid")
         pid_value: int | None = int(raw_pid) if raw_pid is not None else None
@@ -1872,7 +1941,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         try:
             ioc_query = self._ioc_query(query)
@@ -1930,7 +1999,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         return _paged(
             request,
@@ -1964,7 +2033,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: source={source}",
                 "INVALID_QUERY_PARAM",
-                {"param": "source"},
+                {"field": "source"},
             )
         try:
             page = self._int(query, "page")
@@ -2333,7 +2402,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {exc.param}",
                 "INVALID_QUERY_PARAM",
-                {"param": exc.param},
+                {"field": exc.param},
             )
         if page_size is not None and (page_size < 1 or page_size > 2000):
             return _error(
@@ -2341,7 +2410,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 "pageSize must be between 1 and 2000",
                 "INVALID_QUERY_PARAM",
-                {"param": "pageSize"},
+                {"field": "pageSize"},
             )
         return _paged(
             request, _responses.build_syscalls_response(state, page=page, page_size=page_size)
@@ -2622,11 +2691,11 @@ class FakeThreatZoneAPI:
             return limited
         query = self._query(request)
         try:
-            first = self._int(query, "first")
+            page_size = self._host_flow_page_size(query)
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
-        if first is not None and not 1 <= first <= _NETWORK_HOST_FLOW_MAX_LIMIT:
-            return self._bad_query_param("first")
+        if page_size is not None and not 1 <= page_size <= _NETWORK_HOST_FLOW_MAX_LIMIT:
+            return self._bad_query_param("pageSize")
         after = self._first(query, "after")
         offset = 0 if after is None else _responses.decode_host_flow_cursor(after)
         if offset is None:
@@ -2640,9 +2709,11 @@ class FakeThreatZoneAPI:
             _responses.build_network_host_flows(
                 state,
                 match.params["host"],
-                first=first or _NETWORK_HOST_FLOW_LIMIT,
+                first=page_size or _NETWORK_HOST_FLOW_LIMIT,
                 offset=offset,
-                next_link=lambda cursor: _next_link(request, "after", cursor),
+                next_link=lambda cursor: _host_flow_next_link(
+                    request, cursor, page_size or _NETWORK_HOST_FLOW_LIMIT
+                ),
             )
         )
 
@@ -2716,8 +2787,9 @@ class FakeThreatZoneAPI:
             return _error(
                 403,
                 "Forbidden",
-                "The workspace plan does not have the stixReport permission.",
-                "FORBIDDEN",
+                "Your plan does not include STIX and MISP exports.",
+                "PLAN_FEATURE_NOT_ALLOWED",
+                {"feature": "stixReport", "field": "format"},
             )
         types = self._text_list(query, "types")
         if types is not None and not set(types) <= _responses.IOC_EXPORT_ROW_TYPES:
@@ -2791,8 +2863,9 @@ class FakeThreatZoneAPI:
             return _error(
                 403,
                 "Forbidden",
-                "The workspace plan does not have the downloadReport permission.",
-                "FORBIDDEN",
+                "Your plan does not include the downloadReport permission.",
+                "PLAN_FEATURE_NOT_ALLOWED",
+                {"feature": "downloadReport"},
             )
         return None
 
@@ -3011,8 +3084,16 @@ class FakeThreatZoneAPI:
         if guard is not None:
             return guard
         disposition = self._first(self._query(request), "disposition")
-        dispositions = frozenset(disposition.split(",")) if disposition else None
-        return _json(_responses.build_url_analysis_indicators(state, dispositions))
+        if disposition is not None and disposition not in _URL_SCORE_DISPOSITIONS:
+            return self._bad_query_param(
+                "disposition", "disposition must be one of the indicator dispositions"
+            )
+        dispositions = frozenset({disposition}) if disposition else None
+        payload = _responses.url_analysis_indicators_payload(state, dispositions)
+        body = UrlAnalysisIndicators.model_validate(payload).model_dump(mode="json", by_alias=True)
+        if body["snapshot"] is not None:
+            body["snapshot"]["scoredAt"] = payload["snapshot"]["scoredAt"]
+        return _json_payload(body)
 
     def _handle_get_similar_url_analyses(
         self, request: httpx.Request, match: RouteMatch
@@ -3062,7 +3143,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 f"Invalid query parameter: {invalid_param}",
                 "INVALID_QUERY_PARAM",
-                {"param": invalid_param},
+                {"field": invalid_param},
             )
         snapshot = _responses.build_url_analysis_indicators(state).snapshot
         ref_available = (
@@ -3125,8 +3206,12 @@ class FakeThreatZoneAPI:
         guard = self._require_url_submission(state)
         if guard is not None:
             return guard
+        unavailable = self._session_service_check()
+        if unavailable is not None:
+            return unavailable
         state.session_started = True
         state.session_stop_requested_at = None
+        state.session_ended = False
         return _json(_responses.build_message("Interactive browser session start initiated"))
 
     def _handle_restart_url_analysis_session(
@@ -3139,9 +3224,13 @@ class FakeThreatZoneAPI:
         guard = self._require_url_submission(state)
         if guard is not None:
             return guard
+        unavailable = self._session_service_check()
+        if unavailable is not None:
+            return unavailable
         state.session_started = True
         state.session_restarts += 1
         state.session_stop_requested_at = None
+        state.session_ended = False
         return _json(_responses.build_message("Interactive browser session restart initiated"))
 
     def _handle_stop_url_analysis_session(
@@ -3154,6 +3243,9 @@ class FakeThreatZoneAPI:
         guard = self._require_url_submission(state)
         if guard is not None:
             return guard
+        unavailable = self._session_service_check()
+        if unavailable is not None:
+            return unavailable
         if not state.session_active():
             return _error(
                 404,
@@ -3161,6 +3253,8 @@ class FakeThreatZoneAPI:
                 "No interactive session exists for this submission.",
                 "SESSION_NOT_FOUND",
             )
+        if state.session_ended:
+            return self._session_conflict("SESSION_NOT_RUNNING")
         stopped_at = state.session_stop_requested_at
         already_ending = stopped_at is not None
         if stopped_at is None:
@@ -3189,8 +3283,18 @@ class FakeThreatZoneAPI:
         guard = self._require_url_submission(state)
         if guard is not None:
             return guard
-        if not state.session_active() or state.session_stop_requested_at is not None:
+        if not state.session_active():
+            return _error(
+                404,
+                "Not Found",
+                "No interactive session is recorded for this submission.",
+                "SESSION_NOT_FOUND",
+            )
+        if state.session_stop_requested_at is not None:
             return self._session_conflict("SESSION_NOT_RUNNING")
+        unavailable = self._session_service_check()
+        if unavailable is not None:
+            return unavailable
         if state.session_extensions_used >= _responses.FAKE_EXTENSIONS_MAX:
             return self._session_conflict("SESSION_EXTENSION_LIMIT_REACHED")
         state.session_extensions_used += 1
@@ -3203,8 +3307,9 @@ class FakeThreatZoneAPI:
         if err is not None or state is None:
             assert err is not None
             return err
-        if not _responses.dynamic_session_running(state):
-            return self._session_conflict("SESSION_NOT_RUNNING")
+        refused = self._dynamic_session_refusal(state)
+        if refused is not None:
+            return refused
         if state.dynamic_extensions_used >= _responses.FAKE_EXTENSIONS_MAX:
             return self._session_conflict("SESSION_EXTENSION_LIMIT_REACHED")
         state.dynamic_extensions_used += 1
@@ -3217,10 +3322,23 @@ class FakeThreatZoneAPI:
         if err is not None or state is None:
             assert err is not None
             return err
-        if not _responses.dynamic_session_running(state):
-            return self._session_conflict("SESSION_NOT_RUNNING")
+        refused = self._dynamic_session_refusal(state)
+        if refused is not None:
+            return refused
         state.dynamic_session_stopped_at = datetime.now(timezone.utc)
         return _json(_responses.build_dynamic_session_state(state))
+
+    def _dynamic_session_refusal(self, state: SubmissionState) -> httpx.Response | None:
+        """The server checks only the dynamic report status. A stopped VM whose report is
+        still ``in_progress`` reaches the sandbox, which refuses the command with a 503."""
+        if not _responses.dynamic_report_in_progress(state):
+            return self._session_conflict("SESSION_NOT_RUNNING")
+        unavailable = self._session_service_check()
+        if unavailable is not None:
+            return unavailable
+        if state.dynamic_session_stopped_at is not None:
+            return self._session_service_unavailable()
+        return None
 
     def _require_dynamic_session_state(
         self, submission_uuid: str
@@ -3283,7 +3401,7 @@ class FakeThreatZoneAPI:
                 "Bad Request",
                 "source is neither dynamic nor url_analysis",
                 "INVALID_QUERY_PARAM",
-                {"param": "source"},
+                {"field": "source"},
             )
 
         if state.has_dynamic_report:

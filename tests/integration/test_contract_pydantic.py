@@ -7,8 +7,8 @@ import pytest
 from threatzone import (
     AsyncThreatZone,
     BadRequestError,
+    ConflictError,
     NotFoundError,
-    ReportUnavailableError,
     ThreatZone,
 )
 from threatzone.testing import FakeThreatZoneAPI, scenarios
@@ -247,7 +247,7 @@ def test_ai_report_regenerate_contract(
 ) -> None:
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
-    with pytest.raises(ReportUnavailableError) as exc_info:
+    with pytest.raises(ConflictError) as exc_info:
         sync_client.regenerate_ai_report(created.uuid)
     assert exc_info.value.code == "AI_REPORT_NOT_FINALIZED"
     sync_client.wait_for_completion(created.uuid, poll_interval=0.001, timeout=5)

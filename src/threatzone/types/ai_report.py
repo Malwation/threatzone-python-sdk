@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 AiVerdict = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 AiConfidence = Literal["high", "medium", "low"] | str
-AiReportStatusFilter = Literal["completed", "stale", "failed", "skipped_quota", "in_progress"]
+AiReportStatusFilter = Literal["in_progress", "completed", "failed", "stale"]
 """AI report status of the ``ai_report_status`` filter of ``list_submissions()``."""
-AiReportStatus = AiReportStatusFilter | str
+AiReportStatus = Literal["completed", "stale", "failed", "skipped_quota", "in_progress"] | str
 AiReportListStatus = Literal["in_progress", "completed", "failed", "stale"] | str
 """AI report state on a submission list row. A newer server can send another value."""
 AiReportRegenerateStatus = Literal["queued"] | str

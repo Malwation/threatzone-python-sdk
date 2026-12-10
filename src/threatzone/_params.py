@@ -78,6 +78,7 @@ def syscall_search_params(
     failed_only: bool | None,
     apis: Sequence[str] | None,
     after_line: int | None,
+    page: int | None,
     page_size: int | None,
 ) -> dict[str, Any]:
     """Build the syscall search parameters. Unset parameters are left out."""
@@ -87,6 +88,7 @@ def syscall_search_params(
         "failedOnly": None if failed_only is None else str(failed_only).lower(),
         "apis": _join("apis", apis),
         "afterLine": after_line,
+        "page": page,
         "pageSize": page_size,
     }
     return {name: value for name, value in params.items() if value is not None}
@@ -201,6 +203,7 @@ def network_endpoint_params(
     attribution: Sequence[NetworkAttributionFilter] | None,
     sort: str | None,
     group: Sequence[str] | None,
+    page: int | None,
     page_size: int | None,
 ) -> dict[str, Any]:
     """Build the ``/network/endpoints`` parameters. Unset parameters are left out."""
@@ -209,6 +212,7 @@ def network_endpoint_params(
             "attribution": _attribution(attribution),
             "sort": sort,
             "group": _join("group", group),
+            "page": page,
             "pageSize": page_size,
         }
     )
@@ -239,9 +243,9 @@ def artifact_params(
     )
 
 
-def url_indicator_params(*, disposition: Sequence[str] | None) -> dict[str, Any]:
+def url_indicator_params(*, disposition: str | None) -> dict[str, Any]:
     """Build the ``/url-analysis/indicators`` parameters. Unset parameters are left out."""
-    return _drop_unset({"disposition": _join("disposition", disposition)})
+    return _drop_unset({"disposition": disposition})
 
 
 def _date(value: datetime | str | None) -> str | None:
@@ -257,7 +261,6 @@ def submission_list_params(
     level: Sequence[str] | None,
     type: SubmissionTypeFilter | None,
     sha256: str | None,
-    filename: str | None,
     start_date: datetime | str | None,
     end_date: datetime | str | None,
     private: bool | None,
@@ -283,7 +286,6 @@ def submission_list_params(
             "level": list(level) if level else None,
             "type": type or None,
             "sha256": sha256 or None,
-            "filename": filename or None,
             "startDate": _date(start_date),
             "endDate": _date(end_date),
             "private": private,
@@ -366,7 +368,13 @@ def network_list_params(
 
 
 def host_flow_params(
-    *, attribution: Sequence[NetworkAttributionFilter] | None, first: int | None
+    *,
+    attribution: Sequence[NetworkAttributionFilter] | None,
+    page_size: int | None,
+    after: str | None,
 ) -> dict[str, Any]:
-    """Build the ``/network/endpoints/{host}/flows`` parameters of the first page."""
-    return _drop_unset({"attribution": _attribution(attribution), "first": first})
+    """Build the ``/network/endpoints/{host}/flows`` parameters. Unset parameters are left
+    out."""
+    return _drop_unset(
+        {"attribution": _attribution(attribution), "pageSize": page_size, "after": after}
+    )

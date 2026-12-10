@@ -544,9 +544,9 @@ ArtifactTypeFilter = Literal[
     "embedded_file",
     "unknown",
     "downloaded_file",
-    "page_source",
 ]
-"""Artifact type for the ``type`` filter of ``get_artifacts()``."""
+"""Artifact type for the ``type`` filter of ``get_artifacts()``. ``page_source`` artifacts are
+not listed, so the filter does not take it."""
 
 ArtifactSourceFilter = Literal[
     "dynamic_report",

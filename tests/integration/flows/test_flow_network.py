@@ -74,8 +74,8 @@ def test_endpoint_flows_follow_the_next_link(
     assert endpoints.total == len(endpoints.items)
     c2 = endpoints.items[0]
     assert c2.alert_count == 2
-    first = sync_client.get_network_host_flows(uuid, c2.key, attribution=["sample"], first=2)
-    assert first.next is not None and "after=" in first.next
+    first = sync_client.get_network_host_flows(uuid, c2.key, attribution=["sample"], page_size=2)
+    assert first.next is not None and "after=" in first.next and "pageSize=2" in first.next
     assert sum(alert.count for alert in first.alerts) == c2.alert_count
     flows = list(
         sync_client.iter_network_host_flows(uuid, c2.key, attribution=["sample"], page_size=2)
@@ -84,7 +84,7 @@ def test_endpoint_flows_follow_the_next_link(
     assert fake_api.requests_for("get_network_host_flows") == 3
     assert sync_client.get_network_endpoints(uuid, page_size=1).truncated is True
     with pytest.raises(BadRequestError):
-        sync_client.get_network_host_flows(uuid, c2.key, first=0)
+        sync_client.get_network_host_flows(uuid, c2.key, page_size=0)
 
 
 def test_unknown_host_returns_an_empty_page(

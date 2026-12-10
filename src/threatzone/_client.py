@@ -168,6 +168,11 @@ def _iso_time(value: datetime | None) -> str | None:
     return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _scored_at_text(value: datetime | str | None) -> str | None:
+    """The ``scoredAt`` query value: a text unchanged, a datetime in the ``_iso_time`` form."""
+    return value if isinstance(value, str) else _iso_time(value)
+
+
 class BaseClient:
     """Base class with shared HTTP logic for sync and async clients."""
 

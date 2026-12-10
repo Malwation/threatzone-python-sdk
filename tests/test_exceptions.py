@@ -16,6 +16,7 @@ from threatzone._exceptions import (
     BehaviourIndexingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
+    ConflictError,
     FileTooLargeError,
     IdempotencyKeyReusedError,
     InternalServerError,
@@ -27,6 +28,7 @@ from threatzone._exceptions import (
     RateLimitError,
     ReportUnavailableError,
     ServiceUnavailableError,
+    SubmissionInProgressError,
     TagLimitReachedError,
     ThreatZoneError,
     UnprocessableEntityError,
@@ -381,20 +383,20 @@ class TestReportUnavailableError:
         assert err.required_report is None
         assert err.available_reports == []
 
-    def test_raise_for_status_409_with_non_json_body(self):
+    def test_raise_for_status_409_without_a_code_is_a_conflict(self):
         response = httpx.Response(409, content=b"plain text")
-        with pytest.raises(ReportUnavailableError) as exc_info:
+        with pytest.raises(ConflictError) as exc_info:
             raise_for_status(response)
         err = exc_info.value
+        assert type(err) is ConflictError
         assert err.status_code == 409
         assert err.code is None
-        assert err.required_report is None
 
 
 class TestBehaviourErrors:
     """Typed errors of the behaviour routes and the heavy-route limit."""
 
-    def test_409_behaviour_indexing_code_raises_plain_report_unavailable_error(self):
+    def test_409_behaviour_indexing_code_raises_conflict_error(self):
         body = {
             "statusCode": 409,
             "error": "Conflict",
@@ -402,9 +404,9 @@ class TestBehaviourErrors:
             "code": "BEHAVIOUR_INDEXING",
             "details": {"retryAfterSeconds": 60},
         }
-        with pytest.raises(ReportUnavailableError) as exc_info:
+        with pytest.raises(ConflictError) as exc_info:
             raise_for_status(httpx.Response(409, json=body))
-        assert type(exc_info.value) is ReportUnavailableError
+        assert type(exc_info.value) is ConflictError
         assert exc_info.value.code == "BEHAVIOUR_INDEXING"
 
     def test_409_other_code_keeps_report_unavailable_error(self):
@@ -701,6 +703,8 @@ EXPECTED_API_ERROR_CODES = frozenset(
         "IDEMPOTENCY_KEY_REUSED",
         "TAG_LIMIT_REACHED",
         "SESSION_EXTENSION_LIMIT_REACHED",
+        "UNPROCESSABLE_ENTITY",
+        "SERVICE_UNAVAILABLE",
     }
 )
 
@@ -787,11 +791,79 @@ class TestNewErrorMapping:
         with pytest.raises(NotFoundError):
             raise_for_status(_envelope(404, "MEDIA_NOT_FOUND", {}))
 
-    def test_api_error_codes_match_the_assumed_list_until_task_24(self) -> None:
+    def test_api_error_codes_match_the_server_union(self) -> None:
+        assert len(EXPECTED_API_ERROR_CODES) == 67
         assert set(get_args(get_args(ApiErrorCode)[0])) == EXPECTED_API_ERROR_CODES
 
 
 def test_409_tag_limit_reached() -> None:
     with pytest.raises(TagLimitReachedError) as info:
         raise_for_status(_envelope(409, "TAG_LIMIT_REACHED", {}))
+    assert isinstance(info.value, ConflictError)
     assert not isinstance(info.value, ReportUnavailableError)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "CONFLICT",
+        "RESTART_IN_PROGRESS",
+        "SESSION_NOT_RUNNING",
+        "SESSION_EXTENSION_LIMIT_REACHED",
+        "AI_REPORT_IN_PROGRESS",
+        "AI_REPORT_NOT_FINALIZED",
+        "A_FUTURE_CONFLICT",
+    ],
+)
+def test_409_that_is_not_a_report_code_is_a_conflict(code: str) -> None:
+    with pytest.raises(ConflictError) as info:
+        raise_for_status(_envelope(409, code, {}))
+    assert type(info.value) is ConflictError
+    assert (info.value.status_code, info.value.code) == (409, code)
+
+
+def test_409_idempotency_in_progress_is_not_a_conflict() -> None:
+    with pytest.raises(SubmissionInProgressError) as info:
+        raise_for_status(_envelope(409, "IDEMPOTENCY_IN_PROGRESS", {}))
+    assert not isinstance(info.value, ConflictError)
+
+
+def test_report_unavailable_is_not_a_conflict() -> None:
+    with pytest.raises(ReportUnavailableError) as info:
+        raise_for_status(_envelope(409, "STATIC_REPORT_UNAVAILABLE", {}))
+    assert not isinstance(info.value, ConflictError)
+
+
+def test_conflict_error_is_exported_from_the_package() -> None:
+    import threatzone
+
+    assert threatzone.ConflictError is ConflictError
+    assert "ConflictError" in threatzone.__all__
+
+
+def test_403_plan_feature_reads_the_field() -> None:
+    response = _envelope(
+        403, "PLAN_FEATURE_NOT_ALLOWED", {"feature": "private", "field": "private"}
+    )
+    with pytest.raises(PlanFeatureNotAllowedError) as info:
+        raise_for_status(response)
+    assert (info.value.feature, info.value.field) == ("private", "private")
+
+
+def test_403_plan_feature_without_a_field_has_none() -> None:
+    with pytest.raises(PlanFeatureNotAllowedError) as info:
+        raise_for_status(_envelope(403, "PLAN_FEATURE_NOT_ALLOWED", {"feature": "pdfReport"}))
+    assert info.value.field is None
+
+
+def test_404_reads_the_field_and_the_missing_values() -> None:
+    response = _envelope(404, "NOT_FOUND", {"field": "parts", "missing": ["raw-eve", 3]})
+    with pytest.raises(NotFoundError) as info:
+        raise_for_status(response)
+    assert (info.value.field, info.value.missing) == ("parts", ["raw-eve"])
+
+
+def test_404_without_details_has_no_field_and_no_missing_values() -> None:
+    with pytest.raises(NotFoundError) as info:
+        raise_for_status(_envelope(404, "NOT_FOUND", {}))
+    assert (info.value.field, info.value.missing) == (None, [])

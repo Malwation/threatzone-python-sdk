@@ -505,7 +505,7 @@ class TestYaraConfigsArtifacts:
     def test_artifact_filters_are_closed(self) -> None:
         assert str not in get_args(ArtifactTypeFilter)
         assert str not in get_args(ArtifactAnalysisStatusFilter)
-        assert "page_source" in get_args(ArtifactTypeFilter)
+        assert "page_source" not in get_args(ArtifactTypeFilter)
 
     def test_artifact_new_fields(self) -> None:
         artifact = Artifact.model_validate(
@@ -978,20 +978,19 @@ class TestUrlAnalysis:
             get_args(UrlScoreIndicatorDisposition)[0]
         )
         uuid = fake_api.url_uuid
-        result = sync_client.get_url_analysis_indicators(uuid, disposition=["no_match"])
+        result = sync_client.get_url_analysis_indicators(uuid, disposition="no_match")
         assert fake_api.last_request.url.params["disposition"] == "no_match"
         assert result.snapshot is not None and result.snapshot.indicators == []
-        both = sync_client.get_url_analysis_indicators(
-            uuid, disposition=["contributing", "other_url"]
-        )
-        assert fake_api.last_request.url.params["disposition"] == "contributing,other_url"
-        assert both.snapshot is not None and len(both.snapshot.indicators) == 2
+        one = sync_client.get_url_analysis_indicators(uuid, disposition="contributing")
+        assert fake_api.last_request.url.params["disposition"] == "contributing"
+        assert one.snapshot is not None and one.snapshot.indicators
+        assert {i.disposition for i in one.snapshot.indicators} == {"contributing"}
 
     async def test_async_disposition_filter(
         self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
     ) -> None:
         result = await async_client.get_url_analysis_indicators(
-            fake_api.url_uuid, disposition=["contributing"]
+            fake_api.url_uuid, disposition="contributing"
         )
         assert fake_api.last_request.url.params["disposition"] == "contributing"
         assert result.snapshot is not None
@@ -1865,7 +1864,7 @@ class TestAdditive:
         assert get_args(SubmissionScopeFilter) == ("workspace", "public", "all")
         assert get_args(ReportTypeFilter) == ("dynamic", "static", "cdr", "url_analysis")
         assert "completed" in get_args(ReportStatusFilter)
-        assert "skipped_quota" in get_args(AiReportStatusFilter)
+        assert "skipped_quota" not in get_args(AiReportStatusFilter)
         assert hints["scope"].annotation == "SubmissionScopeFilter | None"
         assert hints["report_type"].annotation == "ReportTypeFilter | None"
         assert hints["report_status"].annotation == "ReportStatusFilter | None"
@@ -1879,13 +1878,7 @@ class TestAdditive:
             "clean_up",
             "completed",
         )
-        assert get_args(AiReportStatusFilter) == (
-            "completed",
-            "stale",
-            "failed",
-            "skipped_quota",
-            "in_progress",
-        )
+        assert get_args(AiReportStatusFilter) == ("in_progress", "completed", "failed", "stale")
 
     @pytest.mark.parametrize("client_class", [ThreatZone, AsyncThreatZone])
     def test_metrics_keywords_are_the_list_filters(self, client_class: type) -> None:

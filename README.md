@@ -266,8 +266,8 @@ Session control:
 - `stop_url_analysis_session(uuid)` ends the running session now. The browser report is
   built from what the browser collected so far. The result is a `UrlAnalysisSessionStop`:
   `already_ending` is `True` when the session was already ending. `session.stop_requested_at`
-  then holds the request time. A session that has not reached its browser yet raises
-  `ReportUnavailableError` with `code == "SESSION_NOT_RUNNING"`.
+  then holds the request time. A session that has not reached its browser yet, or has
+  ended, raises `ConflictError` with `code == "SESSION_NOT_RUNNING"`.
 - None of these calls consumes daily submission quota.
 - `session.queue_reason` tells why a `queued` session waits: `"workspace_queue"` (the
   workspace is at its concurrent-session capacity; `queue_position` holds the place) or
@@ -310,7 +310,7 @@ if explanation.snapshot is not None:
                     indicator.id,
                     ref.id,
                     revision=explanation.snapshot.revision,
-                    scored_at=explanation.snapshot.scored_at,
+                    scored_at=explanation.snapshot.scored_at_text,
                 )
                 print(evidence.text)  # pretty-printed JSON, 8192 characters or fewer
 
@@ -319,14 +319,16 @@ print(tls.manifest_hash, tls.data)
 ```
 
 - `get_url_analysis_indicators(uuid, *, disposition=None)` returns `state` (`"available"`,
-  `"pending"` or `"unavailable"`) and the `snapshot`. `disposition=["contributing"]` keeps
-  only the indicators with these dispositions. `unavailable_reason` is `"legacy"`,
+  `"pending"` or `"unavailable"`) and the `snapshot`. `disposition="contributing"` keeps
+  only the indicators with this disposition; the server takes one value. `unavailable_reason`
+  is `"legacy"`,
   `"size_limit"` or `"scoring_error"`. Indicator `title` and `reason` are display text that
   can change; use `id` and `source` in automation. `snapshot.aggregation` holds
   `high_score`, `heuristic_score` and `exempt_score`.
 - `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, revision=None,
-  scored_at=None)` returns one evidence item. `scored_at` is a `datetime`; the SDK sends it in
-  UTC with milliseconds. When `revision` or `scored_at` is `None`, the SDK
+  scored_at=None)` returns one evidence item. Pass `snapshot.scored_at_text` as `scored_at`:
+  the server compares the text character by character, and the SDK sends a text unchanged. A
+  `datetime` is sent in UTC with milliseconds. When `revision` or `scored_at` is `None`, the SDK
   reads the explanation first and uses the snapshot values. `state` is `"unavailable"` when
   the selector is not current: read the explanation again. An unknown indicator or reference
   raises `NotFoundError` (`URL_SCORE_EVIDENCE_NOT_FOUND`).
@@ -442,7 +444,8 @@ Errors:
   example `{"host": ..., "reason": ..., "hop": 0}`.
 - `FileTooLargeError`: the file is larger than the plan file size limit. `max_bytes` gives
   the limit.
-- `PermissionDeniedError`: the plan has no `urlDownload` permission.
+- `PlanFeatureNotAllowedError` (`PLAN_FEATURE_NOT_ALLOWED`, a `PermissionDeniedError`): the
+  plan has no `urlDownload` permission.
 - `RateLimitError` (`URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED`): the workspace already has the
   maximum number of `mode="return"` downloads in progress. Wait `retry_after` seconds.
 - `ServiceUnavailableError` (`URL_EGRESS_UNAVAILABLE`): the server cannot read its egress
@@ -546,21 +549,30 @@ for technique in client.get_mitre_techniques(uuid).items or []:
     print(technique.technique_id, technique.name, technique.tactic_ids, technique.indicator_ids)
 ```
 
+`get_iocs()` sets:
+
+| Set | Request | Items |
+|---|---|---|
+| Report set (default) | `get_iocs(uuid)` | One item per IoC row in the `ioc` tier without a label. `total` equals `OverviewSummary.ioc_count`. |
+| Every stored value | `get_iocs(uuid, tier="all", group="value")` | One item per stored type and value, strings tier included. |
+| Export set | `get_iocs(uuid, group="file", exported=True)` | The rows of the IoC exports (`download_iocs()`). |
+
 `get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
 
 | Parameter or field | Value | Meaning |
 |---|---|---|
-| `tier` | `ioc` | The indicators. This is the report set. |
+| `tier` | `ioc` (default) | Indicators. |
 | `tier` | `strings` | Values that only strings found in the files of the submission hold. |
-| `tier` | `all` | Both tiers. Each item carries its `tier`. |
+| `tier` | `all` | Both tiers, each item with its `tier`. |
+| `group` | `file` (default) | One item per IoC row. A file is one item of `type` `file`. |
 | `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
-| `group` | `file` | One item per IoC row. A file is one item of type `file` with its SHA-256 as `value`. This is the report set. |
-| `labelled` | `exclude` | Leaves out the values that the analysis stored with a label. |
+| `labelled` | `exclude` (default) | Leaves out labelled values. `IoCsResponse.labelled_count` counts them. |
 | `labelled` | `include` | Lists labelled values too. |
-| `labelled` | `only` | Lists only labelled values. `IoCsResponse.labelled_count` is their number. |
-| `binding` | `exact` | How the network evidence ties the value to the sample. Network values only. |
-| `binding` | `actor` | Same field as `exact`. Network values only. |
-| `binding` | `inferred` | Same field as `exact`. Network values only. |
+| `labelled` | `only` | Lists only labelled values. |
+| `binding` (item field) | `exact` | The network evidence joins the process's own record. |
+| `binding` (item field) | `actor` | The network evidence names the process by its endpoint or name, without that proof. |
+| `binding` (item field) | `inferred` | The network evidence comes from another connection of the process. |
+| `binding` (item field) | `None` | The value has no network evidence. |
 
 `ArtifactJob.error_code` is a fixed code (`JOB_FAILED`, `JOB_DEAD_LETTERED`, `JOB_SKIPPED`).
 The API never returns the platform error text. `Artifact.download_link` is the path of the
@@ -763,7 +775,7 @@ with client.download_html_report(uuid) as download:
 
 # The exported IoC rows as one file: csv, text, stix or misp.
 # stix and misp need the stixReport plan permission; without it the call raises
-# PermissionDeniedError. The values are not masked.
+# PlanFeatureNotAllowedError (feature "stixReport"). The values are not masked.
 with client.download_iocs(uuid, format="csv") as download:
     download.save("iocs.csv")
 # The filters of the IoC table of the web UI.
@@ -780,7 +792,7 @@ elif report.status == "failed" and report.error is not None:
     print(f"AI report failed: {report.error.code}")
 
 # Queue a new AI report (submitter or workspace admin, final score, uses one quota unit).
-# 409 raises ReportUnavailableError (AI_REPORT_NOT_FINALIZED / AI_REPORT_IN_PROGRESS);
+# 409 raises ConflictError (AI_REPORT_NOT_FINALIZED / AI_REPORT_IN_PROGRESS);
 # a used daily quota raises RateLimitError with retry_after.
 queued = client.regenerate_ai_report(uuid)  # AiReportRegenerateResult, status == "queued"
 
@@ -853,7 +865,10 @@ except NotFoundError:
 ```
 
 - A submission holds at most 3 user tags. The fourth raises `TagLimitReachedError`
-  (`409 TAG_LIMIT_REACHED`). Both tag calls return `ListEnvelope[Tag]` with every tag.
+  (`409 TAG_LIMIT_REACHED`), a subclass of `ConflictError`. A tag that the submission already
+  has raises `ConflictError` (`409 CONFLICT`). A tag value has 1 to 24 characters; another
+  value raises `BadRequestError` (`INVALID_REQUEST_BODY`, `field == "value"`). Both tag calls
+  return `ListEnvelope[Tag]` with every tag. A user tag has `type == "user"`.
 - `set_submission_private(uuid, private)` returns the `Submission`. A plan without private
   submissions raises `PlanFeatureNotAllowedError`.
 - The SDK sends a `DELETE` again after a timeout. When the first call deleted the submission,
@@ -869,9 +884,13 @@ print(f"{state.extensions_used} of {state.extensions_max} extensions used")
 print(f"{state.remaining_seconds} s left, until {state.expires_at}")
 ```
 
-- A session that is not running raises `ReportUnavailableError` with
+- A session that is not running raises `ConflictError` with
   `code == "SESSION_NOT_RUNNING"`. An extend past `extensions_max` raises it with
-  `code == "SESSION_EXTENSION_LIMIT_REACHED"`.
+  `code == "SESSION_EXTENSION_LIMIT_REACHED"`. `extend_url_analysis_session()` on a submission
+  without a session raises `NotFoundError` (`SESSION_NOT_FOUND`).
+- When the session service does not answer, the session calls raise `ServiceUnavailableError`
+  (`SESSION_SERVICE_UNAVAILABLE`). A second `stop_dynamic_session()` while the dynamic report
+  is still in progress can raise it too, when the sandbox refuses the stop.
 - An extend call that times out can still have used an extension. Read `extensions_used` from
   `get_dynamic_session()` or `get_url_analysis_session()` before you call again.
 
@@ -927,9 +946,11 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 413 | `FileTooLargeError` | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. `.max_bytes`. |
 | 401 | `AuthenticationError` | `UNAUTHORIZED`: missing or invalid API key. |
 | 402 | `PaymentRequiredError` | `WORKSPACE_INACTIVE`: the workspace is not active. Renew the plan or contact the workspace owner. |
-| 403 | `PermissionDeniedError` | `FORBIDDEN` (plan permission or module missing), `PLAN_API_ACCESS_DENIED` (the plan has no API access; a retry does not help), `LICENSE_INVALID`. |
-| 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND` and other route codes. |
-| 409 | `ReportUnavailableError` | Required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
+| 403 | `PermissionDeniedError` | `FORBIDDEN` (the workspace has no access to the module, or the caller does not own the submission), `PLAN_API_ACCESS_DENIED` (the plan has no API access; a retry does not help), `LICENSE_INVALID`. |
+| 403 | `PlanFeatureNotAllowedError` | `PLAN_FEATURE_NOT_ALLOWED`: the plan does not include a permission or a requested option. Subclass of `PermissionDeniedError`. `.feature`, `.field`. |
+| 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND`, `SESSION_NOT_FOUND` and other route codes. `.field`, `.missing`. |
+| 409 | `ReportUnavailableError` | `*_REPORT_UNAVAILABLE`: required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
+| 409 | `ConflictError` | Any other `409`, for example `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`. `TagLimitReachedError` (`TAG_LIMIT_REACHED`) is a subclass. |
 | 413 | `BehaviourTooLargeError` | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. `.size_bytes`, `.max_bytes`, `.download_route`. |
 | 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
 | 502 | `BehaviourUnreadableError` | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not valid. Subclass of `InternalServerError`. |
@@ -988,8 +1009,10 @@ Available scenarios: `seed_malicious_pe`, `seed_benign_document`, `seed_cdr_docu
 `seed_private_cross_workspace`.
 
 Switches for error paths: `fake.rate_limit_heavy_routes(retry_after=60)` makes the heavy routes
-return 429 `RATE_LIMIT_EXCEEDED`, and `fake.mark_quota_unavailable(retry_after=30)` makes the
-create routes return 503 `QUOTA_UNAVAILABLE`. `fake.reset()` ends both.
+return 429 `RATE_LIMIT_EXCEEDED`, `fake.mark_quota_unavailable(retry_after=30)` makes the
+create routes return 503 `QUOTA_UNAVAILABLE`, and `fake.mark_session_service_unavailable()`
+makes the session commands return 503 `SESSION_SERVICE_UNAVAILABLE`. `fake.reset()` ends all
+three.
 
 Every list route of the fake returns the list envelope. Helpers for list tests:
 

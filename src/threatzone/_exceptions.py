@@ -70,9 +70,10 @@ class PaymentRequiredError(APIError):
 class PermissionDeniedError(APIError):
     """Raised when access is denied (HTTP 403).
 
-    ``code`` is ``FORBIDDEN`` for a missing plan permission or module,
-    ``PLAN_API_ACCESS_DENIED`` when the plan has no API access (a retry does not help),
-    or ``LICENSE_INVALID``.
+    ``code`` is ``FORBIDDEN`` when the workspace has no access to the module or the caller
+    does not own the submission, ``PLAN_API_ACCESS_DENIED`` when the plan has no API access
+    (a retry does not help), or ``LICENSE_INVALID``. A missing plan permission raises the
+    subclass ``PlanFeatureNotAllowedError`` (``PLAN_FEATURE_NOT_ALLOWED``).
     """
 
 
@@ -83,6 +84,9 @@ class PlanFeatureNotAllowedError(PermissionDeniedError):
     Attributes:
         feature: The feature that the plan lacks (``details.feature``), or ``None`` when the
             server does not send it.
+        field: The request field that asked for the feature (``details.field``), for example
+            ``private`` or ``metafields.timeout``. ``None`` when a plan permission of the route
+            is missing.
     """
 
     @property
@@ -90,9 +94,34 @@ class PlanFeatureNotAllowedError(PermissionDeniedError):
         value = _details(self.body).get("feature")
         return value if isinstance(value, str) else None
 
+    @property
+    def field(self) -> str | None:
+        value = _details(self.body).get("field")
+        return value if isinstance(value, str) else None
+
 
 class NotFoundError(APIError):
-    """Raised when the requested resource is not found (HTTP 404)."""
+    """Raised when the requested resource is not found (HTTP 404).
+
+    Attributes:
+        field: The request field that named the missing resource (``details.field``), for
+            example ``parts`` on ``download_archive()``. ``None`` when the server does not send
+            it.
+        missing: The requested values that do not exist (``details.missing``), for example the
+            archive parts that the run did not store. Empty when the server does not send it.
+    """
+
+    @property
+    def field(self) -> str | None:
+        value = _details(self.body).get("field")
+        return value if isinstance(value, str) else None
+
+    @property
+    def missing(self) -> list[str]:
+        value = _details(self.body).get("missing")
+        if not isinstance(value, list):
+            return []
+        return [item for item in value if isinstance(item, str)]
 
 
 class BadRequestError(APIError):
@@ -273,7 +302,19 @@ class SubmissionInProgressError(ReportUnavailableError):
     """
 
 
-class TagLimitReachedError(APIError):
+class ConflictError(APIError):
+    """Raised for a ``409`` that is not about a missing report.
+
+    ``code`` tells the cause, for example ``CONFLICT`` (the tag is already on the
+    submission), ``RESTART_IN_PROGRESS``, ``SESSION_NOT_RUNNING``,
+    ``SESSION_EXTENSION_LIMIT_REACHED``, ``AI_REPORT_IN_PROGRESS`` or
+    ``AI_REPORT_NOT_FINALIZED``. A report that is not available raises
+    ``ReportUnavailableError``, and a running ``idempotency_key`` raises
+    ``SubmissionInProgressError``.
+    """
+
+
+class TagLimitReachedError(ConflictError):
     """Raised when a submission already has the most user tags (HTTP 409).
 
     The server answers ``409 TAG_LIMIT_REACHED`` when ``add_submission_tag()`` would add a
@@ -688,6 +729,10 @@ def raise_for_status(response: httpx.Response) -> None:
             )
         if code == "IDEMPOTENCY_IN_PROGRESS":
             raise SubmissionInProgressError(
+                message, status_code=status_code, response=response, body=body, code=code
+            )
+        if code is None or not code.endswith("_REPORT_UNAVAILABLE"):
+            raise ConflictError(
                 message, status_code=status_code, response=response, body=body, code=code
             )
         raise ReportUnavailableError(

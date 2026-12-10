@@ -47,13 +47,13 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `HttpRequest.id` is `str | None`. A connection attempt (`answered` is `False`) has no ID.
 - `NetworkThreat.severity` is `ThreatSeverity | None`. It is `None` when the alert has no priority.
 - `FakeThreatZoneAPI.register_sample(network_threats=...)` takes the severities `high`, `medium`, `low` and `info` and the lower-case application protocols `http`, `tls` and `dns`.
-- `get_url_analysis_indicator_evidence()` keyword `job_id` is now `revision` and is sent as `revision`. When `revision` or `scored_at` is `None`, the SDK reads `UrlScoreExplanation.revision` and `scored_at` from `get_url_analysis_indicators()`.
+- `get_url_analysis_indicator_evidence()` keyword `job_id` is now `revision` and is sent as `revision`. When `revision` or `scored_at` is `None`, the SDK reads `UrlScoreExplanation.revision` and `scored_at_text` from `get_url_analysis_indicators()`.
 - `UrlScoreAggregation.high_points`, `heuristic_points` and `exempt_points` are now `high_score`, `heuristic_score` and `exempt_score` (wire names `highScore`, `heuristicScore`, `exemptScore`).
 - `UrlScoreReputationCredit.nominal_points` is now `nominal_score` (wire name `nominalScore`).
 - `UrlAnalysisResponse.risk_level` is now `risk_band` (`UrlAnalysisRiskBand`: `minimal`, `low`, `medium`, `high`), and `privacy_risk_level` is now `privacy_risk_band` (`UrlAnalysisPrivacyRiskBand`: `low`, `medium`, `high`, `critical`). The values are lower case.
 - `UrlAnalysisResponse.pages` is now `sitemap_urls` (wire name `sitemapUrls`).
 - `UrlAnalysisSslCertificate` and `UrlAnalysisNavigationSslCertificate` `renewed_at` and `expires_at` are now `valid_from` and `valid_to` (`datetime | None`, wire names `validFrom` and `validTo`). In 1.4.0 the report certificate held Unix seconds and the hop certificate held ISO text.
-- `UrlAnalysisThreatOverviewItem.source` and `UrlAnalysisThreatDetailItem.source` hold a snake source ID (for example `threatfox_domain`), not a display name.
+- `UrlAnalysisThreatOverviewItem.source`, `UrlAnalysisThreatDetailItem.source` and `UrlAnalysisIntelDetection.source` hold a snake source ID (for example `threatfox_domain`), not a display name.
 - `UrlAnalysisIntelDetection.severity` is now `level` (`ThreatLevel | str`).
 - `UrlAnalysisSession.session_config` is now `metafields` (`MetafieldMap`), keyed by the create-request option key (`timeout`, `device_preset`, `network_config`, ...). `deviceProfileId` has no replacement.
 - `UrlAnalysisResponse.metafields` is a `MetafieldMap` (`{key: MetafieldEntry}`), not a dict of raw values. It is `{}` when the run has no options.
@@ -70,7 +70,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `StaticScanResponse.analysis_time` (display text) is now `analysis_time_seconds` (`float | None`, wire name `analysisTimeSeconds`).
 - `CdrResponse.elapsed_time` (display text) is now `elapsed_seconds` (`float | None`, wire name `elapsedSeconds`).
 - These times are now `datetime | None` (ISO 8601 UTC on the wire), not Unix milliseconds or text: `FileHistory.last_received_at`, `DynamicSession.expires_at`, `UrlAnalysisSession` `started_at`, `recording_started_at`, `ready_at`, `expires_at`, `finished_at` and `stop_requested_at`, `UrlAnalysisSessionStop.expires_at`, `UrlAnalysisBrowserSection.updated_at`, `UrlScoreExplanation.scored_at` and `NetworkConfigListItem` `created_at` and `updated_at`.
-- `get_url_analysis_indicator_evidence()` keyword `scored_at` is a `datetime`. The SDK sends it in UTC with milliseconds, for example `2026-11-12T09:30:00.000Z`.
+- `get_url_analysis_indicator_evidence()` keyword `scored_at` is a `datetime` or a text. The server compares the text character by character, so pass `UrlScoreExplanation.scored_at_text`: the SDK sends a text unchanged. A `datetime` is sent in UTC with milliseconds, for example `2026-11-12T09:30:00.000Z`.
 - `SignatureCheckResult.artifact` is now `artifact_id` (wire name `artifactId`), and `SignatureCheckResult.data` is the typed `SignatureCheckData`, not a dict.
 - `BehaviourExit.status` is `BehaviourExitStatus` (`succeeded`, `failed`, `signalled`, `unknown`). `Indicator.outcome` is `IndicatorOutcome` (`observed`, `returned`, `succeeded`, `threw`, `failed`, `unknown`).
 - `FileInfo.mimetype`, `SubmissionListItem.mimetype` and `UrlDownloadSubmission.mimetype` are now `mime_type` (wire name `mimeType`).
@@ -119,13 +119,24 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `ModuleInfo.module_name` is `csi`, `cdr` or `unknown` (the module record is missing), in lower case.
 - These fields are now `str | None`: `Hashes.md5`, `sha1` and `sha256`, `EmlAnalysisHeaders.message_id`, `subject`, `date` and `from_email`, `EmlAnalysisAttachment.filename`, `extension` and `mime_type`, `EmlAnalysisQrResult.data` and `filename`, and `StringItem.from_source`. A `null` from the server reads as `None`. `EmlAnalysisAttachment.hash` reads a `null` as `{}`.
 - `UrlAnalysisThreatAnalysis.blacklist` is `bool | None`: `True` when any checked URL is on at least two blacklist feeds.
+- A `409` that is not a report-unavailable code raises `ConflictError`, not `ReportUnavailableError`: `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`, a `409` without a code, and a new code. `ReportUnavailableError` is for the `*_REPORT_UNAVAILABLE` codes. `TagLimitReachedError` (a `ConflictError`) and `SubmissionInProgressError` do not change.
+- `get_network_host_flows()` keyword `first` is now `page_size` and is sent as `pageSize`.
+- A plan refusal of a create option (`private`, a metafield value or the `environment`) raises `PlanFeatureNotAllowedError` (`403 PLAN_FEATURE_NOT_ALLOWED`; `field` names the option), not `BadRequestError`.
+- A file larger than the plan file size limit raises `FileTooLargeError` (`413 FILE_TOO_LARGE`), not `BadRequestError`, on `create_sandbox_submission()`, `create_static_submission()`, `create_cdr_submission()` and `analyze_artifact()`.
+- `create_cdr_submission()` with an email container raises `UnprocessableEntityError` (`422 UNSUPPORTED_FILE_TYPE`), not `BadRequestError`.
+- `restart_url_analysis()` raises `ConflictError` (`409 RESTART_IN_PROGRESS`, not `BadRequestError`) while the URL analysis runs, `ReportUnavailableError` (`409 URL_ANALYSIS_REPORT_UNAVAILABLE`, not `NotFoundError`) for a submission without a URL analysis report, and `ServiceUnavailableError` (`503 DISPATCH_FAILED`, not `BadRequestError`) when the server cannot start the run.
+- `get_url_analysis_session()` on a file submission raises `ReportUnavailableError` (`409 URL_ANALYSIS_REPORT_UNAVAILABLE`). It does not return a session with `state` `unavailable`.
+- A missing plan permission raises `PlanFeatureNotAllowedError` (`403 PLAN_FEATURE_NOT_ALLOWED`; `feature` names the permission), not `PermissionDeniedError` with `code` `FORBIDDEN`. `PlanFeatureNotAllowedError` is a `PermissionDeniedError`. The calls are `download_sample()`, `download_artifact()`, `download_html_report()`, `download_stix_report()`, `download_iocs()`, `download_pdf_report()`, `get_pdf_report_status()`, `download_https_pcap()`, `download_behaviour()`, `download_syscalls()`, `get_ai_report()`, `regenerate_ai_report()`, `create_url_download_submission()` and `download_url()`.
+- `create_url_submission()` and `create_open_in_browser_submission()` take only the metafield keys that `get_metafields("url_analysis")` and `get_metafields("open_in_browser")` list. `dynamic_mimetype_check` and every other common metafield raise `BadRequestError` (`400 UNKNOWN_METAFIELD`); they are not stored.
 
 ### Added
 
-- `PlanFeatureNotAllowedError` (`403 PLAN_FEATURE_NOT_ALLOWED`, subclass of `PermissionDeniedError`) with `feature` (`details.feature`).
+- `PlanFeatureNotAllowedError` (`403 PLAN_FEATURE_NOT_ALLOWED`, subclass of `PermissionDeniedError`) with `feature` (`details.feature`) and `field` (`details.field`, the request field that asked for the feature, or `None`).
+- `ConflictError` (HTTP 409, subclass of `APIError`) for a `409` that is not about a missing report. `code` tells the cause.
+- `NotFoundError.field` (`details.field`) and `NotFoundError.missing` (`details.missing`, a list of strings, empty when absent). `download_archive()` raises `NotFoundError` with `field` `parts` and the missing parts.
 - `BadRequestError.allowed` (`details.allowed`), the values that the failed field accepts.
 - `RateLimitError.limit` and `ServiceUnavailableError.limit` (`details.limit`, type `ErrorLimit`): `monthly_api`, `heavy_route`, `daily_submissions`, `concurrent_submissions` or `url_download_concurrency`.
-- `ApiErrorCode` adds the codes of the new API: `INVALID_REQUEST_BODY`, `INVALID_METAFIELD`, `UNKNOWN_METAFIELD`, `INVALID_ENVIRONMENT`, `ENTRYPOINT_NOT_FOUND`, `UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`, `DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED` and the codes that the 1.4.0 list missed.
+- `ApiErrorCode` holds the 67 codes of the API. It adds `INVALID_REQUEST_BODY`, `INVALID_METAFIELD`, `UNKNOWN_METAFIELD`, `INVALID_ENVIRONMENT`, `ENTRYPOINT_NOT_FOUND`, `UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`, `DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `UNPROCESSABLE_ENTITY`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE`, `GATEWAY_TIMEOUT`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED`, `ARCHIVE_PASSWORD_INCORRECT`, `ARCHIVE_EXTRACTION_FAILED`, `ARTIFACT_NOT_ANALYZABLE`, `FILE_TOO_LARGE`, `URL_TARGET_NOT_ALLOWED`, `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE`, `URL_FETCH_TIMEOUT`, `URL_FETCH_FAILED`, `URL_EGRESS_UNAVAILABLE` and `URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED`.
 - `IoCsResponse.labelled_count`, the number of labelled values.
 - `extend_dynamic_session(uuid)`, `stop_dynamic_session(uuid)` and `extend_url_analysis_session(uuid)` return `SessionState` (`state`, `expires_at`, `remaining_seconds`, `extensions_used`, `extensions_max`). The calls send no `Idempotency-Key` and are not retried.
 - `IoCReason.ref` (`IoCReasonRef`: `yara_rule`, `artifact_id`, `pid`, `family`, `alert_count`) and `IoC.network_refs` (`IoCNetworkRef`: `protocol`, `endpoint_key`, `connection_id`, `request_id`).
@@ -136,7 +147,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `Artifact.dump_origins` (`ArtifactDumpOrigin`: `process`, `offset_start`, `offset_end`, `dumped_at`) on `memory_dump` artifacts. `Artifact.analysis_reason` is `AUTO_ANALYSIS_LIMIT` when the automatic analysis limit of the submission was full.
 - `get_artifact(uuid, artifact_id)` on both clients (`GET /submissions/{uuid}/artifacts/{artifact_id}`). An unknown ID raises `NotFoundError` (`ARTIFACT_NOT_FOUND`).
 - `artifact_index(uuid, refresh=False)` on both clients: every artifact of a submission by `id`, read once and kept on the client. Use it to join the artifact IDs of YARA rules, IoCs, the kill chain and configurations.
-- `type` and `analysis_status` parameters on `get_artifacts()` and `iter_artifacts()`, sent as `type` and `analysisStatus` (comma-separated). `ArtifactTypeFilter` and `ArtifactAnalysisStatusFilter` are their closed types.
+- `type` and `analysis_status` parameters on `get_artifacts()` and `iter_artifacts()`, sent as `type` and `analysisStatus` (comma-separated). `ArtifactTypeFilter` (every `ArtifactType` value except `page_source`, which the list does not show) and `ArtifactAnalysisStatusFilter` are their closed types.
 - `FakeThreatZoneAPI` serves `GET /submissions/{uuid}/artifacts/{artifact_id}`, the YARA `level` filter and the artifact `type` and `analysisStatus` filters.
 - `NetworkThreat.priority`, the Suricata priority of the rule (`1` to `4`).
 - `ip_version` (`4` or `6`) on `Connection`, `NetworkThreat`, `NetworkHostFlow`, `NetworkSubmissionOnlyAlertRow` and `ProcessNetworkItem`.
@@ -159,7 +170,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`) on `Submission` and `SubmissionListItem` (list and SHA-256 search rows). `finalized` and `finalized_at` on `Submission`.
 - `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
 - `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
-- `disposition` parameter on `get_url_analysis_indicators()` (`Sequence[UrlScoreIndicatorDispositionFilter]`, sent comma-separated).
+- `disposition` parameter on `get_url_analysis_indicators()`: one `UrlScoreIndicatorDispositionFilter` value. The server takes one value.
 - `UrlScoreExplanation.revision`, the revision of the explanation (32 hex characters).
 - `source_label` on `UrlAnalysisThreatOverviewItem`, `UrlAnalysisThreatDetailItem` and `UrlAnalysisIntelDetection`: the display name of the source.
 - `MetafieldEntry` (`value`, `label`, `source`) and `MetafieldMap` (`dict[str, MetafieldEntry]`).
@@ -180,7 +191,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `NetworkConfigListItem.type` and `protocol`, `ProcessEventItem.type` and `mode`, `PlanInfo.subs_time`, `ModuleInfo.module_name`, `Tag.type` and `StaticScanResponse.level` are typed as `Literal[...] | str`. `Tag.type` is `TagType` (`user`, `unknown`, `informative`, `benign`, `suspicious`, `malicious`, `general`): the source and tone of the tag, not a level.
 - Typed static-scan models: `StaticScanResponse.pe` (`exe`, `dotnet`), `.elf`, `.office`, `.pdf` and `.apk` return `StaticScanPe`, `StaticScanElf`, `StaticScanOffice`, `StaticScanPdf` and `StaticScanApk`, or `None` for another format. The keys of other formats stay in `.model_extra`.
 - `get_submission_metrics()` on both clients (`GET /submissions/metrics`) returns `SubmissionMetrics` (`total`, `levels`). It takes the filters of `list_submissions()` without `page`, `page_size`, `sort` and `order`.
-- `scope`, `report_type`, `report_status`, `environment`, `ai_report_status`, `search`, `min_score` and `max_score` parameters on `list_submissions()` and `iter_submissions()`, sent as `scope`, `reportType`, `reportStatus`, `environment`, `aiReportStatus`, `search`, `minScore` and `maxScore`. `SubmissionScopeFilter`, `ReportTypeFilter`, `ReportStatusFilter` and `AiReportStatusFilter` are their closed types.
+- `scope`, `report_type`, `report_status`, `environment`, `ai_report_status`, `search`, `min_score` and `max_score` parameters on `list_submissions()` and `iter_submissions()`, sent as `scope`, `reportType`, `reportStatus`, `environment`, `aiReportStatus`, `search`, `minScore` and `maxScore`. `SubmissionScopeFilter`, `ReportTypeFilter`, `ReportStatusFilter` and `AiReportStatusFilter` (`in_progress`, `completed`, `failed` or `stale`; the response type `AiReportStatus` also has `skipped_quota`) are their closed types.
 - `get_typed_credentials(uuid, page_size=None, skip=None)` and `iter_typed_credentials()` on both clients (`GET /submissions/{uuid}/network/typed-credentials`, query `pageSize` and `skip`) return `TypedCredential` rows: the sends of the fake Human Simulation identity to another site. `NetworkSummary.typed_credential_count` counts them.
 - `get_similar_url_analyses(uuid, page_size=None)` on both clients (`GET /submissions/{uuid}/url-analysis/similar`) returns `ListEnvelope[SimilarUrlAnalysis]`. It sends `pageSize` only when set; the server default is 20 and the maximum is 50.
 - `download_archive(uuid, parts=...)` on both clients (`GET /submissions/{uuid}/download/archive`) streams a ZIP archive with the raw files that `parts` names. `ArchivePart` is `raw-report`, `raw-eve` or `raw-network`.
@@ -194,11 +205,15 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `DynamicSession.remaining_seconds` (whole seconds left at the time of the response), `extensions_used` and `extensions_max`.
 - `EmlAnalysis.authentication` (`EmlAuthentication`: `spf`, `dkim`, `dmarc`), `links` (`EmlLink`: `url`, `text`) and `sender_domain`, and `EmlAnalysisAttachment.artifact_id`.
 - `StringObservable.artifact_id` and `StringObservable.offset`.
-- `add_submission_tag()`, `remove_submission_tag()`, `set_submission_private()` and `delete_submission()` on both clients (`POST` and `DELETE /submissions/{uuid}/tags`, `PATCH` and `DELETE /submissions/{uuid}`). The tag methods return `ListEnvelope[Tag]`. `delete_submission()` returns `None`.
-- `TagLimitReachedError` (`409 TAG_LIMIT_REACHED`, subclass of `APIError`): a submission holds at most 3 user tags.
+- `add_submission_tag()`, `remove_submission_tag()`, `set_submission_private()` and `delete_submission()` on both clients (`POST /submissions/{uuid}/tags`, `DELETE /submissions/{uuid}/tags/{value}`, and `PATCH` and `DELETE /submissions/{uuid}`). The tag methods return `ListEnvelope[Tag]`. `delete_submission()` returns `None`.
+- `TagLimitReachedError` (`409 TAG_LIMIT_REACHED`, subclass of `ConflictError`): a submission holds at most 3 user tags. A tag that the submission already has raises `ConflictError` (`409 CONFLICT`).
 - `FakeThreatZoneAPI` serves `GET /submissions/metrics`, `GET /submissions/{uuid}/network/typed-credentials`, `GET /submissions/{uuid}/url-analysis/similar` and `GET /submissions/{uuid}/download/archive`, and sends the new response fields.
 - `DevicePresetOption.accessible`: `True` when the plan of the caller can select the preset.
 - Open types of response values in `threatzone.types`: `AiReportListStatus` (`SubmissionAiReportBrief.status`: `in_progress`, `completed`, `failed`, `stale`), `AiReportRegenerateStatus`, `TagType`, `LevelReason` (the 24 codes of `level_reasons` on `Submission`, `SubmissionListItem` and `OverviewSummary`), `IndicatorSource` (`Indicator.source`), `EnvironmentArchitecture` and `EnvironmentFormat` (`EnvironmentOption.architecture`, `formats` and `default_for`), `MediaKind` (`MediaFile.kind`: `video`, `screenshot`, `interaction`, `page`, `linked_visit`), `SignatureVerificationStatus`, `UrlAnalystActionKind`, `UrlDownloadCapturedBy` (`UrlAnalysisDownloadedFile.captured_by`) and `SimilarUrlDimension` (`SimilarUrlAnalysis.matched_dimensions`).
+- `metafields` parameter on `create_static_submission()` and `create_cdr_submission()`, sent as the form field `metafields`. It takes the same values as `create_sandbox_submission(metafields=...)`.
+- `page` parameter on `get_network_endpoints()` and `search_syscalls()`, sent as `page`.
+- `UrlScoreExplanation.scored_at_text`: `scoredAt` exactly as the server sent it.
+- `FakeThreatZoneAPI.mark_session_service_unavailable(retry_after=30)`: the session commands answer `503 SESSION_SERVICE_UNAVAILABLE` until `reset()`.
 
 ### Changed
 
@@ -213,6 +228,20 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `UrlScoreVerdict` and `UrlScoreIndicatorLevel` list the five levels `unknown`, `informative`, `benign`, `suspicious` and `malicious`.
 - `MetafieldOption.default` and the option `value` accept a `float`.
 - `FakeThreatZoneAPI` sends no `finalized` or `finalizedAt` on list and SHA-256 search rows.
+- The `configurations` parameter of `create_sandbox_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and `create_url_download_submission()` is a `Mapping[str, str | int | None]`: `sessionDurationSeconds` is an `int` and `networkConfig` can be `None`.
+- `download_pcap()` needs the `downloadReport` plan permission. Without it the call raises `PlanFeatureNotAllowedError`.
+- `get_iocs()` and `iter_iocs()` without `tier` and `group` return the report set (`tier="ioc"`, `group="file"`), not every stored value. Pass `tier="all"` and `group="value"` for every stored value.
+- A `benign` level filter of `list_submissions()` matches only the rows that an analyst set or that an older analysis stored. Filter `informative` to get the rows that `benign` matched in 1.4.0.
+- The keys of the static-scan EML objects in `StaticScanResponse.model_extra` are camelCase, for example `smtpMailfrom`, `clientIp`, `signatureExpired`, `expiryDate`, `fromDomain`, `spfAligned`, `dkimAligned`, `messageId`, `fromEmail`, `toEmails`, `mimeTypeShort` and `contentType`.
+- The static-scan embedded files of Office, PDF, RTF and EML files and the EML attachments send `sizeBytes`, not `size`. `StaticScanEmbeddedFile.size_bytes` reads it.
+- The `MetafieldOption` values and `default` of `trace_profile`, `region_preset` and `device_preset` are option slugs (for example `heavy`, `tr`, `desktop`), not database IDs.
+- `Tag` lists no `config_extracted` or `blazekit` system tag.
+- `OverviewSummary.artifact_count` and `SubmissionIndicatorsRollup.artifact_count` count with the rule of `get_artifacts()`: the dynamic artifacts of an older or uncommitted analysis attempt do not count.
+- The server sends every documented key. A value that is not set is `null`, which the SDK reads as `None`.
+- `FakeThreatZoneAPI` writes a user tag with `type` `user`. It answers a bad tag value or `private` flag with `400 INVALID_REQUEST_BODY` and `details.field`, a tag that the submission already has with `409 CONFLICT`, and a deleted submission with `404 NOT_FOUND`, not `SUBMISSION_NOT_FOUND`.
+- `FakeThreatZoneAPI` names the failed query parameter in `details.field`, not `details.param`. It answers a missing `downloadReport` or `stixReport` permission with `403 PLAN_FEATURE_NOT_ALLOWED` and `details.feature`, not `403 FORBIDDEN`.
+- `FakeThreatZoneAPI` reads the host flow page size from `pageSize` (`first` and `limit` are aliases) and sends `pageSize` and `after` in `next`. It answers more than one `disposition` value with `400 INVALID_QUERY_PARAM` and sends the stored `scoredAt` text.
+- `FakeThreatZoneAPI` answers the session commands with the server codes: `409 SESSION_NOT_RUNNING` when the dynamic report is not in progress, `503 SESSION_SERVICE_UNAVAILABLE` for a second dynamic stop (the server answers so when the sandbox refuses the stop), `404 SESSION_NOT_FOUND` for a URL extend without a session, and `409 SESSION_NOT_RUNNING` for a URL stop of the ended session of `finished_url_session_uuid`.
 
 ### Removed
 
@@ -228,7 +257,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `list_envelope` on `ThreatZone`, `AsyncThreatZone` and `ClientConfig`. The SDK no longer sends `envelope=1`; every list route returns the envelope.
 - `TotalCountList`. The SDK no longer reads the `X-Total-Count` header.
 - `limit` and `total_pages` on every list model. Use `page_size` and `next`.
-- `NetworkHostFlowsPageInfo`, `NetworkHostFlows.page_info` and the `after` parameter of `get_network_host_flows()`. Use `NetworkHostFlows.next` or `iter_network_host_flows()`.
+- `NetworkHostFlowsPageInfo` and `NetworkHostFlows.page_info`. Use `NetworkHostFlows.next` or `iter_network_host_flows()`.
 - `VerdictTier`. Use `level` (`ThreatLevel | str`).
 - `ScoreContributor.indicator_id`. There is no replacement.
 - `ScoreBreakdown.deciding_layer` and `ScoreLayer`. There is no replacement.
@@ -275,12 +304,14 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `create_url_submission()` keyword `safe_browsing`. The server ignores `safeBrowsing`: every URL analysis starts the interactive browser session. Poll `get_url_analysis_session(uuid)` for the viewer link.
 - `create_open_in_browser_submission()` keyword `auto_select_environment`. The server ignores `autoSelectEnvironment` on this route; it uses the `open_in_browser` OS of the plan unless you pass `environment`.
 - `get_annotations()`, `pin_evidence()`, `unpin_evidence()` and `set_note()` on both clients, and the `Annotations`, `AnnotationPin`, `AnnotationNote` and `AnnotationPinKind` types. The API removed the `/submissions/{uuid}/annotations` routes. The fake API no longer serves them.
-- The `409 BEHAVIOUR_INDEXING` branch of the error mapper. A `409` with this code raises `ReportUnavailableError`. `BehaviourIndexingError` stays as the base class of `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`). The fake behaviour index routes answer `503 BEHAVIOUR_INDEX_BUILDING` with `retryAfterSeconds` 90, not `409 BEHAVIOUR_INDEXING`.
+- The `409 BEHAVIOUR_INDEXING` branch of the error mapper. A `409` with this code raises `ConflictError`. `BehaviourIndexingError` stays as the base class of `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`). The fake behaviour index routes answer `503 BEHAVIOUR_INDEX_BUILDING` with `retryAfterSeconds` 90, not `409 BEHAVIOUR_INDEXING`.
 - `open_in_browser` from the closed part of `ReportType`.
 - `ReportStatus.metafield_values` and `ReportStatus.metafield_value_labels`. Read `ReportStatus.metafields`: each entry has `value` and `label`.
 - `MetafieldValue`, the value type of `ReportStatus.metafield_values`. There is no replacement alias; `MetafieldEntry.value` holds the value.
 - `ReportStatus.execution_duration_seconds`. Call `requested_analysis_seconds(submission)`.
 - `MediaFile.content_type`. The API does not send it.
+- `list_submissions()` keyword `filename`. Use `search`: the server reads `filename` as `search`.
+- `StaticScanResponse.metafields` and `CdrResponse.metafields`. The server always sent `null`.
 
 ## [1.4.0] - 2026-11-28
 

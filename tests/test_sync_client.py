@@ -35,6 +35,7 @@ from threatzone._exceptions import (
     BehaviourIndexBuildingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
+    ConflictError,
     ConnectionError,
     FileTooLargeError,
     InternalServerError,
@@ -649,7 +650,6 @@ class TestQuerySubmissions:
                 level=["malicious", "suspicious"],
                 type="file",
                 sha256="abc",
-                filename="evil.exe",
                 start_date="2024-01-01",
                 end_date="2024-01-31",
                 private=True,
@@ -659,7 +659,6 @@ class TestQuerySubmissions:
         assert params["level"] == ["malicious", "suspicious"]
         assert params["type"] == "file"
         assert params["sha256"] == "abc"
-        assert params["filename"] == "evil.exe"
         assert params["startDate"] == "2024-01-01"
         assert params["endDate"] == "2024-01-31"
         assert params["private"] is True
@@ -2554,7 +2553,7 @@ class TestRegenerateAiReport:
         with (
             ctx,
             ThreatZone(api_key=api_key) as client,
-            pytest.raises(ReportUnavailableError) as exc_info,
+            pytest.raises(ConflictError) as exc_info,
         ):
             client.regenerate_ai_report("sub-789")
         assert exc_info.value.code == code
@@ -2641,7 +2640,7 @@ class TestStixAndPdfReports:
     def test_download_pdf_report_without_wait_raises_on_409(self, api_key: str) -> None:
         body = {"message": "Please wait for the analysis to finish.", "code": "CONFLICT"}
         ctx, _ = _patched_stream(_make_response(409, body))
-        with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(ReportUnavailableError):
+        with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(ConflictError):
             client.download_pdf_report("sub-789", wait=False)
 
     def test_download_pdf_report_polls_the_status_until_ready(self, api_key: str) -> None:
@@ -2744,11 +2743,11 @@ class TestUrlSessionConflict:
         with (
             ctx,
             ThreatZone(api_key=api_key) as client,
-            pytest.raises(ReportUnavailableError) as exc_info,
+            pytest.raises(ConflictError) as exc_info,
         ):
             client.stop_url_analysis_session(submission_uuid)
+        assert type(exc_info.value) is ConflictError
         assert exc_info.value.code == "SESSION_NOT_RUNNING"
-        assert exc_info.value.required_report is None
 
     def test_stop_url_analysis_session_404_without_a_session(
         self, api_key: str, submission_uuid: str
@@ -2929,23 +2928,23 @@ class TestNetworkEndpoints:
                 "sub-789",
                 "fe80::1%eth0",
                 attribution=["sample"],
-                first=20,
+                page_size=20,
             )
         assert _call_url(mock).endswith(
             "/submissions/sub-789/network/endpoints/fe80%3A%3A1%25eth0/flows"
         )
-        assert _call_params(mock) == {"attribution": "sample", "first": 20}
+        assert _call_params(mock) == {"attribution": "sample", "pageSize": 20}
 
     def test_host_flows_400(self, api_key: str) -> None:
         body = {
             "statusCode": 400,
             "error": "Bad Request",
-            "message": "first must not be less than 1",
+            "message": "pageSize must not be less than 1",
             "code": "INVALID_QUERY_PARAM",
         }
         ctx, _ = _patched_client(_make_response(400, body))
         with ctx, ThreatZone(api_key=api_key) as client, pytest.raises(BadRequestError):
-            client.get_network_host_flows("sub-789", "c2.example.com", first=0)
+            client.get_network_host_flows("sub-789", "c2.example.com", page_size=0)
 
 
 def _call_json(mock: MagicMock) -> Any:
@@ -3620,7 +3619,7 @@ CALLS: dict[str, SyncCall] = {
     "search_syscalls": lambda r: r.client.search_syscalls(r.uuid, search="NtCreateFile"),
     "get_iocs": lambda r: r.client.get_iocs(r.uuid, types=["domain"]),
     "iter_iocs": lambda r: list(r.client.iter_iocs(r.uuid, types=["domain"])),
-    "list_submissions": lambda r: r.client.list_submissions(filename="a.exe"),
+    "list_submissions": lambda r: r.client.list_submissions(search="a.exe"),
 }
 
 CANONICAL_PATHS: list[tuple[str, str]] = [
@@ -3644,7 +3643,7 @@ QUERY_RENAMES: list[tuple[str, str, str]] = [
     ("search_syscalls", "search", "NtCreateFile"),
     ("get_iocs", "types", "domain"),
     ("iter_iocs", "types", "domain"),
-    ("list_submissions", "filename", "a.exe"),
+    ("list_submissions", "search", "a.exe"),
 ]
 
 RENAMED_QUERY_KEYWORDS: list[tuple[str, str, str]] = [
