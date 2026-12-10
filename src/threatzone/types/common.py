@@ -180,7 +180,7 @@ class CursorEnvelopeFields(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    total: int | None = None
+    total: int | None
     """``None``: the server does not count the rows of a cursor list."""
     page: int
     """1-based page number along the chain of ``next`` links."""

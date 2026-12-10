@@ -613,7 +613,7 @@ class ThreatZone:
         *,
         private: bool = False,
         metafields: dict[str, Any] | list[dict[str, Any]] | None = None,
-        configurations: dict[str, Any] | None = None,
+        configurations: Mapping[str, str | int | None] | None = None,
         idempotency_key: str | None = None,
     ) -> SubmissionCreated:
         """

@@ -661,7 +661,7 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
     hash_values: dict[str, str] = {}
     for seed in state.iocs:
         ioc_type = seed.type.lower()
-        if group == "file" and ioc_type in _HASH_IOC_TYPES:
+        if group in (None, "file") and ioc_type in _HASH_IOC_TYPES:
             hash_values.setdefault(ioc_type, seed.value)
             continue
         item = _ioc_row(state, ioc_type, seed.value)

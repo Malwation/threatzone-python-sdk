@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.0] - <API release date>
 
-SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does not parse older API releases, and SDK 1.4.0 does not parse this API release. Upgrade the SDK and the server on the same day.
+SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not parse older API releases, and SDK 1.4.0 does not parse this API release. Upgrade the SDK and the server on the same day.
 
 ### Breaking
 
@@ -167,6 +167,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `SubmissionListItem` carries `score`, `level_reasons`, `family`, `families`, `config_extracted`, `config_count`, `updated_at`, `hashes` and `ai_report` (`SubmissionAiReportBrief`: `status`, `level`, `confidence`).
 - `family` (repeatable) and `config_extracted` parameters on `list_submissions()` and `iter_submissions()`.
 - `FakeThreatZoneAPI.coper_octo_uuid`: one Android APK with two configurations, Coper and Octo.
+- `FakeThreatZoneAPI.running_dynamic_uuid`, `running_url_session_uuid` and `finished_url_session_uuid`: lazy scenarios for the session extend and stop commands (a running dynamic report, a running URL session and an ended URL session).
 - `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`) on `Submission` and `SubmissionListItem` (list and SHA-256 search rows). `finalized` and `finalized_at` on `Submission`.
 - `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
 - `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
@@ -228,7 +229,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `UrlScoreVerdict` and `UrlScoreIndicatorLevel` list the five levels `unknown`, `informative`, `benign`, `suspicious` and `malicious`.
 - `MetafieldOption.default` and the option `value` accept a `float`.
 - `FakeThreatZoneAPI` sends no `finalized` or `finalizedAt` on list and SHA-256 search rows.
-- The `configurations` parameter of `create_sandbox_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and `create_url_download_submission()` is a `Mapping[str, str | int | None]`: `sessionDurationSeconds` is an `int` and `networkConfig` can be `None`.
+- The `configurations` parameter of `create_sandbox_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()`, `create_url_download_submission()` and `create_url_submission()` is a `Mapping[str, str | int | None]`: `sessionDurationSeconds` is an `int` and `networkConfig` can be `None`.
 - `download_pcap()` needs the `downloadReport` plan permission. Without it the call raises `PlanFeatureNotAllowedError`.
 - `get_iocs()` and `iter_iocs()` without `tier` and `group` return the report set (`tier="ioc"`, `group="file"`), not every stored value. Pass `tier="all"` and `group="value"` for every stored value.
 - A `benign` level filter of `list_submissions()` matches only the rows that an analyst set or that an older analysis stored. Filter `informative` to get the rows that `benign` matched in 1.4.0.

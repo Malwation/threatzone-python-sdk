@@ -362,6 +362,30 @@ class TestIoCs:
         page = sync_client.get_iocs(fake_api.default_uuid)
         assert page.labelled_count == 0
 
+    def test_fake_default_is_the_report_set(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        default = sync_client.get_iocs(fake_api.default_uuid)
+        explicit = sync_client.get_iocs(fake_api.default_uuid, tier="ioc", group="file")
+        assert default.items == explicit.items
+        types = [item.type for item in default.items]
+        assert "file" in types and "sha256" not in types
+
+    def test_fake_group_value_lists_every_hash(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        page = sync_client.get_iocs(fake_api.default_uuid, tier="all", group="value")
+        types = [item.type for item in page.items]
+        assert "sha256" in types and "file" not in types
+
+    async def test_async_fake_default_is_the_report_set(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        default = await async_client.get_iocs(fake_api.default_uuid)
+        explicit = await async_client.get_iocs(fake_api.default_uuid, tier="ioc", group="file")
+        assert default.items == explicit.items
+        assert "file" in [item.type for item in default.items]
+
     def test_new_filters_are_sent(
         self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
     ) -> None:
