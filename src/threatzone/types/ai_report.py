@@ -12,9 +12,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AiVerdict = Literal["malicious", "suspicious", "benign", "inconclusive"] | str
+AiVerdict = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 AiConfidence = Literal["high", "medium", "low"] | str
+AiReportStatusFilter = Literal["in_progress", "completed", "failed", "stale"]
+"""AI report status of the ``ai_report_status`` filter of ``list_submissions()``."""
 AiReportStatus = Literal["completed", "stale", "failed", "skipped_quota", "in_progress"] | str
+AiReportListStatus = Literal["in_progress", "completed", "failed", "stale"] | str
+"""AI report state on a submission list row. A newer server can send another value."""
+AiReportRegenerateStatus = Literal["queued"] | str
 AiReportPendingStatus = Literal["in_progress", "waiting_for_analysis", "queued"] | str
 AiReportProgressStage = Literal["collecting", "screenshots", "writing"] | str
 AiReportQueueReason = Literal["finalized", "regenerate", "stale_refresh"] | str
@@ -115,7 +120,9 @@ class AiReportSummary(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    verdict: AiVerdict | None = None
+    level: AiVerdict | None = None
+    """Level that the AI analyst assigned. An AI ``benign`` verdict is ``informative``.
+    ``unknown`` when the analyst could not decide."""
     confidence: AiConfidence | None = None
     text: str | None = None
     engine_verdict: str | None = Field(default=None, alias="engineVerdict")
@@ -314,7 +321,7 @@ class AiReportError(BaseModel):
 class AiReport(BaseModel):
     """AI analyst report of a submission (HTTP 200).
 
-    ``report``, ``verdict``, ``confidence``, ``agrees_with_engine``, ``family``,
+    ``report``, ``level``, ``confidence``, ``agrees_with_engine``, ``family``,
     and ``family_status`` are set only when ``status`` is ``completed`` or
     ``stale``. ``error`` is set only when ``status`` is ``failed``.
     ``analysis_finalized`` is ``True`` when the analysis score is final;
@@ -324,14 +331,9 @@ class AiReport(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     status: AiReportStatus
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release.",
-    )
-    """Deprecated: the internal id of a URL analysis job. No route takes it. Removed from the
-    API in its next release."""
-    verdict: AiVerdict | None = None
+    level: AiVerdict | None = None
+    """Level that the AI analyst assigned. An AI ``benign`` verdict is ``informative``.
+    ``unknown`` when the analyst could not decide. ``None`` when the report has no content."""
     confidence: AiConfidence | None = None
     agrees_with_engine: bool | None = Field(default=None, alias="agreesWithEngine")
     family: str | None = None
@@ -353,17 +355,10 @@ class AiReportPending(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     status: AiReportPendingStatus
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release.",
-    )
-    """Deprecated: the internal id of the URL analysis job of an ``in_progress`` report. No
-    route takes it. Removed from the API in its next release."""
     stage: AiReportProgressStage | None = None
 
 
-class AiReportRegenerateResult(AiReportPending):
+class AiReportRegenerateResult(BaseModel):
     """Answer of ``POST /submissions/{uuid}/ai-report/regenerate`` (HTTP 202).
 
     ``status`` is ``queued``. A second request in the next 10 minutes returns
@@ -371,4 +366,7 @@ class AiReportRegenerateResult(AiReportPending):
     ``get_ai_report()`` for the result.
     """
 
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: AiReportRegenerateStatus
     message: str | None = None

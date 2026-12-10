@@ -1,4 +1,7 @@
 {
  "items": [],
- "total": 0
+ "total": 0,
+ "page": 1,
+ "pageSize": 0,
+ "next": null
 }

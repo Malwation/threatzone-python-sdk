@@ -3,7 +3,7 @@
     {
       "id": "507f1f77bcf86cd799439015",
       "filename": "dropped_payload.dll",
-      "size": 245760,
+      "sizeBytes": 245760,
       "type": "file_dump",
       "source": "dynamic_report",
       "hashes": {
@@ -21,13 +21,19 @@
       "downloadLink": "/public-api/submissions/a1b2c3d4-e5f6-7890-abcd-ef1234567890/download/artifact/507f1f77bcf86cd799439015",
       "writer": {
         "guestPath": "C:\\ProgramData\\MS-Office\\MS-Office.exe",
-        "pid": 3940,
-        "processName": "setup.exe"
-      }
+        "process": {
+          "pid": 3940,
+          "pidGen": null,
+          "name": "setup.exe",
+          "image": null,
+          "cwd": null
+        }
+      },
+      "dumpOrigins": []
     }
   ],
   "total": 18,
   "page": 1,
-  "limit": 18,
-  "totalPages": 1
+  "pageSize": 18,
+  "next": null
 }

@@ -37,32 +37,17 @@ the analysis found: the behaviour verdict and its summary, the run notes, the ke
 and the IoCs.
 
 ```python
-import time
 from pathlib import Path
 
 from threatzone import (
     AnalysisTimeoutError,
-    BadRequestError,
     ReportUnavailableError,
     ThreatZone,
 )
-from threatzone.types import IoC, Submission
-
-def wait_for_final(client: ThreatZone, uuid: str, timeout: float = 900) -> Submission:
-    deadline = time.monotonic() + timeout
-    submission = client.wait_for_completion(uuid, timeout=timeout, poll_interval=10)
-    # finalized is None on older servers; the deadline also ends the wait.
-    while submission.finalized is False and time.monotonic() < deadline:
-        time.sleep(10)
-        submission = client.get_submission(uuid)
-    return submission
+from threatzone.types import IoC
 
 def get_indicator_iocs(client: ThreatZone, uuid: str) -> list[IoC]:
-    try:
-        return client.get_iocs(uuid, tier="ioc", limit=100).items
-    except BadRequestError:
-        # Servers before IoC tiers reject tier; every row they return is an indicator.
-        return client.get_iocs(uuid, limit=100).items
+    return list(client.iter_iocs(uuid, tier="ioc"))
 
 def submit_and_wait(sample: Path) -> None:
     with ThreatZone() as client:
@@ -74,11 +59,12 @@ def submit_and_wait(sample: Path) -> None:
         print(f"Created submission {created.uuid}")
 
         try:
-            final = wait_for_final(client, created.uuid)
+            final = client.wait_for_completion(created.uuid, poll_interval=10)
         except AnalysisTimeoutError as exc:
             print(f"Still running after {exc.elapsed:.0f}s. UUID={exc.uuid}")
             return
 
+        print(f"Lifecycle: {final.lifecycle}")
         print(f"Verdict: {final.level} ({final.score}/100)")
 
         try:
@@ -87,12 +73,12 @@ def submit_and_wait(sample: Path) -> None:
         except ReportUnavailableError:
             print("No dynamic report for this submission.")
         else:
-            print(f"Behaviour verdict: {verdict.tier} ({verdict.score}/100)")
+            print(f"Behaviour verdict: {verdict.level} ({verdict.score}/100)")
             print(verdict.summary)
             for note in run.run_notes:
                 print(f"Run note: {note.text}")
 
-        rows = client.get_indicators(created.uuid, limit=100).items
+        rows = list(client.iter_indicators(created.uuid))
         for row in [row for row in rows if row.in_verdict_chain]:
             print(f"[{row.level} {row.score:g}] {row.name} {', '.join(row.attack_codes)}")
             print(f"  {row.description}")
@@ -103,21 +89,46 @@ def submit_and_wait(sample: Path) -> None:
 submit_and_wait(Path("./sample.exe"))
 ```
 
+`get_iocs()` sets:
+
+| Set | Request | Items |
+|---|---|---|
+| Report set (default) | `get_iocs(uuid)` | One item per IoC row in the `ioc` tier without a label. `total` equals `OverviewSummary.ioc_count`. |
+| Every stored value | `get_iocs(uuid, tier="all", group="value")` | One item per stored type and value, strings tier included. |
+| Export set | `get_iocs(uuid, group="file", exported=True)` | The rows of the IoC exports (`download_iocs()`). |
+
+`get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
+
+| Parameter or field | Value | Meaning |
+|---|---|---|
+| `tier` | `ioc` (default) | Indicators. |
+| `tier` | `strings` | Values that only strings found in the files of the submission hold. |
+| `tier` | `all` | Both tiers, each item with its `tier`. |
+| `group` | `file` (default) | One item per IoC row. A file is one item of `type` `file`. |
+| `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
+| `labelled` | `exclude` (default) | Leaves out labelled values. `IoCsResponse.labelled_count` counts them. |
+| `labelled` | `include` | Lists labelled values too. |
+| `labelled` | `only` | Lists only labelled values. |
+| `binding` (item field) | `exact` | The network evidence joins the process's own record. |
+| `binding` (item field) | `actor` | The network evidence names the process by its endpoint or name, without that proof. |
+| `binding` (item field) | `inferred` | The network evidence comes from another connection of the process. |
+| `binding` (item field) | `None` | The value has no network evidence. |
+
 **Notes.**
 
-- `wait_for_completion()` polls `GET /submissions/:uuid` and checks
-  `submission.is_complete()`, which returns `True` only when **every** report has reached
-  `completed` or `error`. Later analysis jobs, for example of the dropped files, can still
-  add indicators, IoCs and artifacts and change the score. Wait for
-  `submission.finalized` before you read them.
+- `wait_for_completion()` polls `GET /submissions/:uuid` until
+  `submission.is_complete()` is `True`: `finalized` is `True`, or `lifecycle` is `done` or
+  `failed`. Then the score, the indicators, the IoCs and the artifacts are final. A
+  `failed` submission is returned, not raised; read `final.lifecycle`.
+- The default deadline is the requested analysis time of the dynamic report plus 600
+  seconds, or 600 seconds when the submission has no dynamic report. Pass `timeout=` to set
+  your own deadline.
 - `final.level` and `final.score` are the submission verdict: static analysis, YARA and the
   behaviour run together. `get_verdict()` describes the behaviour run alone, so the two can
   differ.
 - Show the `text` of a run note. `note.code` is a stable code for automation.
 - `in_verdict_chain` marks the detections that decided the verdict. `tier="ioc"` leaves out
-  the values that only strings found in the files hold; those are never exported. Servers
-  before the release that adds IoC tiers reject `tier` with `BadRequestError`, so
-  `get_indicator_iocs()` then reads the list without it.
+  the values that only strings found in the files hold; those are never exported.
 - Use `create_static_submission()` for static-only analysis, `create_cdr_submission()` for
   CDR sanitization, and `create_open_in_browser_submission(url=...)` for
   URL + browser dynamic analysis.
@@ -155,7 +166,7 @@ def analyse_url(url: str) -> None:
 
         if report.ssl_certificate is not None:
             print(f"TLS issuer: {report.ssl_certificate.issuer}")
-            print(f"TLS valid until: {report.ssl_certificate.expires_at}")
+            print(f"TLS valid until: {report.ssl_certificate.valid_to}")
 
         for dns in report.dns_records:
             print(f"DNS {dns.type}: {', '.join(dns.records)}")
@@ -163,7 +174,9 @@ def analyse_url(url: str) -> None:
         for item in report.downloaded_files:
             print(f"Download:  {item.filename} ({item.state}, artifact {item.artifact_id})")
 
-        if report.threat_analysis is not None and report.threat_analysis.blacklist:
+        if report.threat_analysis is not None and any(
+            node.blacklist for node in report.threat_analysis.url_results
+        ):
             print("URL appears on at least one blacklist.")
 
 analyse_url("https://example-phish.test/login")
@@ -171,8 +184,8 @@ analyse_url("https://example-phish.test/login")
 
 **Interactive session and scoring.**
 
-Pass `safe_browsing=True` to run an interactive browser session alongside the analysis.
-Poll `get_url_analysis_session()` for the viewer link, then read the scored report.
+Every URL analysis starts an interactive browser session. Poll `get_url_analysis_session()`
+for the viewer link, then read the scored report.
 
 ```python
 presets = client.get_device_presets()
@@ -181,8 +194,7 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     url,
     private=True,
-    safe_browsing=True,
-    metafields={"timeout": 240, "device_preset": mobile.id},
+    metafields={"timeout": 240, "device_preset": mobile.value},
     configurations={"networkConfig": "<network-config-id>"},
 )
 
@@ -195,12 +207,12 @@ if session.vnc_available:
 client.wait_for_completion(created.uuid, timeout=300)
 report = client.get_url_analysis(created.uuid)
 
-print(f"Score:   {report.threat_score} ({report.risk_level})")
-print(f"Privacy: {report.privacy_score} ({report.privacy_risk_level})")
+print(f"Score:   {report.threat_score} ({report.risk_band})")
+print(f"Privacy: {report.privacy_score} ({report.privacy_risk_band})")
 if report.impersonation_target is not None:
     print(f"Brand:   {report.impersonation_target.brand_name}")
 for hit in report.intel_detections:
-    print(f"Intel:   {hit.source} {hit.severity}")
+    print(f"Intel:   {hit.source} {hit.level}")
 
 for item in client.list_media_files(created.uuid, source="url_analysis"):
     print(item.id, item.kind)
@@ -236,32 +248,18 @@ from threatzone import ThreatZone
 
 def dump_malicious_indicators(submission_uuid: str) -> None:
     with ThreatZone() as client:
-        page = 1
-        while True:
-            response = client.get_indicators(
-                submission_uuid,
-                level="malicious",
-                page=page,
-                limit=100,
-            )
-            if not response.items:
-                break
+        for indicator in client.iter_indicators(submission_uuid, level="malicious"):
+            attack = ", ".join(indicator.attack_codes) or "-"
+            pids = ", ".join(str(pid) for pid in indicator.pids) or "-"
+            print(f"[{indicator.score:>3}] {indicator.name}")
+            print(f"    category: {indicator.category}")
+            print(f"    attack:   {attack}")
+            print(f"    pids:     {pids}")
 
-            for indicator in response.items:
-                attack = ", ".join(indicator.attack_codes) or "-"
-                pids = ", ".join(str(pid) for pid in indicator.pids) or "-"
-                print(f"[{indicator.score:>3}] {indicator.name}")
-                print(f"    category: {indicator.category}")
-                print(f"    attack:   {attack}")
-                print(f"    pids:     {pids}")
-
-            if len(response.items) < 100:
-                break
-            page += 1
-
-        print(f"Rollup: {response.levels.malicious} malicious, "
-              f"{response.levels.suspicious} suspicious, "
-              f"{response.levels.benign} benign")
+        levels = client.get_indicators(submission_uuid, level="malicious", page_size=1).levels
+        print(f"Rollup: {levels.malicious} malicious, "
+              f"{levels.suspicious} suspicious, "
+              f"{levels.benign} benign")
 
 dump_malicious_indicators("00000000-0000-0000-0000-000000000000")
 ```
@@ -294,7 +292,7 @@ def download_artifacts(submission_uuid: str, target_dir: Path) -> None:
         print(f"Found {response.total} artifacts.")
 
         for artifact in response.items:
-            out = target_dir / f"{artifact.hashes.sha256}_{artifact.filename}"
+            out = target_dir / f"{artifact.hashes.sha256 or artifact.id}_{artifact.filename}"
             with client.download_artifact(submission_uuid, artifact.id) as download:
                 download.save(out)
             print(f"  [{artifact.type:<18}] {artifact.filename} -> {out}")
@@ -307,8 +305,7 @@ download_artifacts(
 
 **Notes.**
 
-- `artifact.hashes.sha256` is the canonical SHA-256 &mdash; the legacy flat
-  `artifact.sha256` field is gone.
+- `artifact.hashes.sha256` is the SHA-256 of the artifact, or `None` when it was not computed; the file name then uses `artifact.id`.
 - `DownloadResponse` is a context manager; always use `with` so the underlying HTTP stream
   is closed on every path, including exceptions.
 - Very large artifacts stream in 64KB chunks (no buffering in memory). Use
@@ -327,11 +324,12 @@ from threatzone import ThreatZone
 def find_by_sha256(sha256: str) -> None:
     with ThreatZone() as client:
         matches = client.search_by_sha256(sha256)
-        if not matches:
+        if not matches.items:
             print(f"No submissions found for {sha256}.")
             return
 
-        for submission in matches:
+        print(f"{matches.total} submissions, first page:")
+        for submission in matches.items:
             print(f"{submission.uuid}  level={submission.level}  "
                   f"type={submission.type}  created={submission.created_at.isoformat()}")
 
@@ -344,7 +342,8 @@ find_by_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
   workspaces are not returned.
 - If you want to search across a broader hash list, use `list_submissions(sha256=...)`
   instead &mdash; it shares the same workspace scoping but supports pagination.
-- The legacy `search_by_hash()` method has been **removed**. Use `search_by_sha256()`.
+- `search_by_sha256()` returns one page as `ListEnvelope[SubmissionListItem]`. Read the rows from
+  `matches.items`. Pass `page=` and `page_size=` for the other pages.
 
 ---
 
@@ -374,17 +373,19 @@ def export_network_iocs(submission_uuid: str) -> List[NetIoc]:
               f"TCP: {summary.tcp_count}, UDP: {summary.udp_count}, "
               f"Threats: {summary.threat_count}")
 
-        for dns in client.get_dns_queries(submission_uuid):
-            rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.status}"))
+        for dns in client.iter_dns_queries(submission_uuid):
+            rows.append(NetIoc("dns", dns.host, f"{dns.type}/{dns.rcode}"))
 
-        for http in client.get_http_requests(submission_uuid):
-            rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip))
+        for http in client.iter_http_requests(submission_uuid):
+            if http.host is None or http.port is None:
+                continue
+            rows.append(NetIoc("http", f"{http.host}:{http.port}", http.ip or "-"))
 
-        for conn in client.get_tcp_connections(submission_uuid):
+        for conn in client.iter_tcp_connections(submission_uuid):
             target = f"{conn.destination_ip}:{conn.destination_port}"
             rows.append(NetIoc("tcp", target, conn.country or "-"))
 
-        for threat in client.get_network_threats(submission_uuid):
+        for threat in client.iter_network_threats(submission_uuid):
             target = f"{threat.destination_ip}:{threat.destination_port}"
             rows.append(NetIoc("threat", target, threat.signature))
 
@@ -396,10 +397,11 @@ for row in export_network_iocs("00000000-0000-0000-0000-000000000000"):
 
 **Notes.**
 
-- The HTTP endpoint no longer returns method, URL, or headers &mdash; only
-  `host`, `ip`, `port`, `country`. If you need raw payloads, download the PCAP via
+- The HTTP request list returns only `host`, `ip`, `port` and `country`. If you need raw payloads, download the PCAP via
   `client.download_pcap(uuid)` and inspect it in Wireshark or Zeek.
-- All network endpoints accept `limit` and `skip` kwargs for manual windowing.
+- The `iter_*` methods yield every row. The `get_*` network lists return one page as
+  `ListEnvelope[Row]`: read the rows from `.items`, and set the window with `page_size`
+  and `skip`.
 - For Suricata TLS alerts, `threat.tls` carries the JA3 fingerprint block.
 
 ---
@@ -456,8 +458,8 @@ with ThreatZone() as client:
 - `ReportUnavailableError.code` is one of `DYNAMIC_REPORT_UNAVAILABLE`,
   `STATIC_REPORT_UNAVAILABLE`, `CDR_REPORT_UNAVAILABLE`, or
   `URL_ANALYSIS_REPORT_UNAVAILABLE`. Branch on this if you're wrapping several endpoints.
-  `stop_url_analysis_session()` also raises it with `SESSION_NOT_RUNNING` when the session
-  has not reached its browser yet.
+  A `409` with another code, for example `SESSION_NOT_RUNNING`, raises `ConflictError`, not
+  `ReportUnavailableError`.
 - `.current_status` is `None` when the report has not even been scheduled yet (e.g.
   a static-only submission's dynamic report). Treat `None` as "never coming" and exit
   early.
@@ -472,41 +474,32 @@ with ThreatZone() as client:
 in memory.
 
 ```python
-from typing import Iterator
-
 from threatzone import ThreatZone
-from threatzone.types import SubmissionListItem
-
-PAGE_LIMIT = 100
-
-def iter_submissions(client: ThreatZone) -> Iterator[SubmissionListItem]:
-    page = 1
-    while True:
-        response = client.list_submissions(page=page, limit=PAGE_LIMIT)
-        if not response.items:
-            return
-
-        yield from response.items
-
-        if page >= response.total_pages:
-            return
-        page += 1
 
 with ThreatZone() as client:
-    for i, submission in enumerate(iter_submissions(client), start=1):
+    for i, submission in enumerate(client.iter_submissions(page_size=100), start=1):
         print(f"{i:>5}  {submission.uuid}  {submission.level:<10}  {submission.filename}")
+
+    # One page at a time: next is None on the last page.
+    page = client.list_submissions(page=1, page_size=100)
+    print(page.total, page.page, page.page_size, page.next)
 ```
 
 **Notes.**
 
-- `list_submissions()` also accepts `level`, `type`, `sha256`, `filename`, `start_date`,
-  `end_date`, `private`, and `tags` for server-side filtering.
+- `list_submissions()` also accepts `level`, `type`, `sha256`, `start_date`, `end_date`,
+  `private`, `tags`, `scope`, `report_type`, `report_status`, `environment`,
+  `ai_report_status`, `search`, `min_score` and `max_score` for server-side filtering. Use
+  `search` to find a file name.
+  `get_submission_metrics()` takes the same filters and returns the counts.
 - Each `SubmissionListItem` carries the full indicator rollup
   (`item.indicators.levels.malicious`) and the aggregated `item.overview.status`, so
   you rarely need to call `get_submission()` afterwards just to filter.
-- The same pagination pattern applies to `get_indicators()`, `get_iocs()`,
-  `get_yara_rules()`, `get_behaviours()`, and `get_syscalls()` &mdash; check each
-  method's envelope for `items` and `total`.
+- `iter_submissions()` follows the `next` link of each page. It does not send the filters
+  again, because `next` carries them. The other paged lists have the same iterators, for
+  example `iter_indicators()`, `iter_iocs()`, `iter_yara_rules()`, `iter_behaviours()`,
+  `iter_syscalls()` and the network `iter_*` methods.
+- An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
 
 ---
 
@@ -572,8 +565,7 @@ with ThreatZone() as client:
 **Notes.**
 
 - `APIError.code` is the machine-readable discriminator. It's one of the values
-  in the `ApiErrorCode` literal union in `threatzone.types.errors`, or a code that a newer
-  server adds. Every code is stable across releases; the `message` is not. `code` is `None`
+  in the `ApiErrorCode` literal union in `threatzone.types.errors`, or a code that the server adds later. Every code is stable across releases; the `message` is not. `code` is `None`
   only when the response has no JSON error body, for example a proxy error page.
 - `PaymentRequiredError` (402) has the code `WORKSPACE_INACTIVE`. `PermissionDeniedError`
   (403) has `FORBIDDEN`, `PLAN_API_ACCESS_DENIED` or `LICENSE_INVALID`.
@@ -581,8 +573,8 @@ with ThreatZone() as client:
 - `RateLimitError.code` is `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request
   limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or
   `AI_REPORT_QUOTA_EXCEEDED`. `RateLimitError.retry_after` is parsed from the `Retry-After`
-  response header, then from the `retryAfter` body field, then from
-  `details.retryAfterSeconds`. It is `None` when all are absent.
+  response header, then from `details.retryAfterSeconds`. It is `None` when both are absent.
+  `RateLimitError.limit` is `details.limit`.
 - Every `503` raises `ServiceUnavailableError` (a subclass of `InternalServerError`) with
   `retry_after`. The create routes raise its subclass `QuotaUnavailableError`
   (`QUOTA_UNAVAILABLE`) when the server cannot check the submission quota. Retry after
@@ -664,7 +656,7 @@ def daily_digest() -> None:
         account = client.get_user_info()
         response = client.list_submissions(
             page=1,
-            limit=100,
+            page_size=100,
             start_date=since,
         )
 
@@ -720,19 +712,9 @@ def mitre_attack_layer(submission_uuid: str) -> Dict[str, List[str]]:
         print(f"Submission matched {mitre.total} MITRE techniques.")
 
         by_technique: Dict[str, List[str]] = defaultdict(list)
-        page = 1
-        while True:
-            response = client.get_indicators(submission_uuid, page=page, limit=100)
-            if not response.items:
-                break
-
-            for indicator in response.items:
-                for technique in indicator.attack_codes:
-                    by_technique[technique].append(indicator.name)
-
-            if len(response.items) < 100:
-                break
-            page += 1
+        for indicator in client.iter_indicators(submission_uuid):
+            for technique in indicator.attack_codes:
+                by_technique[technique].append(indicator.name)
 
         return dict(by_technique)
 
@@ -745,7 +727,8 @@ for technique_id in sorted(layer):
 
 **Notes.**
 
-- `get_mitre_techniques()` is the fast path for just the de-duplicated technique IDs.
+- `get_mitre_techniques()` is the fast path for the matched techniques: one
+  `MitreTechniqueUsage` in `items` for each technique, with its name and tactics.
   Use `get_indicators()` on top if you want the indicator-to-technique edges.
 - `Indicator.attack_codes` uses the dotted MITRE sub-technique notation
   (e.g. `T1003.001`). You can filter the indicator list by a single technique with
@@ -773,8 +756,8 @@ can be disabled per request. The SDK shape mirrors the API wire shape:
 |---|---|---|
 | `create_sandbox_submission` | `metafields={"dynamic_mimetype_check": ...}` | `metafields.dynamic_mimetype_check` |
 | `create_open_in_browser_submission` | `metafields={"dynamic_mimetype_check": ...}` | `metafields.dynamic_mimetype_check` |
-| `create_static_submission` | `dynamic_mimetype_check=...` | top-level form field |
-| `create_cdr_submission` | `dynamic_mimetype_check=...` | top-level form field |
+| `create_static_submission` | `dynamic_mimetype_check=...` | top-level form field `dynamicMimetypeCheck` |
+| `create_cdr_submission` | `dynamic_mimetype_check=...` | top-level form field `dynamicMimetypeCheck` |
 
 For archive and email submissions, only the outer container filename is
 canonicalised &mdash; the in-archive `entrypoint` string is forwarded verbatim.
@@ -861,6 +844,8 @@ async with AsyncThreatZone(api_key="...") as client:
     )
 ```
 
+See [`examples/recipe_13_dynamic_mimetype_check.py`](../examples/recipe_13_dynamic_mimetype_check.py).
+
 ---
 
 ### 14. Auto-select sandbox environment
@@ -882,18 +867,18 @@ with ThreatZone(api_key="<your-api-key>") as client:
 
 **Notes.**
 
-- Since Threat.Zone v3.9.5 the server auto-selects by default, so `True` is needed only on
-  older servers. Pass `auto_select_environment=False` to always start from the plan's
-  default OS. The SDK leaves the field out when you pass nothing.
+- The server auto-selects the environment by default. Pass `auto_select_environment=False`
+  to always start from the default OS of the plan. The SDK leaves the field out when you
+  pass nothing.
 - When no environment of the plan can run the file, the server accepts it for static
   analysis only: `submission.dynamic_skipped` names the `platform` it needs.
 - If you also pass `environment="w10_x64"`, the explicit choice wins and the auto flag
   is ignored (the server logs a warning but the request succeeds).
 - Unknown extensions fall back to your plan's default OS, so the call never fails just
   because the file type is unrecognised.
-- The same kwarg is accepted by `create_open_in_browser_submission()` for API symmetry;
-  since there's no file to route on, OIB always falls back to the plan's default
-  `open_in_browser` OS.
+- `create_open_in_browser_submission()` has no `auto_select_environment`: it has no file to
+  route on, so it uses the `open_in_browser` OS of the plan unless you pass `environment`.
+- See [`examples/recipe_14_auto_select_environment.py`](../examples/recipe_14_auto_select_environment.py).
 
 ---
 
@@ -932,7 +917,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
   when the browser session ended; `received_bytes` tells how far it got.
 - `analyze_artifact()` takes the same options as `create_sandbox_submission()` and counts
   against the submission quota. The new submission has the URL submission as its parent.
-- `report.extracted_file` is deprecated and always `None`. Read `downloaded_files`.
+- See [`examples/recipe_15_analyze_downloaded_files.py`](../examples/recipe_15_analyze_downloaded_files.py).
 
 ---
 
@@ -952,14 +937,14 @@ with ThreatZone(api_key="<your-api-key>") as client:
     try:
         created = client.create_url_download_submission(
             "https://cdn.example.com/tools/setup.zip",
-            archive_password="s3cret",
+            password="s3cret",
             auto_select_environment=True,
         )
         print(created.uuid, created.filename, created.sha256, created.final_url)
 
         with client.download_url("https://cdn.example.com/tools/setup.exe") as download:
             path = download.save(download.filename)
-            print(f"{download.file_name} ({download.file_size} bytes) -> {path}")
+            print(f"{download.file_name} ({download.size_bytes} bytes) -> {path}")
     except UrlFetchError as exc:
         print(f"Fetch failed: {exc.code} {exc.details}")
     except FileTooLargeError as exc:
@@ -971,18 +956,18 @@ with ThreatZone(api_key="<your-api-key>") as client:
 - The server follows at most 10 redirects, stops after 60 seconds, and refuses private
   targets on every hop.
 - `download_url()` stores nothing and creates no submission. The ZIP is AES-256 with the
-  password `infected`. `file_size` and `sha256` describe the fetched file, not the ZIP.
+  password `infected`. `size_bytes` and `sha256` describe the fetched file, not the ZIP.
 - `tls_error` is the certificate error code of the first TLS hop that failed verification,
   for example `CERT_HAS_EXPIRED`. The server still fetches the file.
 - The SDK never sends these `POST` requests again after a read or write timeout.
+- See [`examples/recipe_16_fetch_file_from_url.py`](../examples/recipe_16_fetch_file_from_url.py).
 
 ---
 
 ### 17. Watch the live sandbox view
 
 **Goal.** While the sandbox VM runs a file submission, get the WebSocket link of its live VNC
-view, the same view that the web app shows on the submission page. Needs Threat.Zone v3.9.6
-or later.
+view, the same view that the web app shows on the submission page.
 
 ```python
 import time
@@ -999,7 +984,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
         session = client.get_dynamic_session(created.uuid)
 
     if session.state == "running":
-        print(f"The analysis ends at {session.expires_at} (Unix ms).")
+        print(f"The analysis ends at {session.expires_at}.")
         if session.link is not None:
             open_vnc_viewer(session.link)  # your RFB-over-WebSocket client, for example noVNC
 ```
@@ -1018,5 +1003,4 @@ with ThreatZone(api_key="<your-api-key>") as client:
 - `expires_at` can move later: Extend Time and Human Simulation lengthen the run.
 - A URL submission raises `ReportUnavailableError` with `code == "DYNAMIC_REPORT_UNAVAILABLE"`.
   Its live browser view is `get_url_analysis_session()`.
-- A server before v3.9.6 has no such route and raises `NotFoundError`.
 - See [`examples/recipe_17_live_sandbox_view.py`](../examples/recipe_17_live_sandbox_view.py).

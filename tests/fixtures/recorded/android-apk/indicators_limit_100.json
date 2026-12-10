@@ -5,7 +5,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "signal"
    ],
@@ -22,23 +21,14 @@
    "syscallLineNumbers": [
     26
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     1
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [],
    "actor": {
     "image": "redacted",
@@ -50,8 +40,8 @@
     "kind": "process",
     "value": "redacted"
    },
-   "tOffsetS": 1.2,
-   "spanS": null,
+   "tOffsetSeconds": 1.2,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -68,9 +58,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000001"
    ]
@@ -83,6 +70,6 @@
   "benign": 1
  },
  "page": 1,
- "limit": 100,
- "totalPages": 1
+ "pageSize": 100,
+ "next": null
 }

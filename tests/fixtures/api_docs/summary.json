@@ -1,12 +1,28 @@
 {
   "score": 78.5,
+  "level": "malicious",
+  "levelReasons": [],
+  "finalized": true,
+  "finalizedAt": "2024-06-15T10:50:00Z",
   "family": "AsyncRAT",
+  "families": [
+    {
+      "name": "AsyncRAT",
+      "source": "config_extractor",
+      "artifacts": [
+        "507f1f77bcf86cd799439015"
+      ],
+      "rules": []
+    }
+  ],
+  "configExtracted": true,
   "indicators": {
     "total": 9,
     "levels": {
       "malicious": 5,
       "suspicious": 3,
-      "benign": 1
+      "benign": 0,
+      "informative": 1
     }
   },
   "behaviorEventCount": 1342,
@@ -23,17 +39,18 @@
     "tcpCount": 28,
     "udpCount": 5,
     "threatCount": 3,
+    "exfilRequestCount": 0,
+    "typedCredentialCount": 0,
+    "windowsBackgroundCount": 4,
+    "hostAppBackgroundCount": 0,
     "countsAvailable": true,
     "availability": null,
     "sourceScope": null
   },
   "dynamicVerdict": {
-    "tier": "Suspicious",
+    "level": "suspicious",
     "score": 45,
     "summary": "Suspicious (45/100): the sample read the clipboard.",
-    "headline": "Suspicious (45/100): the sample read the clipboard.",
-    "tierReason": "This action alone is enough for Suspicious; no multi-step attack pattern was seen. Malicious would have required another finding from the same process that confirms the activity, such as a payload, command-and-control traffic or persistence.",
-    "runNotes": [],
-    "comparison": "Rated Malicious (78.5/100) mainly because of Deletes volume shadow copies. The behaviour run on its own rated it Suspicious (45/100)."
+    "runNotes": []
   }
 }

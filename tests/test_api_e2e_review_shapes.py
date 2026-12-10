@@ -45,8 +45,7 @@ def _row_source() -> dict[str, Any]:
         "sourceScope": "submission_ip_scoped",
         "attribution": "sensor_only",
         "attributionReason": None,
-        "processId": None,
-        "processImage": None,
+        "process": None,
     }
 
 
@@ -72,7 +71,6 @@ def _tcp_row(**overrides: Any) -> dict[str, Any]:
         "packetsTotal": None,
         "packetsOmitted": None,
         "connectOutcome": None,
-        "timeshift": 0,
         **_row_source(),
     }
     row.update(overrides)
@@ -84,11 +82,9 @@ def _dns_row(**overrides: Any) -> dict[str, Any]:
         "id": "65f0aa000000000000000102",
         "host": "api.example.com",
         "type": "CNAME",
-        "status": "NOERROR",
-        "statusText": "NOERROR",
+        "rcode": "NOERROR",
         "records": ["edge.example.net"],
         "answered": None,
-        "timeshift": 1660,
         **_row_source(),
     }
     row.update(overrides)
@@ -122,13 +118,15 @@ class TestNetworkRowFields:
     def test_dns_answered(self, answered: bool | None) -> None:
         assert DnsQuery.model_validate(_dns_row(answered=answered)).answered is answered
 
-    def test_dns_unknown_status(self) -> None:
-        row = DnsQuery.model_validate(_dns_row(status="UNKNOWN", statusText="weird sensor text"))
-        assert row.status == "UNKNOWN"
+    def test_dns_unknown_rcode(self) -> None:
+        row = DnsQuery.model_validate(_dns_row(rcode="UNKNOWN"))
+        assert row.rcode == "UNKNOWN"
 
-    def test_dns_timeout_status_without_answer(self) -> None:
-        row = DnsQuery.model_validate(_dns_row(status="TIMEOUT", answered=False, records=[]))
-        assert (row.status, row.answered) == ("TIMEOUT", False)
+    def test_dns_timeout_rcode_without_answer(self) -> None:
+        row = DnsQuery.model_validate(
+            _dns_row(type=None, rcode="TIMEOUT", answered=False, records=[])
+        )
+        assert (row.type, row.rcode, row.answered) == (None, "TIMEOUT", False)
 
     def test_threat_info_severity(self) -> None:
         threat = NetworkThreat.model_validate(
@@ -136,20 +134,21 @@ class TestNetworkRowFields:
                 "signature": "ET INFO Example Lookup",
                 "description": "Example lookup",
                 "severity": "info",
-                "severityLevel": 4,
-                "protocol": "UDP",
-                "appProto": "DNS",
+                "priority": 4,
+                "protocol": "udp",
+                "ipVersion": 4,
+                "appProto": "dns",
                 "sourceIp": "192.0.2.10",
                 "sourcePort": 53000,
                 "destinationIp": "198.51.100.53",
                 "destinationPort": 53,
-                "timeshift": 2.5,
+                "timeshiftSeconds": 2.5,
                 "metadata": {},
                 "details": {},
                 **_row_source(),
             }
         )
-        assert (threat.severity, threat.severity_level) == ("info", 4)
+        assert (threat.severity, threat.priority, threat.app_proto) == ("info", 4, "dns")
 
     def test_endpoint_max_alert_severity_level(self) -> None:
         endpoint = NetworkEndpoint.model_validate(
@@ -160,18 +159,16 @@ class TestNetworkRowFields:
                 "ports": [4212],
                 "protocols": ["DNS", "TCP"],
                 "source": "sample",
-                "firstTimeshift": 16600,
-                "lastTimeshift": 37770,
+                "firstTimeshiftMs": 16600,
+                "lastTimeshiftMs": 37770,
                 "requestCount": 2,
                 "alertCount": 1,
-                "maxAlertSeverity": "1",
                 "processIds": [576],
                 "attributionNote": None,
                 "maxAlertSeverityLevel": 1,
             }
         )
         assert endpoint.max_alert_severity_level == 1
-        assert endpoint.max_alert_severity == "1"
 
 
 class TestMitreV20Fields:
@@ -180,6 +177,9 @@ class TestMitreV20Fields:
             {
                 "techniques": ["T1055", "T1685"],
                 "total": 2,
+                "page": 1,
+                "pageSize": 100,
+                "next": None,
                 "attackVersion": "20.0",
                 "domain": "enterprise",
                 "items": [
@@ -212,12 +212,23 @@ class TestMitreV20Fields:
         assert [item.attempted for item in mitre.items] == [False, True]
 
     def test_mitre_response_from_older_server(self) -> None:
-        mitre = MitreResponse.model_validate({"techniques": ["T1055"], "total": 1})
+        mitre = MitreResponse.model_validate(
+            {"techniques": [], "items": [], "total": 0, "page": 1, "pageSize": 100, "next": None}
+        )
         assert (mitre.attack_version, mitre.domain) == (None, None)
 
     def test_mobile_domain(self) -> None:
         mitre = MitreResponse.model_validate(
-            {"techniques": [], "total": 0, "attackVersion": "20.0", "domain": "mobile", "items": []}
+            {
+                "techniques": [],
+                "total": 0,
+                "page": 1,
+                "pageSize": 100,
+                "next": None,
+                "attackVersion": "20.0",
+                "domain": "mobile",
+                "items": [],
+            }
         )
         assert mitre.domain == "mobile"
 
@@ -267,20 +278,20 @@ def _list_item(**overrides: Any) -> dict[str, Any]:
         "level": "malicious",
         "type": "file",
         "private": False,
-        "tags": [{"author": "system", "type": "malicious", "value": "rat", "origin": "dynamic"}],
+        "tags": [{"author": "system", "type": "malicious", "value": "rat", "origins": ["dynamic"]}],
         "reports": [
             {
                 "type": "dynamic",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 318.4,
+                "durationSeconds": 318.4,
                 "format": "regular",
                 "operatingSystem": {"name": "Windows 10 x64", "platform": "windows"},
                 "score": 70,
             }
         ],
-        "mimetype": "application/x-msdownload",
-        "size": 257536,
+        "mimeType": "application/x-msdownload",
+        "sizeBytes": 257536,
         "overview": {
             "status": "completed",
             "jobs": {
@@ -316,7 +327,7 @@ def _url_list_item() -> dict[str, Any]:
                 "type": "url_analysis",
                 "status": "completed",
                 "level": "benign",
-                "duration": None,
+                "durationSeconds": None,
                 "format": "regular",
                 "operatingSystem": None,
                 "score": 0,
@@ -343,33 +354,29 @@ def _detail(**overrides: Any) -> dict[str, Any]:
                 "type": "dynamic",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 280.1,
+                "durationSeconds": 280.1,
                 "format": "regular",
                 "operatingSystem": {"name": "Windows 10 x64", "platform": "windows"},
                 "score": 70,
-                "metafields": {"Execution Duration": "120 Seconds", "Work Path": "Desktop"},
-                "metafieldValues": {
-                    "private": False,
-                    "timeout": 120,
-                    "work_path": "desktop",
-                    "trace_profile": "65f0aa000000000000000301",
+                "metafields": {
+                    "private": {"value": False, "label": "False"},
+                    "timeout": {"value": 120, "label": "120 Seconds"},
+                    "work_path": {"value": "desktop", "label": "Desktop"},
+                    "trace_profile": {"value": "heavy", "label": "Heavy"},
                 },
-                "executionDurationSeconds": 120,
             },
             {
                 "type": "static",
                 "status": "completed",
                 "level": "malicious",
-                "duration": 9.8,
+                "durationSeconds": 9.8,
                 "format": "exe",
                 "operatingSystem": None,
                 "score": 100,
                 "metafields": None,
-                "metafieldValues": None,
-                "executionDurationSeconds": None,
             },
         ],
-        "overview": {"status": "completed", "jobs": None, "duration": 280.1},
+        "overview": {"status": "completed", "jobs": None, "durationSeconds": 280.1},
         "indicators": {
             "levels": {"malicious": 6, "suspicious": 2, "benign": 11},
             "artifactCount": 1,
@@ -390,8 +397,8 @@ class TestSubmissionFields:
                 "items": [_list_item(), _url_list_item()],
                 "total": 2,
                 "page": 1,
-                "limit": 50,
-                "totalPages": 1,
+                "pageSize": 50,
+                "next": None,
             }
         )
         file_item, url_item = page.items
@@ -409,16 +416,15 @@ class TestSubmissionFields:
     def test_report_metafield_values(self) -> None:
         submission = Submission.model_validate(_detail())
         dynamic, static = submission.reports
-        assert dynamic.metafield_values == {
+        assert {key: entry.value for key, entry in dynamic.metafields.items()} == {
             "private": False,
             "timeout": 120,
             "work_path": "desktop",
-            "trace_profile": "65f0aa000000000000000301",
+            "trace_profile": "heavy",
         }
-        assert isinstance(dynamic.metafield_values["timeout"], int)
-        assert isinstance(dynamic.metafield_values["private"], bool)
-        assert dynamic.execution_duration_seconds == 120
-        assert (static.metafield_values, static.execution_duration_seconds) == (None, None)
+        assert isinstance(dynamic.metafields["timeout"].value, int)
+        assert isinstance(dynamic.metafields["private"].value, bool)
+        assert static.metafields == {}
 
     def test_url_detail_without_file_fields(self) -> None:
         submission = Submission.model_validate(
@@ -431,30 +437,32 @@ class TestSubmissionFields:
                         "type": "url_analysis",
                         "status": "completed",
                         "level": "benign",
-                        "duration": None,
+                        "durationSeconds": None,
                         "format": "regular",
                         "operatingSystem": None,
                         "score": 0,
-                        "metafields": {"Execution Duration": "180 Seconds"},
-                        "metafieldValues": {"timeout": 180, "record_session": True},
-                        "executionDurationSeconds": None,
+                        "metafields": {
+                            "timeout": {"value": 180, "label": "180 Seconds"},
+                            "record_session": {"value": True, "label": "True"},
+                        },
                     }
                 ],
             )
         )
-        assert (submission.filename, submission.hashes, submission.file) == (None, None, None)
-        assert submission.reports[0].metafield_values == {"timeout": 180, "record_session": True}
+        assert (submission.hashes, submission.file) == (None, None)
+        assert {k: e.value for k, e in submission.reports[0].metafields.items()} == {
+            "timeout": 180,
+            "record_session": True,
+        }
 
 
 def _me(**plan_overrides: Any) -> dict[str, Any]:
     plan: dict[str, Any] = {
         "planName": "Researcher",
-        "startTime": "15 October 2026",
-        "endTime": "Unlimited",
         "startsAt": "2026-10-15T10:55:26.100Z",
         "endsAt": None,
         "subsTime": "infinite",
-        "fileLimits": {"extensions": [], "fileSize": "3.00 GB", "fileSizeBytes": 3221225472},
+        "fileLimits": {"extensions": [], "fileSizeBytes": 3221225472},
         "submissionLimits": {
             "apiLimit": 1000000,
             "dailyLimit": 10000,
@@ -487,8 +495,6 @@ def _me(**plan_overrides: Any) -> dict[str, Any]:
             {
                 "moduleId": "65f0aa000000000000000401",
                 "moduleName": "CDR",
-                "startTime": "1 October 2026",
-                "endTime": "1 October 2027",
                 "startsAt": "2026-10-01T00:00:00.000Z",
                 "endsAt": "2027-10-01T00:00:00.000Z",
             }
@@ -520,7 +526,7 @@ class TestRegressionShapes:
         event = BehaviourEvent.model_validate(
             {
                 "type": "process",
-                "pid": 576,
+                "process": {"pid": 576, "pidGen": None, "name": None, "image": None, "cwd": None},
                 "ppid": 4,
                 "operation": "create",
                 "eventId": 1,
@@ -537,7 +543,7 @@ class TestRegressionShapes:
             {
                 "id": "65f0aa000000000000000501",
                 "filename": "message.eml",
-                "size": 2048,
+                "sizeBytes": 2048,
                 "type": artifact_type,
                 "source": "static_report",
                 "hashes": {"md5": "b" * 32, "sha1": "c" * 40, "sha256": "d" * 64},
@@ -549,14 +555,17 @@ class TestRegressionShapes:
     def test_syscall_search_busy_retry_after_seconds(self) -> None:
         result = SyscallSearchResult.model_validate(
             {
-                "lines": [],
-                "nextFromLine": 0,
                 "scannedTo": 0,
                 "totalCount": None,
                 "done": False,
                 "truncated": False,
                 "busy": True,
                 "retryAfterSeconds": 5,
+                "items": [],
+                "total": None,
+                "page": 1,
+                "pageSize": 200,
+                "next": "/public-api/submissions/sub-789/syscalls/search?search=NtCreateFile&afterLine=0&page=1&pageSize=200",
             }
         )
         assert result.retry_after_seconds == 5
@@ -618,12 +627,12 @@ class TestErrorCodes:
                 {
                     "statusCode": 400,
                     "error": "Bad Request",
-                    "message": "limit must not be greater than 100",
+                    "message": "pageSize must not be greater than 100",
                     "code": "INVALID_QUERY_PARAM",
-                    "details": {"field": "limit"},
+                    "details": {"field": "pageSize"},
                 },
             )
-        assert (exc_info.value.code, exc_info.value.field) == ("INVALID_QUERY_PARAM", "limit")
+        assert (exc_info.value.code, exc_info.value.field) == ("INVALID_QUERY_PARAM", "pageSize")
 
     def test_validation_without_field(self) -> None:
         with pytest.raises(BadRequestError) as exc_info:
@@ -687,9 +696,9 @@ class TestErrorCodes:
             {
                 "statusCode": 400,
                 "error": "Bad Request",
-                "message": "limit must not be greater than 100",
+                "message": "pageSize must not be greater than 100",
                 "code": "INVALID_QUERY_PARAM",
-                "details": {"field": "limit"},
+                "details": {"field": "pageSize"},
             }
         )
-        assert error.details == {"field": "limit"}
+        assert error.details == {"field": "pageSize"}

@@ -8,6 +8,7 @@ duplicating boilerplate.
 from __future__ import annotations
 
 from .fake_api import FakeThreatZoneAPI
+from .state import FamilySeed
 
 
 def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> str:
@@ -25,8 +26,8 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
             ("T1112", "suspicious", [1508]),
         ],
         network_threats=[
-            ("ET MALWARE Cobalt Strike Beacon", "high", "TLS"),
-            ("ET TROJAN AsyncRAT CnC Activity", "high", "HTTP"),
+            ("ET MALWARE Cobalt Strike Beacon", "high", "tls"),
+            ("ET TROJAN AsyncRAT CnC Activity", "high", "http"),
         ],
         yara_rules=[
             ("Win_Trojan_CobaltStrike", "malicious"),
@@ -42,33 +43,51 @@ def seed_malicious_pe(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> 
     pending = fake._pending_seeds[target_sha]
     pending.filename_history = ["malware.exe", "invoice.exe"]
     pending.report_metafields = {
-        "dynamic": {"Work Path": "Desktop", "Enable Memory Dumps": "Enabled"},
+        "dynamic": {
+            "work_path": {"value": "desktop", "label": "Desktop"},
+            "dump_collector": {"value": True, "label": "Enabled"},
+        },
     }
     pending.score_breakdown = {
-        "decidingLayer": "indicator_mean",
-        "verdict": "Malicious",
+        "level": "malicious",
         "score": 92.0,
         "cap": 95.0,
         "contributors": [
             {
                 "source": "dynamic_scan",
-                "indicatorId": "process-injection",
                 "title": "Injects code into another process",
-                "points": 95.0,
+                "score": 95.0,
                 "level": "malicious",
             },
             {
                 "source": "static_scan",
-                "indicatorId": None,
                 "title": "Packed executable",
-                "points": 60.0,
+                "score": 60.0,
                 "level": "suspicious",
             },
         ],
-        "whatWouldChange": [
-            "Removing the malicious findings lowers the mean score.",
-        ],
     }
+    return target_sha
+
+
+def seed_coper_octo_apk(fake: FakeThreatZoneAPI, *, sha256: str | None = None) -> str:
+    """Seed one Android APK with two extracted configurations, one for Coper and one for
+    Octo. ``family`` is ``Coper``, the first family that a configuration named."""
+    target_sha = sha256 or ("d" * 64)
+    fake.register_sample(
+        sha256=target_sha,
+        filename="coper-octo.apk",
+        verdict="malicious",
+        advance_after_polls=1,
+        indicators=[("T1417", "malicious", [3001])],
+    )
+    pending = fake._pending_seeds[target_sha]
+    pending.family = "Coper"
+    pending.families = [
+        FamilySeed(name="Coper", artifacts=["config-coper.json"]),
+        FamilySeed(name="Octo", artifacts=["config-octo.json"]),
+    ]
+    pending.config_count = 2
     return target_sha
 
 
@@ -146,7 +165,7 @@ def seed_interactive_url_session(
         final_url=url,
         screenshot_available=True,
         threat_analysis_summary="Credential harvesting form",
-        safe_browsing=True,
+        session_started=True,
         device_preset_id=device_preset_id,
         session_duration_seconds=session_duration_seconds,
     )

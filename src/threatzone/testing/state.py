@@ -14,6 +14,8 @@ from typing import Any, Literal
 SubmissionKind = Literal["file", "url"]
 ThreatLevelStr = Literal["unknown", "benign", "suspicious", "malicious"]
 StatusStr = Literal["accepted", "in_progress", "completed"]
+TERMINAL_REPORT_STATUSES = ("completed", "error")
+WAITING_REPORT_STATUSES = ("not_started", "accepted")
 
 
 @dataclass
@@ -30,8 +32,8 @@ class NetworkThreatSeed:
     """Seed data for a single Suricata network alert."""
 
     signature: str
-    severity: Literal["high", "low"]
-    app_proto: Literal["HTTP", "TLS", "DNS"]
+    severity: Literal["high", "medium", "low", "info"]
+    app_proto: Literal["http", "tls", "dns"]
 
 
 @dataclass
@@ -39,7 +41,7 @@ class YaraRuleSeed:
     """Seed data for a single matched YARA rule."""
 
     rule: str
-    category: Literal["malicious", "suspicious", "benign"]
+    level: Literal["malicious", "suspicious", "benign"]
 
 
 @dataclass
@@ -48,6 +50,16 @@ class IocSeed:
 
     type: str
     value: str
+
+
+@dataclass
+class FamilySeed:
+    """Seed data for one malware family of a submission."""
+
+    name: str
+    source: Literal["config_extractor", "yara"] = "config_extractor"
+    artifacts: list[str] = field(default_factory=list)
+    rules: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -61,7 +73,10 @@ class SubmissionState:
     level: ThreatLevelStr
     polls_seen: int = 0
     advance_after_polls: int = 2
+    finalize_after_polls: int = 1
+    lifecycle_override: str | None = None
     private: bool = False
+    user_tags: list[str] = field(default_factory=list)
     owning_workspace: str = "test-workspace"
     indicators: list[IndicatorSeed] = field(default_factory=list)
     network_threats: list[NetworkThreatSeed] = field(default_factory=list)
@@ -82,19 +97,22 @@ class SubmissionState:
     artifact_ids: list[str] = field(default_factory=list)
     media_ids: list[str] = field(default_factory=list)
     metafields: dict[str, Any] = field(default_factory=dict)
-    safe_browsing: bool = False
     session_started: bool = False
     session_restarts: int = 0
-    session_stop_requested_at: int | None = None
+    session_stop_requested_at: datetime | None = None
+    session_ended: bool = False
     report_restarts: int = 0
     session_device_preset_id: str | None = None
     session_device_preset_name: str | None = None
     session_network_config_id: str | None = None
     session_duration_seconds: int | None = None
+    session_extensions_used: int = 0
+    dynamic_extensions_used: int = 0
+    dynamic_session_stopped_at: datetime | None = None
     pdf_report_ready: bool = False
     score_breakdown: dict[str, Any] | None = None
     filename_history: list[str] = field(default_factory=list)
-    report_metafields: dict[str, dict[str, str]] = field(default_factory=dict)
+    report_metafields: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     ai_report_reason: str = "finalized"
     ai_report_queued: bool = False
     behaviour_index_ready: bool = True
@@ -104,8 +122,10 @@ class SubmissionState:
     dropped_files: list[tuple[str, str | None]] = field(
         default_factory=lambda: [("C:\\Users\\test\\dropped.exe", f"{0:064x}")]
     )
-    annotation_pins: list[dict[str, Any]] = field(default_factory=list)
-    annotation_note: dict[str, Any] | None = None
+    family: str | None = None
+    families: list[FamilySeed] = field(default_factory=list)
+    config_count: int = 0
+    level_reasons: list[str] = field(default_factory=list)
     artifact_yara_rules_started: set[str] = field(default_factory=set)
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -116,6 +136,38 @@ class SubmissionState:
         if self.polls_seen >= self.advance_after_polls:
             return "completed"
         return "in_progress"
+
+    def settle(self) -> None:
+        """Move the submission to the poll count where its final score is stamped."""
+        self.polls_seen = self.advance_after_polls + self.finalize_after_polls
+
+    def report_statuses(self) -> list[str]:
+        """Return the status of every report, in ``report_types()`` order."""
+        return [self.report_status_for(report_type) for report_type in self.report_types()]
+
+    def finalized(self) -> bool:
+        """True when the final score is stamped: every report is terminal and
+        ``finalize_after_polls`` more polls have passed. A pure URL submission is final as
+        soon as every report is terminal."""
+        statuses = self.report_statuses()
+        if not statuses or any(s not in TERMINAL_REPORT_STATUSES for s in statuses):
+            return False
+        if self.type == "url":
+            return True
+        return self.polls_seen >= self.advance_after_polls + self.finalize_after_polls
+
+    def lifecycle(self) -> str:
+        """Derive the submission lifecycle from the report statuses and the score stamp."""
+        if self.lifecycle_override is not None:
+            return self.lifecycle_override
+        statuses = self.report_statuses()
+        if self.finalized():
+            return "failed" if all(s == "error" for s in statuses) else "done"
+        if statuses and all(s in TERMINAL_REPORT_STATUSES for s in statuses):
+            return "finalizing"
+        if any(s not in WAITING_REPORT_STATUSES for s in statuses):
+            return "running"
+        return "queued"
 
     def bump_poll(self) -> None:
         """Advance the poll counter and refresh the updated-at timestamp."""
@@ -155,5 +207,5 @@ class SubmissionState:
         return self.current_status()
 
     def session_active(self) -> bool:
-        """True when an interactive browser session was requested or started."""
-        return self.safe_browsing or self.session_started
+        """True when the interactive browser session started."""
+        return self.session_started

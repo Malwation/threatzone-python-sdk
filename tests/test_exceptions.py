@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import get_args
+
 import httpx
 import pytest
 
@@ -14,19 +16,28 @@ from threatzone._exceptions import (
     BehaviourIndexingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
+    ConflictError,
     FileTooLargeError,
+    IdempotencyKeyReusedError,
     InternalServerError,
     NotFoundError,
     PaymentRequiredError,
     PermissionDeniedError,
+    PlanFeatureNotAllowedError,
     QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
+    ServiceUnavailableError,
+    SubmissionInProgressError,
+    TagLimitReachedError,
     ThreatZoneError,
+    UnprocessableEntityError,
     UrlFetchError,
     YaraRulePendingError,
     raise_for_status,
+    retry_after_seconds,
 )
+from threatzone.types.errors import ApiErrorCode
 
 
 class TestExceptionHierarchy:
@@ -372,20 +383,20 @@ class TestReportUnavailableError:
         assert err.required_report is None
         assert err.available_reports == []
 
-    def test_raise_for_status_409_with_non_json_body(self):
+    def test_raise_for_status_409_without_a_code_is_a_conflict(self):
         response = httpx.Response(409, content=b"plain text")
-        with pytest.raises(ReportUnavailableError) as exc_info:
+        with pytest.raises(ConflictError) as exc_info:
             raise_for_status(response)
         err = exc_info.value
+        assert type(err) is ConflictError
         assert err.status_code == 409
         assert err.code is None
-        assert err.required_report is None
 
 
 class TestBehaviourErrors:
     """Typed errors of the behaviour routes and the heavy-route limit."""
 
-    def test_409_behaviour_indexing_raises_behaviour_indexing_error(self):
+    def test_409_behaviour_indexing_code_raises_conflict_error(self):
         body = {
             "statusCode": 409,
             "error": "Conflict",
@@ -393,19 +404,10 @@ class TestBehaviourErrors:
             "code": "BEHAVIOUR_INDEXING",
             "details": {"retryAfterSeconds": 60},
         }
-        with pytest.raises(BehaviourIndexingError) as exc_info:
+        with pytest.raises(ConflictError) as exc_info:
             raise_for_status(httpx.Response(409, json=body))
-        err = exc_info.value
-        assert isinstance(err, ReportUnavailableError)
-        assert err.code == "BEHAVIOUR_INDEXING"
-        assert err.retry_after == 60.0
-        assert "retry_after=60.0s" in str(err)
-
-    def test_409_behaviour_indexing_without_details(self):
-        body = {"statusCode": 409, "message": "not ready", "code": "BEHAVIOUR_INDEXING"}
-        with pytest.raises(BehaviourIndexingError) as exc_info:
-            raise_for_status(httpx.Response(409, json=body))
-        assert exc_info.value.retry_after is None
+        assert type(exc_info.value) is ConflictError
+        assert exc_info.value.code == "BEHAVIOUR_INDEXING"
 
     def test_409_other_code_keeps_report_unavailable_error(self):
         body = {"statusCode": 409, "message": "no", "code": "DYNAMIC_REPORT_UNAVAILABLE"}
@@ -463,13 +465,13 @@ class TestBehaviourErrors:
             raise_for_status(response)
         assert exc_info.value.retry_after == 17.0
 
-    def test_429_reads_retry_after_from_the_body_without_the_header(self):
+    def test_429_reads_retry_after_from_details_without_the_header(self):
         response = httpx.Response(
             429,
             json={
                 "statusCode": 429,
                 "message": "Heavy route rate limit exceeded",
-                "retryAfter": 23,
+                "details": {"retryAfterSeconds": 23},
             },
         )
         with pytest.raises(RateLimitError) as exc_info:
@@ -482,7 +484,12 @@ class TestBehaviourErrors:
     def test_429_carries_the_code(self, code: str):
         response = httpx.Response(
             429,
-            json={"statusCode": 429, "message": "Too many", "code": code, "retryAfter": 60},
+            json={
+                "statusCode": 429,
+                "message": "Too many",
+                "code": code,
+                "details": {"retryAfterSeconds": 60},
+            },
             headers={"Retry-After": "60"},
         )
         with pytest.raises(RateLimitError) as exc_info:
@@ -497,10 +504,10 @@ class TestBehaviourErrors:
         assert exc_info.value.code is None
         assert exc_info.value.retry_after is None
 
-    def test_429_with_an_http_date_header_reads_the_body(self):
+    def test_429_with_an_http_date_header_reads_details(self):
         response = httpx.Response(
             429,
-            json={"statusCode": 429, "message": "Too many", "retryAfter": 31},
+            json={"statusCode": 429, "message": "Too many", "details": {"retryAfterSeconds": 31}},
             headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"},
         )
         with pytest.raises(RateLimitError) as exc_info:
@@ -525,7 +532,7 @@ class TestBehaviourErrors:
                 "error": "Service Unavailable",
                 "message": "Submission quota cannot be checked right now. Retry shortly.",
                 "code": "QUOTA_UNAVAILABLE",
-                "retryAfter": 30,
+                "details": {"retryAfterSeconds": 30},
             },
             headers={"Retry-After": "30"},
         )
@@ -627,3 +634,236 @@ class TestUrlDownloadErrors:
         assert threatzone.UrlFetchError is UrlFetchError
         assert threatzone.FileTooLargeError is FileTooLargeError
         assert threatzone.ArtifactNotAnalyzableError is ArtifactNotAnalyzableError
+
+
+EXPECTED_API_ERROR_CODES = frozenset(
+    {
+        "INVALID_QUERY_PARAM",
+        "UNAUTHORIZED",
+        "LICENSE_INVALID",
+        "PLAN_API_ACCESS_DENIED",
+        "WORKSPACE_INACTIVE",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "METHOD_NOT_ALLOWED",
+        "CONFLICT",
+        "IDEMPOTENCY_IN_PROGRESS",
+        "ARTIFACT_NOT_FOUND",
+        "NETWORK_ROW_NOT_FOUND",
+        "MEDIA_NOT_FOUND",
+        "SAMPLE_NOT_AVAILABLE",
+        "DYNAMIC_REPORT_UNAVAILABLE",
+        "STATIC_REPORT_UNAVAILABLE",
+        "CDR_REPORT_UNAVAILABLE",
+        "URL_ANALYSIS_REPORT_UNAVAILABLE",
+        "URL_SCORE_EVIDENCE_NOT_FOUND",
+        "URL_BROWSER_SECTION_NOT_FOUND",
+        "URL_BROWSER_SECTION_UNAVAILABLE",
+        "RATE_LIMIT_EXCEEDED",
+        "SUBMISSION_LIMIT_EXCEEDED",
+        "QUOTA_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "STORAGE_UNAVAILABLE",
+        "BEHAVIOUR_TOO_LARGE",
+        "BEHAVIOUR_UNREADABLE",
+        "BEHAVIOUR_INDEX_BUILDING",
+        "SESSION_SERVICE_UNAVAILABLE",
+        "SESSION_NOT_FOUND",
+        "SESSION_NOT_RUNNING",
+        "AI_REPORT_NOT_FOUND",
+        "AI_REPORTS_DISABLED",
+        "AI_REPORT_NOT_FINALIZED",
+        "AI_REPORT_IN_PROGRESS",
+        "AI_REPORT_QUOTA_EXCEEDED",
+        "AI_REPORT_QUEUE_UNAVAILABLE",
+        "ARCHIVE_PASSWORD_INCORRECT",
+        "ARCHIVE_EXTRACTION_FAILED",
+        "ARTIFACT_NOT_ANALYZABLE",
+        "URL_TARGET_NOT_ALLOWED",
+        "URL_HOST_UNRESOLVABLE",
+        "URL_TOO_MANY_REDIRECTS",
+        "URL_DID_NOT_RETURN_A_FILE",
+        "FILE_TOO_LARGE",
+        "URL_FETCH_TIMEOUT",
+        "URL_FETCH_FAILED",
+        "URL_EGRESS_UNAVAILABLE",
+        "URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED",
+        "INVALID_REQUEST_BODY",
+        "INVALID_METAFIELD",
+        "UNKNOWN_METAFIELD",
+        "INVALID_ENVIRONMENT",
+        "ENTRYPOINT_NOT_FOUND",
+        "UNSUPPORTED_FILE_TYPE",
+        "PLAN_FEATURE_NOT_ALLOWED",
+        "RESTART_IN_PROGRESS",
+        "DISPATCH_FAILED",
+        "PAYLOAD_TOO_LARGE",
+        "BAD_GATEWAY",
+        "GATEWAY_TIMEOUT",
+        "IDEMPOTENCY_KEY_REUSED",
+        "TAG_LIMIT_REACHED",
+        "SESSION_EXTENSION_LIMIT_REACHED",
+        "UNPROCESSABLE_ENTITY",
+        "SERVICE_UNAVAILABLE",
+    }
+)
+
+
+class TestNewErrorMapping:
+    def test_422_idempotency_key_reused(self) -> None:
+        with pytest.raises(IdempotencyKeyReusedError):
+            raise_for_status(_envelope(422, "IDEMPOTENCY_KEY_REUSED", {}))
+
+    def test_422_other_code_is_unprocessable(self) -> None:
+        with pytest.raises(UnprocessableEntityError) as info:
+            raise_for_status(_envelope(422, "UNSUPPORTED_FILE_TYPE", {}))
+        assert not isinstance(info.value, IdempotencyKeyReusedError)
+
+    def test_400_carries_field_and_allowed(self) -> None:
+        response = _envelope(
+            400, "INVALID_METAFIELD", {"field": "metafields.timeout", "allowed": ["60", "120"]}
+        )
+        with pytest.raises(BadRequestError) as info:
+            raise_for_status(response)
+        assert info.value.field == "metafields.timeout"
+        assert info.value.allowed == ["60", "120"]
+
+    def test_400_without_allowed_has_none(self) -> None:
+        with pytest.raises(BadRequestError) as info:
+            raise_for_status(_envelope(400, "INVALID_QUERY_PARAM", {"allowed": "x"}))
+        assert info.value.allowed is None
+
+    def test_retry_after_ignores_the_old_body_field(self) -> None:
+        body = {"statusCode": 429, "message": "m", "code": "RATE_LIMIT_EXCEEDED", "retryAfter": 99}
+        assert retry_after_seconds(httpx.Response(429, json=body), body) is None
+
+    def test_429_reads_details(self) -> None:
+        response = _envelope(
+            429, "RATE_LIMIT_EXCEEDED", {"retryAfterSeconds": 30, "limit": "heavy_route"}
+        )
+        with pytest.raises(RateLimitError) as info:
+            raise_for_status(response)
+        assert (info.value.retry_after, info.value.limit) == (30.0, "heavy_route")
+
+    def test_429_without_limit_has_none(self) -> None:
+        with pytest.raises(RateLimitError) as info:
+            raise_for_status(_envelope(429, "RATE_LIMIT_EXCEEDED", {}))
+        assert info.value.limit is None
+
+    def test_503_reads_details(self) -> None:
+        response = _envelope(
+            503,
+            "STORAGE_UNAVAILABLE",
+            {"retryAfterSeconds": 12, "limit": "url_download_concurrency"},
+        )
+        with pytest.raises(ServiceUnavailableError) as info:
+            raise_for_status(response)
+        assert (info.value.retry_after, info.value.limit) == (12.0, "url_download_concurrency")
+
+    def test_403_plan_feature(self) -> None:
+        with pytest.raises(PlanFeatureNotAllowedError) as info:
+            raise_for_status(_envelope(403, "PLAN_FEATURE_NOT_ALLOWED", {"feature": "dynamic"}))
+        assert isinstance(info.value, PermissionDeniedError)
+        assert info.value.feature == "dynamic"
+
+    def test_403_other_code_stays_permission_denied(self) -> None:
+        with pytest.raises(PermissionDeniedError) as info:
+            raise_for_status(_envelope(403, "FORBIDDEN", {}))
+        assert type(info.value) is PermissionDeniedError
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "DYNAMIC_REPORT_UNAVAILABLE",
+            "URL_ANALYSIS_REPORT_UNAVAILABLE",
+            "CDR_REPORT_UNAVAILABLE",
+        ],
+    )
+    def test_409_report_unavailable(self, code: str) -> None:
+        with pytest.raises(ReportUnavailableError):
+            raise_for_status(_envelope(409, code, {}))
+
+    def test_409_any_report_unavailable_suffix_maps(self) -> None:
+        with pytest.raises(ReportUnavailableError):
+            raise_for_status(_envelope(409, "FUTURE_REPORT_UNAVAILABLE", {}))
+
+    def test_404_media_not_found(self) -> None:
+        with pytest.raises(NotFoundError):
+            raise_for_status(_envelope(404, "MEDIA_NOT_FOUND", {}))
+
+    def test_api_error_codes_match_the_server_union(self) -> None:
+        assert len(EXPECTED_API_ERROR_CODES) == 67
+        assert set(get_args(get_args(ApiErrorCode)[0])) == EXPECTED_API_ERROR_CODES
+
+
+def test_409_tag_limit_reached() -> None:
+    with pytest.raises(TagLimitReachedError) as info:
+        raise_for_status(_envelope(409, "TAG_LIMIT_REACHED", {}))
+    assert isinstance(info.value, ConflictError)
+    assert not isinstance(info.value, ReportUnavailableError)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "CONFLICT",
+        "RESTART_IN_PROGRESS",
+        "SESSION_NOT_RUNNING",
+        "SESSION_EXTENSION_LIMIT_REACHED",
+        "AI_REPORT_IN_PROGRESS",
+        "AI_REPORT_NOT_FINALIZED",
+        "A_FUTURE_CONFLICT",
+    ],
+)
+def test_409_that_is_not_a_report_code_is_a_conflict(code: str) -> None:
+    with pytest.raises(ConflictError) as info:
+        raise_for_status(_envelope(409, code, {}))
+    assert type(info.value) is ConflictError
+    assert (info.value.status_code, info.value.code) == (409, code)
+
+
+def test_409_idempotency_in_progress_is_not_a_conflict() -> None:
+    with pytest.raises(SubmissionInProgressError) as info:
+        raise_for_status(_envelope(409, "IDEMPOTENCY_IN_PROGRESS", {}))
+    assert not isinstance(info.value, ConflictError)
+
+
+def test_report_unavailable_is_not_a_conflict() -> None:
+    with pytest.raises(ReportUnavailableError) as info:
+        raise_for_status(_envelope(409, "STATIC_REPORT_UNAVAILABLE", {}))
+    assert not isinstance(info.value, ConflictError)
+
+
+def test_conflict_error_is_exported_from_the_package() -> None:
+    import threatzone
+
+    assert threatzone.ConflictError is ConflictError
+    assert "ConflictError" in threatzone.__all__
+
+
+def test_403_plan_feature_reads_the_field() -> None:
+    response = _envelope(
+        403, "PLAN_FEATURE_NOT_ALLOWED", {"feature": "private", "field": "private"}
+    )
+    with pytest.raises(PlanFeatureNotAllowedError) as info:
+        raise_for_status(response)
+    assert (info.value.feature, info.value.field) == ("private", "private")
+
+
+def test_403_plan_feature_without_a_field_has_none() -> None:
+    with pytest.raises(PlanFeatureNotAllowedError) as info:
+        raise_for_status(_envelope(403, "PLAN_FEATURE_NOT_ALLOWED", {"feature": "pdfReport"}))
+    assert info.value.field is None
+
+
+def test_404_reads_the_field_and_the_missing_values() -> None:
+    response = _envelope(404, "NOT_FOUND", {"field": "parts", "missing": ["raw-eve", 3]})
+    with pytest.raises(NotFoundError) as info:
+        raise_for_status(response)
+    assert (info.value.field, info.value.missing) == ("parts", ["raw-eve"])
+
+
+def test_404_without_details_has_no_field_and_no_missing_values() -> None:
+    with pytest.raises(NotFoundError) as info:
+        raise_for_status(_envelope(404, "NOT_FOUND", {}))
+    assert (info.value.field, info.value.missing) == (None, [])

@@ -15,11 +15,10 @@
     "TLS"
    ],
    "source": "sample_child",
-   "firstTimeshift": 0,
-   "lastTimeshift": 166610,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 166610,
    "requestCount": 5,
    "alertCount": 8,
-   "maxAlertSeverity": "3",
    "processIds": [
     1624
    ],
@@ -41,11 +40,10 @@
     "HTTP"
    ],
    "source": "sample_child",
-   "firstTimeshift": 0,
-   "lastTimeshift": 165120,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 165120,
    "requestCount": 6,
    "alertCount": 4,
-   "maxAlertSeverity": "2",
    "processIds": [
     1624
    ],
@@ -65,11 +63,10 @@
     "DNS"
    ],
    "source": "sample_child",
-   "firstTimeshift": 0,
-   "lastTimeshift": 0,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 0,
    "requestCount": 0,
    "alertCount": 3,
-   "maxAlertSeverity": "2",
    "processIds": [
     1624
    ],
@@ -85,11 +82,10 @@
     "DNS"
    ],
    "source": "sample_child",
-   "firstTimeshift": 83760,
-   "lastTimeshift": 83760,
+   "firstTimeshiftMs": 83760,
+   "lastTimeshiftMs": 83760,
    "requestCount": 1,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [
     1624
    ],
@@ -109,16 +105,18 @@
     "DNS"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 86870,
-   "lastTimeshift": 90210,
+   "firstTimeshiftMs": 86870,
+   "lastTimeshiftMs": 90210,
    "requestCount": 2,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
   }
  ],
  "total": 7,
- "truncated": true
+ "truncated": true,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
 }

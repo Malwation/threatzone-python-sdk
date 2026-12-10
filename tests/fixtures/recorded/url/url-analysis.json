@@ -1,7 +1,6 @@
 {
  "level": "benign",
  "status": "completed",
- "jobId": "65f0aa000000000000000013",
  "generalInfo": {
   "url": "redacted",
   "domain": "redacted",
@@ -16,12 +15,7 @@
   "city": "redacted",
   "country": "FI",
   "isp": "redacted",
-  "organization": "redacted",
-  "threatStatus": {
-   "verdict": "unknown",
-   "title": "",
-   "description": ""
-  }
+  "organization": "redacted"
  },
  "dnsRecords": [
   {
@@ -52,13 +46,12 @@
  "sslCertificate": {
   "subject": "redacted",
   "issuer": "YE1",
-  "renewedAt": 946684800,
-  "expiresAt": 946684800,
+  "validFrom": "2000-01-01T00:00:00.000Z",
+  "validTo": "2000-01-01T00:00:00.000Z",
   "serialNumber": "111111111111111111111111111111111111",
   "fingerprint": "redacted"
  },
  "responseHeaders": null,
- "extractedFile": null,
  "downloadedFiles": [
   {
    "id": "00000000-0000-4000-8000-000000000002",
@@ -66,7 +59,7 @@
    "filename": "redacted",
    "detectedType": "exe",
    "mimeType": "redacted",
-   "size": 1348869,
+   "sizeBytes": 1348869,
    "receivedBytes": null,
    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
    "sourceUrl": "redacted",
@@ -77,47 +70,6 @@
   }
  ],
  "threatAnalysis": {
-  "overview": [
-   {
-    "source": "redacted",
-    "title": "redacted",
-    "description": "redacted",
-    "verdict": "benign"
-   },
-   {
-    "source": "ThreatFox",
-    "title": "redacted",
-    "description": "redacted",
-    "verdict": "benign"
-   },
-   {
-    "source": "redacted",
-    "title": "redacted",
-    "description": "redacted",
-    "verdict": "unknown"
-   }
-  ],
-  "threatDetails": [
-   {
-    "source": "phishing_detection",
-    "details": {
-     "favicon": "not_measured",
-     "visual": "no_match",
-     "logo_brand": "unavailable",
-     "typosquatting": "no_match",
-     "phishing_feed": "no_match",
-     "credential_exfil": "no_match",
-     "brand_asset_mismatch": "no_match",
-     "aitm": "no_match",
-     "cloaking": "no_match",
-     "clickfix": "no_match",
-     "bitb": "no_match",
-     "oauth_consent": "no_match",
-     "tls_fingerprints": "unavailable"
-    }
-   }
-  ],
-  "blacklist": false,
   "urlResults": [
    {
     "id": "redacted",
@@ -135,7 +87,8 @@
       "verdict": "benign"
      },
      {
-      "source": "ThreatFox",
+      "source": "threatfox",
+      "sourceLabel": "ThreatFox",
       "title": "redacted",
       "description": "redacted",
       "verdict": "benign"
@@ -187,8 +140,8 @@
      "sslCertificate": {
       "subject": "redacted",
       "issuer": "YE1",
-      "expiresAt": "2000-01-01T00:00:00.000Z",
-      "renewedAt": "2000-01-01T00:00:00.000Z",
+      "validTo": "2000-01-01T00:00:00.000Z",
+      "validFrom": "2000-01-01T00:00:00.000Z",
       "fingerprint": "redacted"
      }
     }
@@ -209,7 +162,8 @@
       "verdict": "benign"
      },
      {
-      "source": "ThreatFox",
+      "source": "threatfox",
+      "sourceLabel": "ThreatFox",
       "title": "redacted",
       "description": "redacted",
       "verdict": "benign"
@@ -270,8 +224,8 @@
      "sslCertificate": {
       "subject": "redacted",
       "issuer": "redacted",
-      "expiresAt": "2000-01-01T00:00:00.000Z",
-      "renewedAt": "2000-01-01T00:00:00.000Z",
+      "validTo": "2000-01-01T00:00:00.000Z",
+      "validFrom": "2000-01-01T00:00:00.000Z",
       "fingerprint": "redacted"
      }
     }
@@ -292,7 +246,8 @@
       "verdict": "benign"
      },
      {
-      "source": "ThreatFox",
+      "source": "threatfox",
+      "sourceLabel": "ThreatFox",
       "title": "redacted",
       "description": "redacted",
       "verdict": "benign"
@@ -330,8 +285,8 @@
      "sslCertificate": {
       "subject": "redacted",
       "issuer": "YR1",
-      "expiresAt": "2000-01-01T00:00:00.000Z",
-      "renewedAt": "2000-01-01T00:00:00.000Z",
+      "validTo": "2000-01-01T00:00:00.000Z",
+      "validFrom": "2000-01-01T00:00:00.000Z",
       "fingerprint": "redacted"
      }
     }
@@ -352,7 +307,8 @@
       "verdict": "benign"
      },
      {
-      "source": "ThreatFox",
+      "source": "threatfox",
+      "sourceLabel": "ThreatFox",
       "title": "redacted",
       "description": "redacted",
       "verdict": "benign"
@@ -390,20 +346,20 @@
      "sslCertificate": {
       "subject": "redacted",
       "issuer": "YR1",
-      "expiresAt": "2000-01-01T00:00:00.000Z",
-      "renewedAt": "2000-01-01T00:00:00.000Z",
+      "validTo": "2000-01-01T00:00:00.000Z",
+      "validFrom": "2000-01-01T00:00:00.000Z",
       "fingerprint": "redacted"
      }
     }
    }
   ]
  },
- "pages": [],
+ "sitemapUrls": [],
  "threatScore": 0,
  "scoreState": "scored",
- "riskLevel": "Minimal",
+ "riskBand": "minimal",
  "privacyScore": 0,
- "privacyRiskLevel": "Low",
+ "privacyRiskBand": "low",
  "privacyBreakdown": null,
  "privacyUnavailableReason": null,
  "privacyProvisional": false,
@@ -411,13 +367,6 @@
   "region": "redacted",
   "consentState": "no_banner",
   "excludedAfterConsent": 0
- },
- "verdictProvenance": {
-  "rawVerdict": "benign",
-  "quorumApplied": false,
-  "allowlistApplied": false,
-  "collectionState": "ok",
-  "pass": "final"
  },
  "impersonationTarget": null,
  "completeness": {
@@ -443,8 +392,6 @@
   "browserCollectionNote": null
  },
  "browserSnapshot": {
-  "jobId": "65f0aa000000000000000013",
-  "revision": "3333333333333333333333333333333333333333333333333333333333333333",
   "sections": [
    "overview",
    "findings",
@@ -454,9 +401,19 @@
  },
  "intelDetections": [],
  "metafields": {
-  "deviceProfileId": "desktop-chrome",
-  "networkConfigId": "65f0aa000000000000000014",
-  "sessionDurationSeconds": 180
+  "timeout": {
+   "value": 180,
+   "label": "redacted"
+  },
+  "device_preset": {
+   "value": "65f0aa000000000000000011",
+   "label": "Desktop"
+  },
+  "network_config": {
+   "value": "65f0aa000000000000000014",
+   "label": "redacted",
+   "source": "admin_default"
+  }
  },
  "scoredAt": "2026-11-18T15:24:02.153Z"
 }

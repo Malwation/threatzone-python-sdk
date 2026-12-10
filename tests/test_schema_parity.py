@@ -7,6 +7,7 @@ Public API guide (``docs/api/url-analysis.md``). Copy the example again when the
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +60,14 @@ def test_documented_response_parses_the_new_fields(documented_response: dict[str
 
     assert [item.state for item in report.downloaded_files] == ["completed", "incomplete"]
     assert report.score_state == "scored"
-    assert report.extracted_file is None
+    assert (report.risk_band, report.privacy_risk_band) == ("high", "medium")
+    assert report.ssl_certificate is not None
+    assert report.ssl_certificate.valid_from == datetime(
+        2023, 11, 14, 22, 13, 20, tzinfo=timezone.utc
+    )
+    assert report.ssl_certificate.valid_to == datetime(2027, 1, 15, 8, tzinfo=timezone.utc)
+    assert report.intel_detections[0].level == "malicious"
+    assert report.metafields["timeout"].value == 120
     assert report.completeness is not None
     assert report.completeness.browser_collection_note is not None
     assert report.browser_snapshot is not None

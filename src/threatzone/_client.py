@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import re
+import ssl
 import time
 import uuid
 import weakref
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from io import IOBase
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -17,7 +18,7 @@ from typing import Any, BinaryIO
 import httpx
 
 from ._config import ClientConfig
-from ._constants import MAX_RETRY_AFTER_SECONDS
+from ._constants import DEFAULT_WAIT_TIMEOUT, MAX_RETRY_AFTER_SECONDS, WAIT_PADDING_SECONDS
 from ._exceptions import (
     ConnectionError,
     ThreatZoneError,
@@ -26,6 +27,7 @@ from ._exceptions import (
     retry_after_seconds,
 )
 from ._streaming import AsyncDownloadResponse, DownloadResponse
+from .types.submissions import Submission, requested_analysis_seconds
 
 FileInput = BinaryIO | bytes | str | Path | IOBase
 
@@ -35,17 +37,6 @@ _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 _RETRY_STATUSES = frozenset({429, 503})
 _SAFE_TIMEOUTS = (httpx.ConnectTimeout, httpx.PoolTimeout)
 
-_LIST_ROUTE = re.compile(
-    r"^/(?:"
-    r"config/(?:metafields/[^/]+|environments|device-presets)"
-    r"|(?:v1/)?network-configs"
-    r"|submissions(?:/search/sha256/[^/]+)?"
-    r"|submissions/[^/]+/(?:behaviours|media|indicators|iocs|yara-rules|extracted-configs"
-    r"|artifacts|artifacts/[^/]+/jobs|eml-analysis|processes|syscalls"
-    r"|network/(?:dns|http|tcp|udp|threats|exfil-requests|endpoints))"
-    r")$"
-)
-
 
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
@@ -53,6 +44,13 @@ def _sleep(seconds: float) -> None:
 
 async def _async_sleep(seconds: float) -> None:
     await asyncio.sleep(seconds)
+
+
+def _default_wait_timeout(submission: Submission) -> float:
+    requested = requested_analysis_seconds(submission)
+    if requested is None:
+        return DEFAULT_WAIT_TIMEOUT
+    return requested + WAIT_PADDING_SECONDS
 
 
 def _is_idempotent(method: str) -> bool:
@@ -97,7 +95,7 @@ def _submission_key(key: str | None) -> str:
 
 
 def _keyed_error(error: ThreatZoneError, key: str) -> ThreatZoneError:
-    """The error of a file submission, carrying the key it sent."""
+    """The error of a create request, carrying the key it sent."""
     if isinstance(error, (TimeoutError, ConnectionError)):
         error = type(error)(
             f"{error.message} To send it again without creating a second submission, "
@@ -107,14 +105,72 @@ def _keyed_error(error: ThreatZoneError, key: str) -> ThreatZoneError:
     return error
 
 
+def _normalize_metafields(
+    metafields: Mapping[str, Any] | list[dict[str, Any]] | None,
+) -> dict[str, Any] | None:
+    """The metafields as the object map that the API reads, without ``None`` values.
+
+    The input is a map, or a list of ``{"key": ..., "value": ...}`` objects. An empty string
+    stays, because it can be a listed option of a metafield.
+    """
+    if metafields is None:
+        return None
+    if isinstance(metafields, Mapping):
+        items = list(metafields.items())
+    elif isinstance(metafields, list):
+        items = []
+        for item in metafields:
+            if not isinstance(item, dict) or "key" not in item:
+                raise TypeError("metafields list items must be dicts with at least a 'key' field")
+            items.append((str(item["key"]), item.get("value")))
+    else:
+        raise TypeError("metafields must be a dict or a list of {'key', 'value'} objects")
+    return {key: value for key, value in items if value is not None}
+
+
 def _transport_error(error: httpx.TransportError) -> ConnectionError:
     """A transport failure that ``_request`` does not map, such as a dropped response."""
     return ConnectionError(f"The connection failed during the request: {error}.")
 
 
-def is_list_route(path: str) -> bool:
-    """``True`` for a list route that accepts the ``envelope`` parameter."""
-    return _LIST_ROUTE.match(path) is not None
+def _connect_error(error: httpx.ConnectError, base_url: str) -> ConnectionError:
+    """A connection error, with the TLS options when the certificate check failed."""
+    if "CERTIFICATE_VERIFY_FAILED" in str(error):
+        return ConnectionError(
+            f"TLS certificate verification failed for {base_url}. "
+            "For an on-premise server with a private CA, pass a CA bundle path: "
+            'verify_ssl="/path/to/ca-bundle.pem". '
+            "To turn verification off, pass verify_ssl=False."
+        )
+    return ConnectionError(f"Failed to connect: {error}")
+
+
+def _ssl_verify(verify_ssl: bool | str) -> bool | ssl.SSLContext:
+    """The httpx ``verify`` value: a CA bundle file or directory becomes an SSL context."""
+    if isinstance(verify_ssl, bool):
+        return verify_ssl
+    if Path(verify_ssl).is_dir():
+        return ssl.create_default_context(capath=verify_ssl)
+    return ssl.create_default_context(cafile=verify_ssl)
+
+
+def _call_timeout(timeout: float | None, client_timeout: httpx.Timeout) -> httpx.Timeout:
+    """The timeout of one call, or the client timeout when ``timeout`` is ``None``."""
+    return httpx.Timeout(timeout) if timeout is not None else client_timeout
+
+
+def _iso_time(value: datetime | None) -> str | None:
+    """The UTC time in the JavaScript ``toISOString()`` form, for example
+    ``2026-11-12T09:30:00.000Z``. Pass a timezone-aware datetime; a naive value is read as
+    local time."""
+    if value is None:
+        return None
+    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _scored_at_text(value: datetime | str | None) -> str | None:
+    """The ``scoredAt`` query value: a text unchanged, a datetime in the ``_iso_time`` form."""
+    return value if isinstance(value, str) else _iso_time(value)
 
 
 class BaseClient:
@@ -152,12 +208,8 @@ class BaseClient:
 
         return field_name, (filename, content, "application/octet-stream")
 
-    def _query_params(
-        self, method: str, path: str, params: Mapping[str, Any] | None
-    ) -> dict[str, Any] | None:
+    def _query_params(self, params: Mapping[str, Any] | None) -> dict[str, Any] | None:
         filtered = {k: v for k, v in (params or {}).items() if v is not None}
-        if self._config.list_envelope and method.upper() == "GET" and is_list_route(path):
-            filtered["envelope"] = 1
         return filtered or None
 
     def _cleanup_files(self, files: Mapping[str, Any] | None) -> None:
@@ -186,30 +238,13 @@ class BaseClient:
 
         data: dict[str, Any] = {}
         for key, value in fields.items():
+            if key == "metafields":
+                value = _normalize_metafields(value)
             if value is None:
-                continue
-            if key == "metafields" and isinstance(value, list):
-                # Accept both formats:
-                # - {"timeout": 120, "internet_connection": True}
-                # - [{"key": "timeout", "value": 120}, ...]
-                # Normalize to the object-map format expected by the Public API.
-                normalized: dict[str, Any] = {}
-                for item in value:
-                    if not isinstance(item, dict) or "key" not in item:
-                        raise TypeError(
-                            "metafields list items must be dicts with at least a 'key' field"
-                        )
-                    k = str(item["key"])
-                    normalized[k] = item.get("value")
-                import json
-
-                data[key] = json.dumps(normalized)
                 continue
             if isinstance(value, bool):
                 data[key] = str(value).lower()
             elif isinstance(value, (list, dict)):
-                import json
-
                 data[key] = json.dumps(value)
             else:
                 data[key] = str(value)
@@ -234,7 +269,7 @@ class SyncHTTPClient(BaseClient):
             self._client = httpx.Client(
                 timeout=httpx.Timeout(config.timeout),
                 follow_redirects=True,
-                verify=config.verify_ssl,
+                verify=_ssl_verify(config.verify_ssl),
             )
             self._owns_client = True
 
@@ -263,6 +298,7 @@ class SyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         """Make an HTTP request with error handling and retries.
 
@@ -273,7 +309,7 @@ class SyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         request_headers = {**self._config.get_headers(), **(headers or {})}
-        query = self._query_params(method, path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -287,6 +323,7 @@ class SyncHTTPClient(BaseClient):
                     data=data,
                     files=files,
                     headers=request_headers,
+                    timeout=_call_timeout(timeout, self._client.timeout),
                 )
             except httpx.TimeoutException as e:
                 if last_attempt or not _may_retry_timeout(method, e):
@@ -295,7 +332,7 @@ class SyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 _sleep(2**attempt)
                 continue
 
@@ -325,20 +362,39 @@ class SyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Make a POST request."""
+        """Make a POST request. ``timeout`` replaces the client timeout for this call."""
         try:
-            return self._request("POST", path, json=json, data=data, files=files, headers=headers)
+            return self._request(
+                "POST", path, json=json, data=data, files=files, headers=headers, timeout=timeout
+            )
         finally:
             self._cleanup_files(files)
 
-    def post_submission(
-        self, path: str, multipart: Mapping[str, Any], idempotency_key: str | None
+    def post_keyed(
+        self,
+        path: str,
+        *,
+        idempotency_key: str | None,
+        json: Any | None = None,
+        multipart: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """POST a file submission with its ``Idempotency-Key``; an error carries the key."""
+        """POST a create request with its ``Idempotency-Key``; an error carries the key.
+
+        ``multipart`` is the result of ``_build_multipart_data()``. A new UUID4 is the key
+        when ``idempotency_key`` is ``None``.
+        """
         key = _submission_key(idempotency_key)
         try:
-            return self.post(path, **multipart, headers={IDEMPOTENCY_KEY_HEADER: key})
+            return self.post(
+                path,
+                json=json,
+                **(multipart or {}),
+                headers={IDEMPOTENCY_KEY_HEADER: key},
+                timeout=timeout,
+            )
         except ThreatZoneError as error:
             keyed = _keyed_error(error, key)
             if keyed is error:
@@ -350,6 +406,10 @@ class SyncHTTPClient(BaseClient):
     def put(self, path: str, *, json: Any | None = None) -> httpx.Response:
         """Make a PUT request."""
         return self._request("PUT", path, json=json)
+
+    def patch(self, path: str, *, json: Any | None = None) -> httpx.Response:
+        """Make a PATCH request. The transport does not retry it."""
+        return self._request("PATCH", path, json=json)
 
     def delete(self, path: str) -> httpx.Response:
         """Make a DELETE request without a body."""
@@ -368,7 +428,7 @@ class SyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         headers = self._config.get_headers()
-        query = self._query_params("GET", path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -383,7 +443,7 @@ class SyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 _sleep(2**attempt)
                 continue
 
@@ -421,7 +481,7 @@ class AsyncHTTPClient(BaseClient):
             self._client = httpx.AsyncClient(
                 timeout=httpx.Timeout(config.timeout),
                 follow_redirects=True,
-                verify=config.verify_ssl,
+                verify=_ssl_verify(config.verify_ssl),
             )
             self._owns_client = True
 
@@ -450,6 +510,7 @@ class AsyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         """Make an HTTP request with error handling and retries.
 
@@ -460,7 +521,7 @@ class AsyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         request_headers = {**self._config.get_headers(), **(headers or {})}
-        query = self._query_params(method, path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -474,6 +535,7 @@ class AsyncHTTPClient(BaseClient):
                     data=data,
                     files=files,
                     headers=request_headers,
+                    timeout=_call_timeout(timeout, self._client.timeout),
                 )
             except httpx.TimeoutException as e:
                 if last_attempt or not _may_retry_timeout(method, e):
@@ -482,7 +544,7 @@ class AsyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 await _async_sleep(2**attempt)
                 continue
 
@@ -512,22 +574,39 @@ class AsyncHTTPClient(BaseClient):
         data: Mapping[str, Any] | None = None,
         files: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Make a POST request."""
+        """Make a POST request. ``timeout`` replaces the client timeout for this call."""
         try:
             return await self._request(
-                "POST", path, json=json, data=data, files=files, headers=headers
+                "POST", path, json=json, data=data, files=files, headers=headers, timeout=timeout
             )
         finally:
             self._cleanup_files(files)
 
-    async def post_submission(
-        self, path: str, multipart: Mapping[str, Any], idempotency_key: str | None
+    async def post_keyed(
+        self,
+        path: str,
+        *,
+        idempotency_key: str | None,
+        json: Any | None = None,
+        multipart: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """POST a file submission with its ``Idempotency-Key``; an error carries the key."""
+        """POST a create request with its ``Idempotency-Key``; an error carries the key.
+
+        ``multipart`` is the result of ``_build_multipart_data()``. A new UUID4 is the key
+        when ``idempotency_key`` is ``None``.
+        """
         key = _submission_key(idempotency_key)
         try:
-            return await self.post(path, **multipart, headers={IDEMPOTENCY_KEY_HEADER: key})
+            return await self.post(
+                path,
+                json=json,
+                **(multipart or {}),
+                headers={IDEMPOTENCY_KEY_HEADER: key},
+                timeout=timeout,
+            )
         except ThreatZoneError as error:
             keyed = _keyed_error(error, key)
             if keyed is error:
@@ -539,6 +618,10 @@ class AsyncHTTPClient(BaseClient):
     async def put(self, path: str, *, json: Any | None = None) -> httpx.Response:
         """Make a PUT request."""
         return await self._request("PUT", path, json=json)
+
+    async def patch(self, path: str, *, json: Any | None = None) -> httpx.Response:
+        """Make a PATCH request. The transport does not retry it."""
+        return await self._request("PATCH", path, json=json)
 
     async def delete(self, path: str) -> httpx.Response:
         """Make a DELETE request without a body."""
@@ -557,7 +640,7 @@ class AsyncHTTPClient(BaseClient):
         """
         url = self._config.build_url(path)
         headers = self._config.get_headers()
-        query = self._query_params("GET", path, params)
+        query = self._query_params(params)
         max_retries = self._config.max_retries
 
         for attempt in range(max_retries + 1):
@@ -572,7 +655,7 @@ class AsyncHTTPClient(BaseClient):
                 continue
             except httpx.ConnectError as e:
                 if last_attempt:
-                    raise ConnectionError(f"Failed to connect: {e}") from e
+                    raise _connect_error(e, self._config.base_url) from e
                 await _async_sleep(2**attempt)
                 continue
 

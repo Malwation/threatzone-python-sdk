@@ -2,10 +2,14 @@
  "items": [
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3073,
    "eventCount": 1,
@@ -19,21 +23,19 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3074,
    "eventCount": 1,
@@ -47,21 +49,19 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3075,
    "eventCount": 1,
@@ -75,21 +75,19 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3076,
    "eventCount": 1,
@@ -103,21 +101,19 @@
     "Protect": "redacted",
     "RegionSize": "redacted",
     "ZeroBits": "redacted",
-    "api": "NtAllocateVirtualMemory",
-    "previous_mode": "kernel",
-    "function": "NtAllocateVirtualMemory",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "NtAllocateVirtualMemory"
+    "previous_mode": "kernel"
    }
   },
   {
    "type": "process",
-   "pid": 3676,
+   "process": {
+    "pid": 3676,
+    "pidGen": 90,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 4952,
-   "pidGen": 90,
-   "processName": "redacted",
    "operation": "spawn",
    "eventId": 3086,
    "eventCount": 1,
@@ -133,16 +129,13 @@
     "ntstatus": "redacted",
     "cmd": "redacted",
     "childPid": 596,
-    "childImage": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "SPAWN",
-    "Method": "SPAWN"
+    "childImage": "redacted"
    }
   }
  ],
  "total": 9053,
  "totalExact": true,
  "page": 1,
- "limit": 5,
- "totalPages": 1811
+ "pageSize": 5,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/behaviours?pageSize=5&page=2"
 }

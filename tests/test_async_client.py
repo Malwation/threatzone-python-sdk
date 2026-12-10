@@ -7,33 +7,41 @@ to patch httpx.AsyncClient.request.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
+import uuid as uuid_module
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args, get_type_hints
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from threatzone import AsyncThreatZone
+from tests.conftest import RequestRecorder
+from threatzone import AsyncThreatZone, IdempotencyKeyReusedError, UnprocessableEntityError
 from threatzone._exceptions import (
     AnalysisTimeoutError,
     ArtifactNotAnalyzableError,
     AuthenticationError,
     BadRequestError,
-    BehaviourIndexingError,
+    BehaviourIndexBuildingError,
     BehaviourTooLargeError,
     BehaviourUnreadableError,
+    ConflictError,
     ConnectionError,
     FileTooLargeError,
     InternalServerError,
     NotFoundError,
     PdfReportPendingError,
     PermissionDeniedError,
+    QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
+    ThreatZoneError,
     TimeoutError,
     UrlFetchError,
     YaraRulePendingError,
@@ -43,7 +51,6 @@ from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactJob,
@@ -65,10 +72,12 @@ from threatzone.types import (
     IndicatorsResponse,
     IoCsResponse,
     Killchain,
+    ListEnvelope,
     MediaFile,
     Message,
     MetafieldOption,
     Metafields,
+    MetafieldScanType,
     MitreResponse,
     NetworkConfigListItem,
     NetworkEndpoints,
@@ -90,9 +99,9 @@ from threatzone.types import (
     StringsPage,
     Submission,
     SubmissionCreated,
+    SubmissionListItem,
     SyscallSearchResult,
     SyscallsResponse,
-    TotalCountList,
     UrlAnalysisBrowserSection,
     UrlAnalysisIndicatorEvidence,
     UrlAnalysisIndicators,
@@ -108,6 +117,10 @@ from threatzone.types import (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _envelope(rows: list[Any]) -> dict[str, Any]:
+    return {"items": rows, "total": len(rows), "page": 1, "pageSize": len(rows), "next": None}
 
 
 def _make_response(
@@ -254,10 +267,8 @@ class TestAsyncClientInitialization:
                     },
                     "plan": {
                         "planName": "Free",
-                        "startTime": "2024-01-01",
-                        "endTime": "Unlimited",
                         "subsTime": "monthly",
-                        "fileLimits": {"extensions": [], "fileSize": "0"},
+                        "fileLimits": {"extensions": [], "sizeBytes": 0},
                         "submissionLimits": {
                             "apiLimit": 0,
                             "dailyLimit": 0,
@@ -349,7 +360,7 @@ class TestAsyncConfiguration:
     async def test_get_environments_happy(
         self, api_key: str, sample_environments: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_environments))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_environments)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 envs = await client.get_environments()
@@ -376,27 +387,29 @@ class TestAsyncConfiguration:
     async def test_list_network_configs_happy(
         self, api_key: str, sample_network_config: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, {"items": [sample_network_config]}))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_network_config])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 configs = await client.list_network_configs()
         assert all(isinstance(c, NetworkConfigListItem) for c in configs)
         assert configs[0].id == "cfg1"
         assert configs[0].has_config_file is False
-        assert _call_url(mock).endswith("/v1/network-configs")
+        assert _call_url(mock).endswith("/public-api/network-configs")
 
     async def test_list_network_configs_empty(self, api_key: str) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, {"items": []}))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 configs = await client.list_network_configs()
         assert configs == []
-        assert _call_url(mock).endswith("/v1/network-configs")
+        assert _call_url(mock).endswith("/public-api/network-configs")
 
     async def test_get_metafields_specific(
         self, api_key: str, sample_metafields: dict[str, list[dict[str, Any]]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_metafields["sandbox"]))
+        ctx, mock = _patched_async_client(
+            _make_response(200, _envelope(sample_metafields["sandbox"]))
+        )
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 meta = await client.get_metafields("sandbox")
@@ -421,12 +434,12 @@ class TestAsyncDevicePresets:
     async def test_get_device_presets(
         self, api_key: str, device_presets_payload: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, device_presets_payload))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(device_presets_payload)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 presets = await client.get_device_presets()
         assert all(isinstance(p, DevicePresetOption) for p in presets)
-        assert [p.id for p in presets] == [
+        assert [p.value for p in presets] == [
             "68b0000000000000000000a2",
             "68b0000000000000000000a1",
         ]
@@ -529,12 +542,11 @@ class TestAsyncCreateSubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.create_url_submission("https://example.com")
         assert isinstance(result, SubmissionCreated)
-        assert _call_url(mock).endswith("/submissions/url_analysis")
+        assert _call_url(mock).endswith("/submissions/url-analysis")
         _, kwargs = mock.call_args
         assert kwargs["json"] == {
             "url": "https://example.com",
             "private": False,
-            "safeBrowsing": False,
         }
 
     async def test_create_url_submission_400(self, api_key: str) -> None:
@@ -543,32 +555,6 @@ class TestAsyncCreateSubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 with pytest.raises(BadRequestError):
                     await client.create_url_submission("not-a-url")
-
-    async def test_create_url_submission_sends_safe_browsing(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_url_submission(
-                    "https://example.com", private=True, safe_browsing=True
-                )
-        _, kwargs = mock.call_args
-        assert kwargs["json"] == {
-            "url": "https://example.com",
-            "private": True,
-            "safeBrowsing": True,
-        }
-
-    async def test_create_url_submission_safe_browsing_defaults_false(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_url_submission("https://example.com")
-        _, kwargs = mock.call_args
-        assert kwargs["json"]["safeBrowsing"] is False
 
     async def test_create_url_submission_sends_metafields_and_configurations(
         self, api_key: str, sample_submission_created: dict[str, Any]
@@ -672,20 +658,6 @@ class TestAsyncCreateSubmissions:
         data = kwargs.get("data") or {}
         assert data.get("autoSelectEnvironment") == "false"
 
-    async def test_create_open_in_browser_submission_sends_auto_select_environment(
-        self, api_key: str, sample_submission_created: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_submission_created))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.create_open_in_browser_submission(
-                    "https://example.com",
-                    auto_select_environment=True,
-                )
-        _, kwargs = mock.call_args
-        body = kwargs["json"]
-        assert body.get("autoSelectEnvironment") is True
-
 
 # ---------------------------------------------------------------------------
 # Submissions - Query
@@ -701,11 +673,11 @@ class TestAsyncQuerySubmissions:
         ctx, mock = _patched_async_client(_make_response(200, sample_paginated_submissions))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                page = await client.list_submissions(page=2, limit=50)
+                page = await client.list_submissions(page=2, page_size=50)
         assert isinstance(page, PaginatedSubmissions)
         params = _call_params(mock)
         assert params["page"] == 2
-        assert params["limit"] == 50
+        assert params["pageSize"] == 50
 
     async def test_list_submissions_with_filters(
         self,
@@ -719,7 +691,6 @@ class TestAsyncQuerySubmissions:
                     level=["malicious"],
                     type="file",
                     sha256="abc",
-                    filename="evil.exe",
                     start_date="2024-01-01",
                     end_date="2024-01-31",
                     private=True,
@@ -801,8 +772,8 @@ class TestAsyncQuerySubmissions:
             async with AsyncThreatZone(api_key=api_key) as client:
                 sub = await client.get_submission("sub-789")
         assert sub.score_breakdown is not None
-        assert sub.score_breakdown.deciding_layer == "indicator_mean"
-        assert sub.overview.duration == 42.7
+        assert sub.score_breakdown.level == "malicious"
+        assert sub.overview.duration_seconds == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
         assert sub.reports[0].metafields is not None
@@ -818,11 +789,11 @@ class TestAsyncQuerySubmissions:
     async def test_search_by_sha256_happy(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_submission])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 results = await client.search_by_sha256("abc")
-        assert all(isinstance(r, Submission) for r in results)
+        assert all(isinstance(r, SubmissionListItem) for r in results.items)
         assert _call_url(mock).endswith("/submissions/search/sha256/abc")
 
     async def test_search_by_sha256_404(self, api_key: str) -> None:
@@ -860,6 +831,9 @@ class TestAsyncWaitForCompletion:
                     "score": None,
                 }
             ],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
 
         call_count = 0
@@ -888,6 +862,9 @@ class TestAsyncWaitForCompletion:
                     "score": None,
                 }
             ],
+            "lifecycle": "running",
+            "finalized": False,
+            "finalizedAt": None,
         }
         ctx, _ = _patched_async_client(_make_response(200, in_progress))
         with ctx:
@@ -952,7 +929,7 @@ class TestAsyncIndicatorsSurface:
                     pid=1234,
                     attack_code="T1547.001",
                     page=2,
-                    limit=10,
+                    page_size=10,
                 )
         params = _call_params(mock)
         assert params["level"] == "malicious"
@@ -960,7 +937,7 @@ class TestAsyncIndicatorsSurface:
         assert params["pid"] == 1234
         assert params["attackCode"] == "T1547.001"
         assert params["page"] == 2
-        assert params["limit"] == 10
+        assert params["pageSize"] == 10
 
     async def test_get_indicators_409(self, api_key: str) -> None:
         body = _409_body()
@@ -996,9 +973,9 @@ class TestAsyncIndicatorsSurface:
         ctx, mock = _patched_async_client(_make_response(200, sample_iocs_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_iocs("sub-789", type="domain", page=2, limit=50)
+                await client.get_iocs("sub-789", types=["domain"], page=2, page_size=50)
         params = _call_params(mock)
-        assert params == {"type": "domain", "page": 2, "limit": 50}
+        assert params == {"types": ["domain"], "page": 2, "pageSize": 50}
 
     async def test_get_iocs_with_tier(
         self, api_key: str, sample_iocs_response: dict[str, Any]
@@ -1039,9 +1016,9 @@ class TestAsyncIndicatorsSurface:
         ctx, mock = _patched_async_client(_make_response(200, sample_yara_rules_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_yara_rules("sub-789", category="malicious", page=1, limit=20)
+                await client.get_yara_rules("sub-789", level="malicious", page=1, page_size=20)
         params = _call_params(mock)
-        assert params == {"category": "malicious", "page": 1, "limit": 20}
+        assert params == {"level": "malicious", "page": 1, "pageSize": 20}
 
     async def test_get_yara_rules_404(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(404, {"message": "no"}))
@@ -1097,7 +1074,7 @@ class TestAsyncIndicatorsSurface:
     async def test_get_artifacts_with_source(
         self, api_key: str, sample_artifact_v2: dict[str, Any]
     ) -> None:
-        body = {"items": [sample_artifact_v2], "total": 1}
+        body = _envelope([sample_artifact_v2])
         ctx, mock = _patched_async_client(_make_response(200, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
@@ -1134,7 +1111,7 @@ class TestAsyncIndicatorsSurface:
         )
 
     async def test_get_artifact_jobs_empty(self, api_key: str) -> None:
-        ctx, _ = _patched_async_client(_make_response(200, {"items": []}))
+        ctx, _ = _patched_async_client(_make_response(200, _envelope([])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 jobs = await client.get_artifact_jobs("sub-789", "507f1f77bcf86cd799439015")
@@ -1158,7 +1135,7 @@ class TestAsyncIndicatorsSurface:
     async def test_get_eml_analysis_returns_list(
         self, api_key: str, sample_eml_analysis_list: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_eml_analysis_list))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_eml_analysis_list)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.get_eml_analysis("sub-789")
@@ -1216,7 +1193,7 @@ class TestAsyncReportEnvelopes:
             async with AsyncThreatZone(api_key=api_key) as client:
                 res = await client.get_static_scan_results("sub-789")
         assert isinstance(res, StaticScanResponse)
-        assert res.report_format == "exe"
+        assert res.format == "exe"
         assert _call_url(mock).endswith("/submissions/sub-789/static-scan")
 
     async def test_get_static_scan_results_409(self, api_key: str) -> None:
@@ -1399,7 +1376,7 @@ class TestAsyncDynamicReport:
                 killchain = await client.get_killchain("sub-789")
         assert isinstance(killchain, Killchain)
         assert _call_url(mock).endswith("/submissions/sub-789/killchain")
-        assert killchain.created_processes[0].work_dir == "C:\\Users\\Public"
+        assert killchain.created_processes[0].cwd == "C:\\Users\\Public"
 
     async def test_get_killchain_409(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(409, _409_body()))
@@ -1433,7 +1410,6 @@ class TestAsyncDynamicReport:
         params = _call_params(mock)
         assert "os" not in params
 
-    @pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
     async def test_get_behaviours_with_filters(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
@@ -1442,20 +1418,19 @@ class TestAsyncDynamicReport:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_behaviours(
                     "sub-789",
-                    pid=1234,
-                    operation="create",
+                    pids=[1234],
+                    operations=["create"],
                     page=2,
-                    limit=50,
+                    page_size=50,
                 )
         params = _call_params(mock)
         assert "os" not in params
-        assert params["pid"] == 1234
-        assert params["operation"] == "create"
+        assert params["pids"] == "1234"
+        assert params["operations"] == "create"
         assert params["page"] == 2
-        assert params["limit"] == 50
+        assert params["pageSize"] == 50
 
-    @pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
-    async def test_get_behaviours_sends_type_and_process_name(
+    async def test_get_behaviours_sends_types_and_process_name_contains(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_behaviours_response))
@@ -1463,15 +1438,15 @@ class TestAsyncDynamicReport:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_behaviours(
                     "sub-789",
-                    type="registry",
-                    process_name="cmd.exe",
+                    types=["registry"],
+                    process_name_contains="cmd.exe",
                 )
         params = _call_params(mock)
         assert "os" not in params
-        assert params["type"] == "registry"
-        assert params["processName"] == "cmd.exe"
+        assert params["types"] == "registry"
+        assert params["processNameContains"] == "cmd.exe"
 
-    async def test_get_behaviours_omits_type_and_process_name_when_none(
+    async def test_get_behaviours_omits_unset_filters(
         self, api_key: str, sample_behaviours_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_behaviours_response))
@@ -1513,9 +1488,9 @@ class TestAsyncDynamicReport:
         ctx, mock = _patched_async_client(_make_response(200, sample_syscalls_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_syscalls("sub-789", page=2, limit=200)
+                await client.get_syscalls("sub-789", page=2, page_size=200)
         params = _call_params(mock)
-        assert params == {"page": 2, "limit": 200}
+        assert params == {"page": 2, "pageSize": 200}
 
     async def test_get_syscalls_409(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(409, _409_body()))
@@ -1545,7 +1520,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
                     to_timestamp=1712345690,
                     syscall_line_from=15000,
                     syscall_line_to=16000,
-                    text="payload.dll",
+                    search="payload.dll",
                     fields={"path": "temp", "key": ["run", "runonce"]},
                     sort="time",
                 )
@@ -1562,7 +1537,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             "toTimestamp": 1712345690,
             "syscallLineFrom": 15000,
             "syscallLineTo": 16000,
-            "text": "payload.dll",
+            "search": "payload.dll",
             "field.path": "temp",
             "field.key": ["run", "runonce"],
             "sort": "time",
@@ -1579,20 +1554,20 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
                 await client.get_behaviours("sub-789", page=1)
         assert _call_params(mock) == {"page": 1}
 
-    async def test_get_behaviours_indexing_409(self, api_key: str) -> None:
+    async def test_get_behaviours_index_building_503(self, api_key: str) -> None:
         body = {
-            "statusCode": 409,
-            "error": "Conflict",
-            "message": "The behaviour index of this submission is not ready.",
-            "code": "BEHAVIOUR_INDEXING",
-            "details": {"retryAfterSeconds": 60},
+            "statusCode": 503,
+            "error": "Service Unavailable",
+            "message": "The behaviour index of this submission is being built.",
+            "code": "BEHAVIOUR_INDEX_BUILDING",
+            "details": {"retryAfterSeconds": 90},
         }
-        ctx, _ = _patched_async_client(_make_response(409, body))
+        ctx, _ = _patched_async_client(_make_response(503, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(BehaviourIndexingError) as exc_info:
+                with pytest.raises(BehaviourIndexBuildingError) as exc_info:
                     await client.get_behaviours("sub-789", pids=[1508])
-        assert exc_info.value.retry_after == 60.0
+        assert exc_info.value.retry_after == 90.0
 
     async def test_get_behaviours_too_large_413(self, api_key: str) -> None:
         body = {
@@ -1625,7 +1600,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             async with AsyncThreatZone(api_key=api_key) as client:
                 summary = await client.get_behaviour_summary("sub-789")
         assert isinstance(summary, BehaviourSummary)
-        assert summary.total_count == 1337
+        assert summary.total == 1337
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/summary")
 
     async def test_get_behaviour_summary_rate_limited(self, api_key: str) -> None:
@@ -1648,14 +1623,14 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 facets = await client.get_behaviour_facets(
-                    "sub-789", "operation", contains="reg", first=50, pids=[1508]
+                    "sub-789", "operation", search="reg", first=50, pids=[1508]
                 )
         assert isinstance(facets, BehaviourFacets)
         assert facets.complete is False
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/facets")
         assert _call_params(mock) == {
             "field": "operation",
-            "contains": "reg",
+            "search": "reg",
             "first": 50,
             "pids": "1508",
         }
@@ -1687,33 +1662,33 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.search_syscalls(
                     "sub-789",
-                    query="NtCreateFile",
+                    search="NtCreateFile",
                     pids=[3568, 4128],
                     failed_only=True,
                     apis=["NtCreateFile", "ntdll!NtWriteFile"],
                     after_line=0,
-                    limit=50,
+                    page_size=50,
                 )
         assert isinstance(result, SyscallSearchResult)
-        assert result.lines[0].line == 3000
+        assert result.items[0].line == 3000
         assert _call_url(mock).endswith("/submissions/sub-789/syscalls/search")
         assert _call_params(mock) == {
-            "query": "NtCreateFile",
+            "search": "NtCreateFile",
             "pids": "3568,4128",
             "failedOnly": "true",
             "apis": "NtCreateFile,ntdll!NtWriteFile",
             "afterLine": 0,
-            "limit": 50,
+            "pageSize": 50,
         }
 
-    async def test_search_syscalls_sends_only_the_query(
+    async def test_search_syscalls_sends_only_the_search_text(
         self, api_key: str, sample_syscall_search_response: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_syscall_search_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.search_syscalls("sub-789", query="NtCreateFile", failed_only=False)
-        assert _call_params(mock) == {"query": "NtCreateFile", "failedOnly": "false"}
+                await client.search_syscalls("sub-789", search="NtCreateFile", failed_only=False)
+        assert _call_params(mock) == {"search": "NtCreateFile", "failedOnly": "false"}
 
 
 # ---------------------------------------------------------------------------
@@ -1765,8 +1740,7 @@ class TestAsyncUrlAnalysis:
         assert session.state == "running"
         assert session.vnc_available is True
         assert session.link == "wss://gateway.example/?token=abc"
-        assert session.session_config is not None
-        assert session.session_config.device_preset_name == "iPhone 15 Pro"
+        assert session.metafields["device_preset"].label == "iPhone 15 Pro"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/session")
 
     async def test_get_url_analysis_session_503(self, api_key: str, submission_uuid: str) -> None:
@@ -1808,7 +1782,7 @@ class TestAsyncUrlAnalysis:
                 200,
                 {
                     "message": "Interactive browser session is already ending",
-                    "expiresAt": 1756288860000,
+                    "expiresAt": "2025-08-27T10:01:00.000Z",
                     "alreadyEnding": True,
                 },
             )
@@ -1817,7 +1791,7 @@ class TestAsyncUrlAnalysis:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.stop_url_analysis_session(submission_uuid)
         assert isinstance(result, UrlAnalysisSessionStop)
-        assert result.expires_at == 1756288860000
+        assert result.expires_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         assert result.already_ending is True
         assert _call_method(mock) == "POST"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/session/stop")
@@ -1832,7 +1806,7 @@ class TestAsyncUrlAnalysis:
             async with AsyncThreatZone(api_key=api_key) as client:
                 result = await client.restart_url_analysis(submission_uuid)
         assert _call_method(mock) == "POST"
-        assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/restart/url_analysis")
+        assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/url-analysis/restart")
         assert "restart" in result.message
 
 
@@ -1875,7 +1849,7 @@ class TestUrlAnalysisScoreExplanation:
             f"/submissions/{submission_uuid}/url-analysis/indicators/domain-age/evidence/whois"
         )
         assert _call_params(mock) == {
-            "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
+            "revision": "5399f1191fe095d5a431c9606018bb3d",
             "scoredAt": "2026-10-01T09:30:00.000Z",
         }
 
@@ -1892,8 +1866,8 @@ class TestUrlAnalysisScoreExplanation:
                     submission_uuid,
                     "domain-age",
                     "whois",
-                    job_id="6710a3f2c1d2e3f4a5b6c7d8",
-                    scored_at="2026-10-01T09:30:00.000Z",
+                    revision="5399f1191fe095d5a431c9606018bb3d",
+                    scored_at=datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc),
                 )
         assert mock.call_count == 1
 
@@ -1956,27 +1930,27 @@ class TestAsyncNetwork:
     async def test_get_dns_queries_happy(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_dns_queries))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_dns_queries)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 queries = await client.get_dns_queries("sub-789")
-        assert all(isinstance(q, DnsQuery) for q in queries)
+        assert all(isinstance(q, DnsQuery) for q in queries.items)
         assert _call_url(mock).endswith("/submissions/sub-789/network/dns")
 
     async def test_get_dns_queries_with_pagination(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_dns_queries))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_dns_queries)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_dns_queries("sub-789", limit=10, skip=20)
+                await client.get_dns_queries("sub-789", page_size=10, skip=20)
         params = _call_params(mock)
-        assert params == {"limit": 10, "skip": 20}
+        assert params == {"pageSize": 10, "skip": 20}
 
     async def test_get_network_lists_send_the_attribution_filter(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_tcp_connections(
@@ -1994,23 +1968,23 @@ class TestAsyncNetwork:
     async def test_get_http_requests_happy(
         self, api_key: str, sample_http_requests: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_http_requests))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_http_requests)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 requests = await client.get_http_requests("sub-789")
-        assert all(isinstance(r, HttpRequest) for r in requests)
-        assert requests[0].host == "malware.example.com"
+        assert all(isinstance(r, HttpRequest) for r in requests.items)
+        assert requests.items[0].host == "malware.example.com"
         assert _call_url(mock).endswith("/submissions/sub-789/network/http")
 
     async def test_get_http_requests_with_pagination(
         self, api_key: str, sample_http_requests: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_http_requests))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_http_requests)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_http_requests("sub-789", limit=5, skip=10)
+                await client.get_http_requests("sub-789", page_size=5, skip=10)
         params = _call_params(mock)
-        assert params == {"limit": 5, "skip": 10}
+        assert params == {"pageSize": 5, "skip": 10}
 
     async def test_get_http_requests_404(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(404, {"message": "no"}))
@@ -2022,22 +1996,22 @@ class TestAsyncNetwork:
     async def test_get_tcp_connections_happy(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 conns = await client.get_tcp_connections("sub-789")
-        assert all(isinstance(c, Connection) for c in conns)
-        assert conns[0].destination_port == 443
+        assert all(isinstance(c, Connection) for c in conns.items)
+        assert conns.items[0].destination_port == 443
 
     async def test_get_tcp_connections_with_pagination(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_tcp_connections))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_tcp_connections)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_tcp_connections("sub-789", limit=2, skip=3)
+                await client.get_tcp_connections("sub-789", page_size=2, skip=3)
         params = _call_params(mock)
-        assert params == {"limit": 2, "skip": 3}
+        assert params == {"pageSize": 2, "skip": 3}
 
     async def test_get_tcp_connections_500(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(500, {"message": "boom"}))
@@ -2049,22 +2023,22 @@ class TestAsyncNetwork:
     async def test_get_udp_connections_happy(
         self, api_key: str, sample_udp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_udp_connections))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_udp_connections)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 conns = await client.get_udp_connections("sub-789")
-        assert all(isinstance(c, Connection) for c in conns)
-        assert conns[0].destination_port == 53
+        assert all(isinstance(c, Connection) for c in conns.items)
+        assert conns.items[0].destination_port == 53
 
     async def test_get_udp_connections_with_pagination(
         self, api_key: str, sample_udp_connections: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_udp_connections))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_udp_connections)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_udp_connections("sub-789", limit=2, skip=3)
+                await client.get_udp_connections("sub-789", page_size=2, skip=3)
         params = _call_params(mock)
-        assert params == {"limit": 2, "skip": 3}
+        assert params == {"pageSize": 2, "skip": 3}
 
     async def test_get_udp_connections_404(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(404, {"message": "no"}))
@@ -2076,22 +2050,22 @@ class TestAsyncNetwork:
     async def test_get_network_threats_happy(
         self, api_key: str, sample_network_threats: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_network_threats))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_network_threats)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 threats = await client.get_network_threats("sub-789")
-        assert all(isinstance(t, NetworkThreat) for t in threats)
-        assert threats[0].severity == "high"
+        assert all(isinstance(t, NetworkThreat) for t in threats.items)
+        assert threats.items[0].severity == "high"
 
     async def test_get_network_threats_with_pagination(
         self, api_key: str, sample_network_threats: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_network_threats))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_network_threats)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_network_threats("sub-789", limit=10, skip=5)
+                await client.get_network_threats("sub-789", page_size=10, skip=5)
         params = _call_params(mock)
-        assert params == {"limit": 10, "skip": 5}
+        assert params == {"pageSize": 10, "skip": 5}
 
     async def test_get_network_threats_500(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(500, {"message": "boom"}))
@@ -2127,12 +2101,12 @@ def _patched_async_stream(
 
 
 class TestAsyncBehaviourMatchesAndArtifactYaraRule:
-    async def test_get_behaviour_matches_repeats_the_text_parameter(self, api_key: str) -> None:
+    async def test_get_behaviour_matches_repeats_the_search_parameter(self, api_key: str) -> None:
         ctx, mock = _patched_async_client(
             _make_response(
                 200,
-                {
-                    "items": [
+                _envelope(
+                    [
                         {
                             "needle": "payload.dll",
                             "count": 3,
@@ -2150,18 +2124,18 @@ class TestAsyncBehaviourMatchesAndArtifactYaraRule:
                             "scannedRows": 1337,
                         },
                     ]
-                },
+                ),
             )
         )
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 matches = await client.get_behaviour_matches("sub-789", ["payload.dll", "a,b"])
         assert _call_url(mock).endswith("/submissions/sub-789/behaviours/match")
-        assert _call_params(mock) == {"text": ["payload.dll", "a,b"]}
+        assert _call_params(mock) == {"search": ["payload.dll", "a,b"]}
         assert [item.count for item in matches.items] == [3, 0]
 
     async def test_get_behaviour_matches_refuses_no_text(self, api_key: str) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, {"items": []}))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 with pytest.raises(ValueError):
@@ -2382,7 +2356,7 @@ class TestAsyncMedia:
     async def test_list_media_files_happy(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_media_files)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 files = await client.list_media_files("sub-789")
@@ -2399,7 +2373,7 @@ class TestAsyncMedia:
     async def test_list_media_files_passes_the_source(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_media_files)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.list_media_files("sub-789", source="url_analysis")
@@ -2408,7 +2382,7 @@ class TestAsyncMedia:
     async def test_list_media_files_omits_the_source_when_absent(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_media_files))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope(sample_media_files)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.list_media_files("sub-789")
@@ -2417,7 +2391,7 @@ class TestAsyncMedia:
     async def test_list_media_files_carries_the_kind(
         self, api_key: str, sample_media_files: list[dict[str, Any]]
     ) -> None:
-        ctx, _ = _patched_async_client(_make_response(200, sample_media_files))
+        ctx, _ = _patched_async_client(_make_response(200, _envelope(sample_media_files)))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 files = await client.list_media_files("sub-789")
@@ -2486,16 +2460,16 @@ class TestAsyncSearchBySha256Paging:
     async def test_sends_page_and_limit(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_submission])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.search_by_sha256("abc", page=2, limit=100)
-        assert _call_params(mock) == {"page": 2, "limit": 100}
+                await client.search_by_sha256("abc", page=2, page_size=100)
+        assert _call_params(mock) == {"page": 2, "pageSize": 100}
 
     async def test_omits_unset_page_and_limit(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_submission])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.search_by_sha256("abc", page=3)
@@ -2504,7 +2478,7 @@ class TestAsyncSearchBySha256Paging:
     async def test_sends_no_params_by_default(
         self, api_key: str, sample_submission: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_submission])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.search_by_sha256("abc")
@@ -2513,23 +2487,27 @@ class TestAsyncSearchBySha256Paging:
 
 class TestAsyncNetworkExfilRequests:
     async def test_happy(self, api_key: str, sample_network_exfil_request: dict[str, Any]) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_network_exfil_request]))
+        ctx, mock = _patched_async_client(
+            _make_response(200, _envelope([sample_network_exfil_request]))
+        )
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 entries = await client.get_network_exfil_requests("sub-789")
-        assert all(isinstance(e, NetworkExfilRequest) for e in entries)
-        assert entries[0].api_method == "sendDocument"
+        assert all(isinstance(e, NetworkExfilRequest) for e in entries.items)
+        assert entries.items[0].api_method == "sendDocument"
         assert _call_url(mock).endswith("/submissions/sub-789/network/exfil-requests")
         assert _call_params(mock) == {}
 
     async def test_sends_limit_and_skip(
         self, api_key: str, sample_network_exfil_request: dict[str, Any]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_network_exfil_request]))
+        ctx, mock = _patched_async_client(
+            _make_response(200, _envelope([sample_network_exfil_request]))
+        )
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_network_exfil_requests("sub-789", limit=10, skip=20)
-        assert _call_params(mock) == {"limit": 10, "skip": 20}
+                await client.get_network_exfil_requests("sub-789", page_size=10, skip=20)
+        assert _call_params(mock) == {"pageSize": 10, "skip": 20}
 
     async def test_409(self, api_key: str) -> None:
         ctx, _ = _patched_async_client(_make_response(409, _409_body()))
@@ -2607,7 +2585,7 @@ class TestAsyncRegenerateAiReport:
         ctx, _ = _patched_async_client(_make_response(409, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(ReportUnavailableError) as exc_info:
+                with pytest.raises(ConflictError) as exc_info:
                     await client.regenerate_ai_report("sub-789")
         assert exc_info.value.code == "AI_REPORT_IN_PROGRESS"
 
@@ -2732,44 +2710,38 @@ class TestAsyncUrlSessionConflict:
         ctx, _ = _patched_async_client(_make_response(409, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(ReportUnavailableError) as exc_info:
+                with pytest.raises(ConflictError) as exc_info:
                     await client.stop_url_analysis_session(submission_uuid)
+        assert type(exc_info.value) is ConflictError
         assert exc_info.value.code == "SESSION_NOT_RUNNING"
 
 
 class TestNetworkListTotals:
-    async def test_list_reads_the_total_count_header(
+    async def test_list_reads_the_envelope(
         self, api_key: str, sample_tcp_connections: list[dict[str, Any]]
     ) -> None:
-        response = _make_response(200, sample_tcp_connections, headers={"X-Total-Count": "128"})
-        ctx, _ = _patched_async_client(response)
+        body = {
+            **_envelope(sample_tcp_connections),
+            "total": 128,
+            "pageSize": 1,
+            "next": "/public-api/submissions/sub-789/network/tcp?pageSize=1&skip=1",
+        }
+        ctx, _ = _patched_async_client(_make_response(200, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                page = await client.get_tcp_connections("sub-789", limit=1, skip=0)
-        assert isinstance(page, TotalCountList)
-        assert isinstance(page, list)
-        assert all(isinstance(c, Connection) for c in page)
-        assert page.total_count == 128
+                page = await client.get_tcp_connections("sub-789", page_size=1, skip=0)
+        assert isinstance(page, ListEnvelope)
+        assert all(isinstance(c, Connection) for c in page.items)
+        assert (page.total, page.page, page.page_size) == (128, 1, 1)
+        assert page.next == "/public-api/submissions/sub-789/network/tcp?pageSize=1&skip=1"
 
-    async def test_total_count_is_none_without_the_header(
+    async def test_a_flat_array_raises(
         self, api_key: str, sample_dns_queries: list[dict[str, Any]]
     ) -> None:
         ctx, _ = _patched_async_client(_make_response(200, sample_dns_queries))
-        with ctx:
+        with ctx, pytest.raises(ThreatZoneError, match="Expected a list envelope"):
             async with AsyncThreatZone(api_key=api_key) as client:
-                page = await client.get_dns_queries("sub-789")
-        assert page.total_count is None
-        assert len(page) == 2
-
-    async def test_total_count_is_none_for_a_bad_header(
-        self, api_key: str, sample_network_threats: list[dict[str, Any]]
-    ) -> None:
-        response = _make_response(200, sample_network_threats, headers={"X-Total-Count": "many"})
-        ctx, _ = _patched_async_client(response)
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                page = await client.get_network_threats("sub-789")
-        assert page.total_count is None
+                await client.get_dns_queries("sub-789")
 
     @pytest.mark.parametrize(
         "method",
@@ -2782,13 +2754,13 @@ class TestNetworkListTotals:
             "get_network_exfil_requests",
         ],
     )
-    async def test_every_list_returns_the_total(self, api_key: str, method: str) -> None:
-        ctx, _ = _patched_async_client(_make_response(200, [], headers={"X-Total-Count": "0"}))
+    async def test_every_list_returns_the_envelope(self, api_key: str, method: str) -> None:
+        ctx, _ = _patched_async_client(_make_response(200, _envelope([])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 page = await getattr(client, method)("sub-789")
-        assert page == []
-        assert page.total_count == 0
+        assert page.items == []
+        assert (page.total, page.next) == (0, None)
 
 
 class TestNetworkPackets:
@@ -2888,9 +2860,9 @@ class TestNetworkEndpoints:
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.get_network_endpoints(
-                    "sub-789", attribution=["sample", "sample_child"], limit=100
+                    "sub-789", attribution=["sample", "sample_child"], page_size=100
                 )
-        assert _call_params(mock) == {"attribution": "sample,sample_child", "limit": 100}
+        assert _call_params(mock) == {"attribution": "sample,sample_child", "pageSize": 100}
 
     async def test_endpoints_429(self, api_key: str) -> None:
         body = {
@@ -2919,7 +2891,7 @@ class TestNetworkEndpoints:
         )
         assert _call_params(mock) == {}
 
-    async def test_host_flows_encode_the_host_and_send_the_cursor(
+    async def test_host_flows_encode_the_host_and_send_first(
         self, api_key: str, sample_network_host_flows: dict[str, Any]
     ) -> None:
         ctx, mock = _patched_async_client(_make_response(200, sample_network_host_flows))
@@ -2929,26 +2901,25 @@ class TestNetworkEndpoints:
                     "sub-789",
                     "fe80::1%eth0",
                     attribution=["sample"],
-                    first=20,
-                    after="aGYxOjI",
+                    page_size=20,
                 )
         assert _call_url(mock).endswith(
             "/submissions/sub-789/network/endpoints/fe80%3A%3A1%25eth0/flows"
         )
-        assert _call_params(mock) == {"attribution": "sample", "first": 20, "after": "aGYxOjI"}
+        assert _call_params(mock) == {"attribution": "sample", "pageSize": 20}
 
     async def test_host_flows_400(self, api_key: str) -> None:
         body = {
             "statusCode": 400,
             "error": "Bad Request",
-            "message": "after must be the pageInfo.endCursor of a previous page",
+            "message": "pageSize must not be less than 1",
             "code": "INVALID_QUERY_PARAM",
         }
         ctx, _ = _patched_async_client(_make_response(400, body))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 with pytest.raises(BadRequestError):
-                    await client.get_network_host_flows("sub-789", "c2.example.com", after="x")
+                    await client.get_network_host_flows("sub-789", "c2.example.com", page_size=0)
 
 
 def _call_json(mock: AsyncMock) -> Any:
@@ -2961,7 +2932,7 @@ class TestAsyncSearchBySha256Scope:
     async def test_sends_scope(
         self, api_key: str, sample_submission: dict[str, Any], scope: Literal["workspace", "public"]
     ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, [sample_submission]))
+        ctx, mock = _patched_async_client(_make_response(200, _envelope([sample_submission])))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
                 await client.search_by_sha256("abc", scope=scope)
@@ -2996,64 +2967,6 @@ class TestAsyncVerdictAndRun:
         assert _call_url(mock).endswith("/submissions/sub-789/run")
 
 
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-class TestAsyncAnnotations:
-    async def test_get_annotations(self, api_key: str, sample_annotations: dict[str, Any]) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                annotations = await client.get_annotations("sub-789")
-        assert isinstance(annotations, Annotations)
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations")
-
-    async def test_pin_evidence_posts_the_body(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.pin_evidence(
-                    "sub-789", kind="technique", ref="technique:T1055", label="T1055"
-                )
-        assert _call_method(mock) == "POST"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/pins")
-        assert _call_json(mock) == {"kind": "technique", "ref": "technique:T1055", "label": "T1055"}
-
-    async def test_unpin_evidence_sends_delete(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-        assert _call_method(mock) == "DELETE"
-        assert _call_url(mock).endswith(
-            "/submissions/sub-789/annotations/pins/c1c2c3c4-e5f6-4789-abcd-ef1234567892"
-        )
-        assert _call_json(mock) is None
-
-    async def test_unpin_unknown_pin_404(self, api_key: str) -> None:
-        body = {"statusCode": 404, "message": "No pin", "code": "ANNOTATION_PIN_NOT_FOUND"}
-        ctx, _ = _patched_async_client(_make_response(404, body))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                with pytest.raises(NotFoundError):
-                    await client.unpin_evidence("sub-789", "c1c2c3c4-e5f6-4789-abcd-ef1234567892")
-
-    async def test_set_note_puts_the_text(
-        self, api_key: str, sample_annotations: dict[str, Any]
-    ) -> None:
-        ctx, mock = _patched_async_client(_make_response(200, sample_annotations))
-        with ctx:
-            async with AsyncThreatZone(api_key=api_key) as client:
-                await client.set_note("sub-789", "Second stage.")
-        assert _call_method(mock) == "PUT"
-        assert _call_url(mock).endswith("/submissions/sub-789/annotations/note")
-        assert _call_json(mock) == {"text": "Second stage."}
-
-
 class TestAsyncIocExport:
     async def test_download_iocs_sends_the_format(self, api_key: str) -> None:
         response = _make_response(200, content=b'{"type": "bundle"}')
@@ -3081,14 +2994,14 @@ class TestAsyncIocExport:
 FAKE_BASE = "https://fake.threat.zone/public-api"
 ARTIFACT_UUID = "11111111-2222-4333-8444-555555555555"
 ARTIFACT_ID = "66f0a1b2c3d4e5f6a7b8c9d0"
-URL_DOWNLOAD_URL = f"{FAKE_BASE}/submissions/url_download"
+URL_DOWNLOAD_URL = f"{FAKE_BASE}/submissions/url-download"
 CREATED = {"uuid": "c1c2c3c4-e5f6-4789-abcd-ef1234567890", "message": "Submission created"}
 URL_DOWNLOAD_CREATED = {
     **CREATED,
     "filename": "setup.exe",
     "detectedType": "exe",
-    "mimetype": "application/vnd.microsoft.portable-executable",
-    "size": 123456,
+    "mimeType": "application/vnd.microsoft.portable-executable",
+    "sizeBytes": 123456,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "finalUrl": "https://cdn.example.com/setup.exe",
     "tlsError": "CERT_HAS_EXPIRED",
@@ -3181,7 +3094,7 @@ class TestAsyncCreateUrlDownloadSubmission:
         async with _fake_client() as client:
             result = await client.create_url_download_submission(
                 "https://cdn.example.com/setup.zip",
-                archive_password="s3cret",
+                password="s3cret",
                 environment="w10_x64",
                 auto_select_environment=True,
                 metafields=[{"key": "timeout", "value": 120}],
@@ -3196,7 +3109,7 @@ class TestAsyncCreateUrlDownloadSubmission:
         assert json.loads(request.content) == {
             "url": "https://cdn.example.com/setup.zip",
             "mode": "submit",
-            "archivePassword": "s3cret",
+            "password": "s3cret",
             "private": True,
             "environment": "w10_x64",
             "autoSelectEnvironment": True,
@@ -3250,7 +3163,7 @@ class TestAsyncDownloadUrl:
                 assert download.file_name == "setup v2.exe"
                 assert download.filename == "setup v2.exe.zip"
                 assert download.detected_type is None
-                assert download.file_size == 123456
+                assert download.size_bytes == 123456
                 assert download.tls_error == "CERT_HAS_EXPIRED"
                 saved = await download.save(tmp_path / download.filename)
         assert saved.read_bytes() == b"PK-ZIP-BYTES"
@@ -3338,8 +3251,8 @@ class TestAsyncPublicApi395Parameters:
             ],
             "total": 1,
             "page": 1,
-            "limit": 20,
-            "totalPages": 1,
+            "pageSize": 20,
+            "next": None,
             "levels": {"malicious": 0, "suspicious": 1, "benign": 0},
         }
         ctx, mock = _patched_async_client(_make_response(200, body))
@@ -3372,8 +3285,8 @@ class TestAsyncPublicApi395Parameters:
         ctx, mock = _patched_async_client(_make_response(200, sample_artifacts_response))
         with ctx:
             async with AsyncThreatZone(api_key=api_key) as client:
-                await client.get_artifacts("sub-789", page=1, limit=20)
-        assert _call_params(mock) == {"page": 1, "limit": 20}
+                await client.get_artifacts("sub-789", page=1, page_size=20)
+        assert _call_params(mock) == {"page": 1, "pageSize": 20}
 
     async def test_get_network_endpoints_sends_sort_and_group(
         self, api_key: str, sample_network_endpoints: dict[str, Any]
@@ -3410,8 +3323,8 @@ class TestAsyncPublicApi395Parameters:
             "message": "Submission created successfully",
             "sha256": "a" * 64,
             "filename": "a.exe",
-            "mimetype": "application/x-dosexec",
-            "size": 10,
+            "mimeType": "application/x-dosexec",
+            "sizeBytes": 10,
             "finalUrl": "https://example.com/a.exe",
             "dynamicSkipped": None,
         }
@@ -3431,7 +3344,7 @@ class TestAsyncPublicApi396Surface:
             "state": "running",
             "vncAvailable": True,
             "link": "wss://app.threat.zone/cloudvnc?token=3f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
-            "expiresAt": 1756200600000,
+            "expiresAt": "2025-08-26T09:30:00.000Z",
         }
         ctx, mock = _patched_async_client(_make_response(200, body))
         with ctx:
@@ -3440,7 +3353,7 @@ class TestAsyncPublicApi396Surface:
         assert isinstance(session, DynamicSession)
         assert session.state == "running"
         assert session.link is not None
-        assert session.expires_at == 1756200600000
+        assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
         assert _call_method(mock) == "GET"
         assert _call_url(mock).endswith(f"/submissions/{submission_uuid}/dynamic/session")
 
@@ -3488,3 +3401,329 @@ class TestAsyncPublicApi396Surface:
         assert sub.file.entrypoint is not None
         assert sub.file.entrypoint.file_limit_reached is False
         assert sub.file.entrypoint.total_files is None
+
+
+# ---------------------------------------------------------------------------
+# Create requests: idempotency keys, canonical paths and request fields
+# ---------------------------------------------------------------------------
+
+AsyncCall = Callable[[RequestRecorder[AsyncThreatZone]], Awaitable[object]]
+
+
+async def _download_and_close(recorder: RequestRecorder[AsyncThreatZone]) -> None:
+    download = await recorder.client.download_url("https://example.org/file.bin")
+    await download.close()
+
+
+async def _stix_and_close(recorder: RequestRecorder[AsyncThreatZone]) -> None:
+    download = await recorder.client.download_stix_report(recorder.uuid)
+    await download.close()
+
+
+async def _iter_network_configs(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_network_configs()]
+
+
+async def _iter_behaviours(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_behaviours(recorder.uuid, search="dropped")]
+
+
+async def _iter_iocs(recorder: RequestRecorder[AsyncThreatZone]) -> object:
+    return [row async for row in recorder.client.iter_iocs(recorder.uuid, types=["domain"])]
+
+
+CREATE_CALLS: dict[str, AsyncCall] = {
+    "url": lambda r: r.client.create_url_submission("https://example.org"),
+    "open_in_browser": lambda r: r.client.create_open_in_browser_submission("https://example.org"),
+    "analyze": lambda r: r.client.analyze_artifact(r.uuid, r.artifact_id),
+    "url_download": lambda r: r.client.create_url_download_submission("https://example.org/a.zip"),
+}
+
+CALLS: dict[str, AsyncCall] = {
+    **CREATE_CALLS,
+    "download_url": _download_and_close,
+    "restart_url_analysis": lambda r: r.client.restart_url_analysis(r.url_uuid),
+    "list_network_configs": lambda r: r.client.list_network_configs(),
+    "iter_network_configs": _iter_network_configs,
+    "metafields_url_analysis": lambda r: r.client.get_metafields("url_analysis"),
+    "metafields_open_in_browser": lambda r: r.client.get_metafields("open_in_browser"),
+    "download_stix_report": _stix_and_close,
+    "get_behaviours": lambda r: r.client.get_behaviours(r.uuid, search="dropped"),
+    "iter_behaviours": _iter_behaviours,
+    "get_behaviour_facets": lambda r: r.client.get_behaviour_facets(
+        r.uuid, "processName", search="cmd"
+    ),
+    "get_behaviour_matches": lambda r: r.client.get_behaviour_matches(r.uuid, "payload.dll"),
+    "search_syscalls": lambda r: r.client.search_syscalls(r.uuid, search="NtCreateFile"),
+    "get_iocs": lambda r: r.client.get_iocs(r.uuid, types=["domain"]),
+    "iter_iocs": _iter_iocs,
+    "list_submissions": lambda r: r.client.list_submissions(search="a.exe"),
+}
+
+CANONICAL_PATHS: list[tuple[str, str]] = [
+    ("url", "/submissions/url-analysis"),
+    ("open_in_browser", "/submissions/open-in-browser"),
+    ("url_download", "/submissions/url-download"),
+    ("download_url", "/submissions/url-download"),
+    ("restart_url_analysis", "/submissions/{url_uuid}/url-analysis/restart"),
+    ("list_network_configs", "/network-configs"),
+    ("iter_network_configs", "/network-configs"),
+    ("metafields_url_analysis", "/config/metafields/url_analysis"),
+    ("metafields_open_in_browser", "/config/metafields/open_in_browser"),
+    ("download_stix_report", "/submissions/{uuid}/download/stix-2.1-report"),
+]
+
+QUERY_RENAMES: list[tuple[str, str, str]] = [
+    ("get_behaviours", "search", "dropped"),
+    ("iter_behaviours", "search", "dropped"),
+    ("get_behaviour_facets", "search", "cmd"),
+    ("get_behaviour_matches", "search", "payload.dll"),
+    ("search_syscalls", "search", "NtCreateFile"),
+    ("get_iocs", "types", "domain"),
+    ("iter_iocs", "types", "domain"),
+    ("list_submissions", "search", "a.exe"),
+]
+
+RENAMED_QUERY_KEYWORDS: list[tuple[str, str, str]] = [
+    ("get_behaviours", "text", "search"),
+    ("iter_behaviours", "text", "search"),
+    ("get_behaviour_facets", "contains", "search"),
+    ("search_syscalls", "query", "search"),
+    ("get_iocs", "type", "types"),
+    ("iter_iocs", "type", "types"),
+]
+
+
+class TestCreateRequests150:
+    @pytest.mark.parametrize("call", ["url", "open_in_browser", "analyze", "url_download"])
+    async def test_async_creating_posts_send_an_idempotency_key(
+        self, call: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CREATE_CALLS[call](async_recorder)
+        key = async_recorder.last.headers["Idempotency-Key"]
+        assert uuid_module.UUID(key).version == 4
+
+    @pytest.mark.parametrize("call", ["url", "open_in_browser", "analyze", "url_download"])
+    async def test_async_a_given_key_is_sent(
+        self, call: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        calls: dict[str, AsyncCall] = {
+            "url": lambda r: r.client.create_url_submission(
+                "https://example.org", idempotency_key="given"
+            ),
+            "open_in_browser": lambda r: r.client.create_open_in_browser_submission(
+                "https://example.org", idempotency_key="given"
+            ),
+            "analyze": lambda r: r.client.analyze_artifact(
+                r.uuid, r.artifact_id, idempotency_key="given"
+            ),
+            "url_download": lambda r: r.client.create_url_download_submission(
+                "https://example.org/a.zip", idempotency_key="given"
+            ),
+        }
+        await calls[call](async_recorder)
+        assert async_recorder.last.headers["Idempotency-Key"] == "given"
+
+    async def test_async_same_key_returns_the_first_submission(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        a = await async_client.create_url_submission("https://example.org", idempotency_key="k-1")
+        fake_api.mark_quota_unavailable()
+        b = await async_client.create_url_submission("https://example.org", idempotency_key="k-1")
+        assert a.uuid == b.uuid
+        with pytest.raises(QuotaUnavailableError):
+            await async_client.create_url_submission("https://example.org", idempotency_key="k-new")
+
+    async def test_async_same_key_returns_the_first_artifact_submission(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        parent = fake_api.default_uuid
+        artifact_id = fake_api._states[parent].artifact_ids[0]
+        a = await async_client.analyze_artifact(parent, artifact_id, idempotency_key="k-a")
+        b = await async_client.analyze_artifact(parent, artifact_id, idempotency_key="k-a")
+        c = await async_client.analyze_artifact(parent, artifact_id)
+        assert a.uuid == b.uuid != c.uuid
+
+    async def test_async_same_key_returns_the_first_url_download(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        a = await async_client.create_url_download_submission(
+            "https://example.org/a.zip", idempotency_key="k-d"
+        )
+        fake_api.mark_quota_unavailable()
+        b = await async_client.create_url_download_submission(
+            "https://example.org/a.zip", idempotency_key="k-d"
+        )
+        assert a.uuid == b.uuid
+        with pytest.raises(IdempotencyKeyReusedError):
+            await async_client.create_url_download_submission(
+                "https://example.org/a.zip", private=True, idempotency_key="k-d"
+            )
+
+    async def test_async_open_in_browser_reused_key_with_another_url_raises_422(
+        self, async_client: AsyncThreatZone
+    ) -> None:
+        await async_client.create_open_in_browser_submission(
+            "https://example.org", idempotency_key="k-o"
+        )
+        with pytest.raises(IdempotencyKeyReusedError) as info:
+            await async_client.create_open_in_browser_submission(
+                "https://example.net", idempotency_key="k-o"
+            )
+        assert info.value.idempotency_key == "k-o"
+
+    async def test_async_reused_key_with_another_body_raises_422(
+        self, async_client: AsyncThreatZone
+    ) -> None:
+        await async_client.create_url_submission("https://example.org", idempotency_key="k-2")
+        with pytest.raises(IdempotencyKeyReusedError) as info:
+            await async_client.create_url_submission("https://example.net", idempotency_key="k-2")
+        assert info.value.idempotency_key == "k-2" and info.value.status_code == 422
+        assert isinstance(info.value, UnprocessableEntityError)
+        assert info.value.code == "IDEMPOTENCY_KEY_REUSED"
+
+    async def test_async_timeout_error_carries_the_key(
+        self, async_timeout_client: AsyncThreatZone
+    ) -> None:
+        with pytest.raises(TimeoutError) as info:
+            await async_timeout_client.analyze_artifact("u1", "a1")
+        assert info.value.idempotency_key is not None
+
+    async def test_async_download_url_sends_no_key(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await _download_and_close(async_recorder)
+        assert "Idempotency-Key" not in async_recorder.last.headers
+
+    @pytest.mark.parametrize(("call", "path"), CANONICAL_PATHS)
+    async def test_async_canonical_paths(
+        self, call: str, path: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CALLS[call](async_recorder)
+        expected = path.format(uuid=async_recorder.uuid, url_uuid=async_recorder.url_uuid)
+        assert async_recorder.last.url.path == expected
+
+    async def test_async_url_download_sends_password(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_download_submission(
+            "https://example.org/a.zip", password="infected"
+        )
+        body = json.loads(async_recorder.last.content)
+        assert body["password"] == "infected" and "archivePassword" not in body
+        assert body["mode"] == "submit"
+
+    async def test_async_download_url_sends_no_submit_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await _download_and_close(async_recorder)
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org/file.bin",
+            "mode": "return",
+        }
+
+    async def test_async_removed_keywords(self) -> None:
+        assert (
+            "safe_browsing"
+            not in inspect.signature(AsyncThreatZone.create_url_submission).parameters
+        )
+        assert (
+            "auto_select_environment"
+            not in inspect.signature(AsyncThreatZone.create_open_in_browser_submission).parameters
+        )
+        assert (
+            "archive_password"
+            not in inspect.signature(AsyncThreatZone.create_url_download_submission).parameters
+        )
+
+    @pytest.mark.parametrize(("method", "old", "new"), RENAMED_QUERY_KEYWORDS)
+    async def test_async_renamed_query_keywords(self, method: str, old: str, new: str) -> None:
+        parameters = inspect.signature(getattr(AsyncThreatZone, method)).parameters
+        assert old not in parameters and new in parameters
+
+    async def test_async_url_metafields_accept_a_list_and_drop_none(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_submission(
+            "https://example.org",
+            metafields=[{"key": "timeout", "value": 120}, {"key": "device_preset", "value": None}],
+        )
+        assert json.loads(async_recorder.last.content)["metafields"] == {"timeout": 120}
+
+    async def test_async_url_submission_sends_no_removed_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_url_submission("https://example.org")
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org",
+            "private": False,
+        }
+
+    async def test_async_open_in_browser_sends_no_removed_field(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_open_in_browser_submission(
+            "https://example.org", metafields={"timeout": 120, "x": None}
+        )
+        assert json.loads(async_recorder.last.content) == {
+            "url": "https://example.org",
+            "private": False,
+            "metafields": {"timeout": 120},
+        }
+
+    async def test_async_json_metafields_keep_an_empty_string(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.analyze_artifact(
+            async_recorder.uuid,
+            async_recorder.artifact_id,
+            metafields={"timeout": 120, "a": "", "b": None},
+        )
+        assert json.loads(async_recorder.last.content)["metafields"] == {"timeout": 120, "a": ""}
+
+    async def test_async_multipart_metafields_drop_none_and_keep_an_empty_string(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.create_sandbox_submission(
+            b"MZ",
+            metafields=[
+                {"key": "timeout", "value": 120},
+                {"key": "a", "value": ""},
+                {"key": "b", "value": None},
+            ],
+        )
+        content = async_recorder.last.content
+        assert b'name="metafields"\r\n\r\n{"timeout": 120, "a": ""}\r\n' in content
+
+    @pytest.mark.parametrize(("call", "name", "value"), QUERY_RENAMES)
+    async def test_async_query_names(
+        self, call: str, name: str, value: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await CALLS[call](async_recorder)
+        assert async_recorder.last.url.params[name] == value
+
+    async def test_async_ioc_types_repeat(
+        self, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await async_recorder.client.get_iocs(async_recorder.uuid, types=["domain", "url"])
+        params = async_recorder.last.url.params
+        assert params.get_list("types") == ["domain", "url"] and "type" not in params
+
+    @pytest.mark.parametrize("method", ["create_static_submission", "create_cdr_submission"])
+    async def test_async_dynamic_mimetype_check_field_name(
+        self, method: str, async_recorder: RequestRecorder[AsyncThreatZone]
+    ) -> None:
+        await getattr(async_recorder.client, method)(b"MZ", dynamic_mimetype_check=False)
+        assert b'name="dynamicMimetypeCheck"' in async_recorder.last.content
+        assert b'name="dynamic_mimetype_check"' not in async_recorder.last.content
+
+    async def test_async_metafield_scan_types(self) -> None:
+        assert get_args(MetafieldScanType) == (
+            "sandbox",
+            "static",
+            "cdr",
+            "url_analysis",
+            "open_in_browser",
+        )
+        hints = get_type_hints(AsyncThreatZone.get_metafields)
+        assert hints["scan_type"] == MetafieldScanType | None

@@ -1,9 +1,8 @@
 {
- "dumpCollectorActive": false,
+ "dumpCollectorEnabled": false,
  "artifactInventoryCoverage": {
   "sourceStatus": "available",
   "sourceError": null,
-  "counts": [],
   "unretainedRowsOmitted": 0
  },
  "createdProcesses": [
@@ -12,14 +11,13 @@
    "pidGen": 91,
    "origin": "sample",
    "ppid": 0,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007275.810112,
-   "exitTimestamp": null,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:07:55.810Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {

@@ -52,21 +52,20 @@ def test_processes_and_tree(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
     assert isinstance(tree, ProcessTreeResponse)
 
 
-@pytest.mark.filterwarnings("ignore:get_behaviours:DeprecationWarning")
 def test_behaviours_without_os_parameter(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
     behaviours = sync_client.get_behaviours(
         uuid,
-        type="file",
-        process_name="malware.exe",
+        types=["file"],
+        process_name_contains="malware.exe",
     )
     assert isinstance(behaviours, BehavioursResponse)
     assert behaviours.total == 1
     assert behaviours.page == 1
-    assert behaviours.limit == 100
-    assert behaviours.total_pages == 1
+    assert behaviours.page_size == 100
+    assert behaviours.next is None
 
 
 def test_processes_carry_the_process_identity(
@@ -77,7 +76,7 @@ def test_processes_carry_the_process_identity(
     assert process.pid_gen == 0
     assert process.origin == "sample"
     assert process.image is not None
-    assert process.timestamp is not None
+    assert process.started_at is not None
     node = sync_client.get_process_tree(uuid).nodes[0]
     assert (node.pid, node.pid_gen) == (process.pid, process.pid_gen)
     assert node.cwd == process.cwd
@@ -99,18 +98,18 @@ def test_behaviour_index_filters(fake_api: FakeThreatZoneAPI, sync_client: Threa
     assert indexed.sorted_by == "time"
     assert indexed.many_processes_match is False
     event = indexed.items[0]
-    assert event.process_name == "cmd.exe"
+    assert event.process.name == "cmd.exe"
     assert event.subject is not None
     assert sync_client.get_behaviours(uuid, event_ids=[1]).items[0].event_id == 1
-    assert sync_client.get_behaviours(uuid, text="dropped").total == 2
+    assert sync_client.get_behaviours(uuid, search="dropped").total == 2
 
 
 def test_behaviour_summary_and_facets(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
     summary = sync_client.get_behaviour_summary(uuid)
-    assert summary.total_count == 2
-    assert {row.process_id for row in summary.by_process} == {1508, 2044}
-    facets = sync_client.get_behaviour_facets(uuid, "processName", contains="CMD")
+    assert summary.total == 2
+    assert {row.process.pid for row in summary.by_process} == {1508, 2044}
+    facets = sync_client.get_behaviour_facets(uuid, "processName", search="CMD")
     assert [(item.value, item.count) for item in facets.items] == [("cmd.exe", 1)]
     assert facets.complete is True
 
@@ -120,7 +119,7 @@ def test_behaviour_index_not_ready(fake_api: FakeThreatZoneAPI, sync_client: Thr
     fake_api.mark_behaviour_index_missing(uuid)
     with pytest.raises(BehaviourIndexingError) as exc_info:
         sync_client.get_behaviour_summary(uuid)
-    assert exc_info.value.retry_after == 60.0
+    assert exc_info.value.retry_after == 90.0
     with pytest.raises(BehaviourIndexingError):
         sync_client.get_behaviours(uuid, pids=[1508])
     assert sync_client.get_behaviours(uuid, event_ids=[2]).total == 1
@@ -128,21 +127,21 @@ def test_behaviour_index_not_ready(fake_api: FakeThreatZoneAPI, sync_client: Thr
 
 def test_syscall_search_pages(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     uuid = _submit(fake_api, sync_client)
-    first = sync_client.search_syscalls(uuid, query="ntcreatefile", failed_only=True, limit=2)
-    assert [hit.line for hit in first.lines] == [2, 4]
+    first = sync_client.search_syscalls(uuid, search="ntcreatefile", failed_only=True, page_size=2)
+    assert [hit.line for hit in first.items] == [2, 4]
     assert first.done is False
-    assert first.next_from_line == 4
+    assert first.next is not None and first.scanned_to == 4
     rest = sync_client.search_syscalls(
-        uuid, query="ntcreatefile", failed_only=True, after_line=first.next_from_line
+        uuid, search="ntcreatefile", failed_only=True, after_line=first.scanned_to
     )
-    assert [hit.line for hit in rest.lines] == [6, 8, 10, 12]
+    assert [hit.line for hit in rest.items] == [6, 8, 10, 12]
     assert rest.done is True
-    assert rest.next_from_line is None
-    by_pid = sync_client.search_syscalls(uuid, query="ntdll", pids=[1508], apis=["NtReadFile"])
-    assert len(by_pid.lines) == 6
-    page = sync_client.get_syscalls(uuid, page=2, limit=5)
+    assert rest.next is None
+    by_pid = sync_client.search_syscalls(uuid, search="ntdll", pids=[1508], apis=["NtReadFile"])
+    assert len(by_pid.items) == 6
+    page = sync_client.get_syscalls(uuid, page=2, page_size=5)
     assert page.first_line == 6
-    assert page.items[0] == sync_client.search_syscalls(uuid, query="NtCreateFile").lines[2].raw
+    assert page.items[0] == sync_client.search_syscalls(uuid, search="NtCreateFile").items[2].raw
 
 
 def test_raw_behaviour_and_syscall_downloads(
@@ -165,13 +164,13 @@ async def test_async_behaviour_index_and_syscall_search(
 ) -> None:
     uuid = _submit(fake_api, sync_client)
     summary = await async_client.get_behaviour_summary(uuid)
-    assert summary.total_count == 2
+    assert summary.total == 2
     facets = await async_client.get_behaviour_facets(uuid, "type")
     assert len(facets.items) == 2
     behaviours = await async_client.get_behaviours(uuid, types=["file"])
     assert behaviours.total == 1
-    result = await async_client.search_syscalls(uuid, query="NtReadFile")
-    assert len(result.lines) == 6
+    result = await async_client.search_syscalls(uuid, search="NtReadFile")
+    assert len(result.items) == 6
     download = await async_client.download_syscalls(uuid)
     async with download as dl:
         assert len(await dl.read()) > 0
@@ -233,11 +232,11 @@ def test_behaviour_matches_reject_bad_texts(
             lambda client, uuid: client.get_behaviours(uuid, fields={"path": []}), id="fields"
         ),
         pytest.param(
-            lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile", apis=[]),
+            lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile", apis=[]),
             id="apis",
         ),
         pytest.param(
-            lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile", apis=""),
+            lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile", apis=""),
             id="apis-empty-string",
         ),
     ],

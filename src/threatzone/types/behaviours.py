@@ -10,18 +10,22 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
+from .processes import ProcessRef
 
-BehaviourOs = Literal["windows", "linux", "android", "macos"]
+BehaviourOs = Literal["windows", "linux", "android", "macos"] | str
 
-BehaviourEventSort = Literal["eventId", "time"] | str
+BehaviourEventSort = Literal["eventId", "time"]
 """Row order that ``get_behaviours(sort=...)`` asks for."""
 
 BehaviourPageOrder = Literal["eventId", "time", "file"] | str
 """Row order of a returned page. ``file`` is the order of the behaviour file when its event
 IDs are not in order."""
 
-BehaviourFacetField = Literal["operation", "type", "processName", "function", "subject"] | str
+BehaviourFacetField = Literal["operation", "type", "processName", "function", "subject"]
 """Event field that ``get_behaviour_facets()`` counts values of."""
+
+BehaviourExitStatus = Literal["succeeded", "failed", "signalled", "unknown"] | str
+"""How a process ended. ``failed`` carries a non-zero ``exit_code``."""
 
 BehaviourFieldFilterKey = (
     Literal[
@@ -60,12 +64,10 @@ class BehaviourEvent(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     type: str
-    pid: int
+    process: ProcessRef
+    """The process of the event. ``(process.pid, process.pid_gen)`` identifies one process when
+    the OS reuses a PID."""
     ppid: int
-    pid_gen: int | None = Field(default=None, alias="pidGen")
-    """Process generation. ``(pid, pid_gen)`` identifies one process when the OS reuses a
-    PID. ``None`` when the report does not record it and on older servers."""
-    process_name: str | None = Field(default=None, alias="processName")
     operation: str
     event_id: int = Field(alias="eventId")
     event_count: int = Field(alias="eventCount")
@@ -85,13 +87,9 @@ class BehavioursResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[BehaviourEvent]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     total_exact: bool | None = Field(default=None, alias="totalExact")
     """``True`` when ``total`` counts every matching event. ``False`` when a read limit
-    stopped the count: ``total`` and ``total_pages`` are then lower bounds. ``None`` on older
+    stopped the count: ``total`` is then a lower bound. ``None`` on older
     servers."""
     sorted_by: BehaviourPageOrder | None = Field(default=None, alias="sortedBy")
     """Row order of the page. Set only when the request used an index parameter."""
@@ -115,9 +113,8 @@ class BehaviourProcessCount(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    process_id: int = Field(alias="processId")
-    process_name: str = Field(alias="processName")
-    """The process name of the first event of the process."""
+    process: ProcessRef
+    """The process. ``process.name`` is the process name of its first event."""
     count: int
     first_timestamp: float | None = Field(default=None, alias="firstTimestamp")
     """Time of the first event of the process, in unix seconds."""
@@ -130,10 +127,17 @@ class BehaviourExit(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    process_id: int = Field(alias="processId")
+    pid: int
+    """Process ID."""
     event_id: int = Field(alias="eventId")
-    status: str | None = None
-    """The status detail of the exit event. ``None`` when the event has none."""
+    status: BehaviourExitStatus | None = None
+    """How the process ended. ``None`` when the event has no status."""
+    exit_code: int | None = Field(default=None, alias="exitCode")
+    """Exit code of the process as an unsigned number: the 32-bit status on Windows, for
+    example ``3221225477`` for ``0xC0000005``, and the 8-bit exit status on Linux, macOS and
+    Android, for example ``255`` for ``exit(-1)``. ``None`` when the process was signalled,
+    the code is not known, or the code is negative and the platform of the run is not
+    known."""
 
 
 class BehaviourSummary(BaseModel):
@@ -141,7 +145,8 @@ class BehaviourSummary(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    total_count: int = Field(alias="totalCount")
+    total: int
+    """Number of behaviour events."""
     first_timestamp: float | None = Field(default=None, alias="firstTimestamp")
     """Time of the first event, in unix seconds."""
     last_timestamp: float | None = Field(default=None, alias="lastTimestamp")
@@ -156,8 +161,8 @@ class BehaviourSummary(BaseModel):
     """The first exit event of each process that exited."""
 
 
-class BehaviourFacets(BaseModel):
-    """The most frequent values of one behaviour event field."""
+class BehaviourFacets(ListEnvelopeFields):
+    """The most frequent values of one behaviour event field, in the list envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -189,8 +194,9 @@ class BehaviourMatch(BaseModel):
     """Rows that the request examined."""
 
 
-class BehaviourMatches(BaseModel):
-    """The "find in events" counts that the web UI shows for a list of texts."""
+class BehaviourMatches(ListEnvelopeFields):
+    """The "find in events" counts that the web UI shows for a list of texts, in the list
+    envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 

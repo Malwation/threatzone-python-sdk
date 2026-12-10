@@ -9,9 +9,14 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-IoCSource = Literal["network", "file", "host", "config", "url_analysis", "static"] | str
+from .common import NetworkProtocol
+
+IoCSourceFilter = Literal["network", "file", "host", "config", "url_analysis", "static"]
+"""Evidence source for the ``source`` filter of ``get_iocs()``."""
+
+IoCSource = IoCSourceFilter | str
 """Source of the evidence for a value."""
 
 IoCState = (
@@ -138,6 +143,39 @@ IoCReasonEffect = Literal["raises", "lowers", "note"] | str
 label, ``note`` for a note with no effect on the grade."""
 
 
+IoCNetworkProtocol = NetworkProtocol
+"""Protocol of the network evidence behind an IoC."""
+
+
+class IoCReasonRef(BaseModel):
+    """The record a reason points at. Each field is ``None`` when the reason has no such record."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    yara_rule: str | None = Field(default=None, alias="yaraRule")
+    """Name of the YARA rule behind the reason."""
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """The ``Artifact.id`` behind the reason."""
+    pid: int | None = None
+    """Process id behind the reason."""
+    family: str | None = None
+    """Malware family behind the reason."""
+    alert_count: int | None = Field(default=None, alias="alertCount")
+    """Number of network alerts behind the reason."""
+
+
+class IoCNetworkRef(BaseModel):
+    """A network record that backs an IoC value."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    protocol: IoCNetworkProtocol
+    endpoint_key: str = Field(alias="endpointKey")
+    """Key of the network endpoint, as in ``NetworkEndpoint``."""
+    connection_id: str | None = Field(default=None, alias="connectionId")
+    request_id: str | None = Field(default=None, alias="requestId")
+
+
 class IoCReason(BaseModel):
     """Why a value or a host has its grade."""
 
@@ -149,3 +187,5 @@ class IoCReason(BaseModel):
     """The sentence the report shows. ``None`` when the sentence needs a fact the run did not
     record, such as the process that wrote a file."""
     effect: IoCReasonEffect
+    ref: IoCReasonRef | None = None
+    """The record the reason points at. ``None`` when the reason has none."""

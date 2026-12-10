@@ -1,11 +1,4 @@
 {
- "techniques": [
-  "T1016",
-  "T1033",
-  "T1055",
-  "redacted",
-  "redacted"
- ],
  "total": 19,
  "attackVersion": "20.0",
  "domain": "redacted",
@@ -17,7 +10,6 @@
     "TA0007"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "attempted": false,
    "indicatorIds": [
@@ -32,7 +24,6 @@
     "TA0007"
    ],
    "score": 5,
-   "scoreMaximum": 100,
    "inVerdictChain": false,
    "attempted": false,
    "indicatorIds": [
@@ -47,7 +38,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [
@@ -66,7 +56,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [
@@ -82,7 +71,6 @@
     "TA0005"
    ],
    "score": 100,
-   "scoreMaximum": 100,
    "inVerdictChain": true,
    "attempted": false,
    "indicatorIds": [
@@ -93,5 +81,8 @@
     "65f0aa000000000000000015"
    ]
   }
- ]
+ ],
+ "page": 1,
+ "pageSize": 5,
+ "next": null
 }

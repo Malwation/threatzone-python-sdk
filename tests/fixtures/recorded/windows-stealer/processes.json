@@ -5,40 +5,44 @@
    "ppid": 0,
    "pidGen": 91,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795014627.403158,
-   "exitTimestamp": 1795014663.435511,
+   "startedAt": "2026-11-18T15:10:27.403Z",
+   "exitedAt": "2026-11-18T15:11:03.435Z",
    "network": {
     "items": [
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "2001:db8::3",
       "port": 443,
-      "protocol": "UDPv6"
+      "protocol": "udp",
+      "ipVersion": 6
      },
      {
       "ip": "192.0.2.4",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 8
@@ -79,40 +83,44 @@
    "ppid": 2604,
    "pidGen": 92,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795014663.378246,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T15:11:03.378Z",
+   "exitedAt": null,
    "network": {
     "items": [
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "UDPv4"
+      "protocol": "udp",
+      "ipVersion": 4
      },
      {
       "ip": "2001:db8::3",
       "port": 443,
-      "protocol": "UDPv6"
+      "protocol": "udp",
+      "ipVersion": 6
      },
      {
       "ip": "192.0.2.4",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.1",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 8
@@ -153,14 +161,13 @@
    "ppid": 4256,
    "pidGen": 93,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795014697.817225,
-   "exitTimestamp": 1795014713.504543,
+   "startedAt": "2026-11-18T15:11:37.817Z",
+   "exitedAt": "2026-11-18T15:11:53.504Z",
    "network": {
     "items": [],
     "count": 0
@@ -201,14 +208,13 @@
    "ppid": 3172,
    "pidGen": 94,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795014697.928051,
-   "exitTimestamp": 1795014713.51286,
+   "startedAt": "2026-11-18T15:11:37.928Z",
+   "exitedAt": "2026-11-18T15:11:53.512Z",
    "network": {
     "items": [],
     "count": 0
@@ -249,14 +255,13 @@
    "ppid": 4256,
    "pidGen": 95,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795014698.406991,
-   "exitTimestamp": 1795014701.084193,
+   "startedAt": "2026-11-18T15:11:38.406Z",
+   "exitedAt": "2026-11-18T15:11:41.084Z",
    "network": {
     "items": [],
     "count": 0
@@ -293,5 +298,8 @@
    }
   }
  ],
- "total": 7
+ "total": 7,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
 }

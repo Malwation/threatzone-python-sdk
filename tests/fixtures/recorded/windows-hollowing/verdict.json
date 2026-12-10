@@ -1,54 +1,75 @@
 {
- "format": "windows-v2-worker-1",
  "score": 100,
- "tier": "Malicious",
+ "level": "malicious",
  "summary": "redacted",
  "narrative": {
-  "headline": "redacted",
   "sequence": [
    {
     "seq": 3091,
-    "tOffsetS": 0,
-    "pid": 2736,
-    "image": "redacted",
+    "tOffsetSeconds": 0,
+    "process": {
+     "pid": 2736,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 12751,
-    "tOffsetS": 35.6,
-    "pid": 1624,
-    "image": "redacted",
+    "tOffsetSeconds": 35.6,
+    "process": {
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 22388,
-    "tOffsetS": 78.9,
-    "pid": 1624,
-    "image": "redacted",
+    "tOffsetSeconds": 78.9,
+    "process": {
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 22810,
-    "tOffsetS": 79,
-    "pid": 1624,
-    "image": "redacted",
+    "tOffsetSeconds": 79,
+    "process": {
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 23857,
-    "tOffsetS": 80.3,
-    "pid": 1624,
-    "image": "redacted",
+    "tOffsetSeconds": 80.3,
+    "process": {
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    }
   ],
   "decisive": [
    {
-    "source": "redacted",
     "text": "redacted"
    }
   ],
-  "tierReason": "redacted",
   "notObserved": [
    "redacted",
    "redacted",
@@ -58,8 +79,7 @@
   ],
   "wouldRaise": [],
   "wouldLower": [],
-  "coverageNote": "redacted",
-  "text": "redacted"
+  "coverageNote": "redacted"
  },
  "story": {
   "summary": [
@@ -72,10 +92,13 @@
   "truncated": true,
   "steps": [
    {
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 2736
+     "image": null,
+     "pid": 2736,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -83,10 +106,13 @@
     "evidenceSeqs": []
    },
    {
-    "tOffsetS": 75.1,
+    "tOffsetSeconds": 75.1,
     "process": {
-     "image": "redacted",
-     "pid": 2736
+     "image": null,
+     "pid": 2736,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -97,10 +123,13 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -114,10 +143,13 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -131,10 +163,13 @@
     ]
    },
    {
-    "tOffsetS": 80.3,
+    "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "redacted",

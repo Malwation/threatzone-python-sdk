@@ -1,7 +1,9 @@
 {
- "techniques": [],
  "total": 0,
  "attackVersion": "20.0",
  "domain": "redacted",
- "items": []
+ "items": [],
+ "page": 1,
+ "pageSize": 0,
+ "next": null
 }

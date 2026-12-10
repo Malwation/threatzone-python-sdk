@@ -11,6 +11,7 @@ from threatzone.types import (
     Connection,
     DnsQuery,
     HttpRequest,
+    ListEnvelope,
     NetworkSummary,
     NetworkThreat,
 )
@@ -36,17 +37,17 @@ def test_network_summary_exposes_counts(
 def test_dns_http_tcp_udp_return_typed_lists(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    """All the network endpoints hand back properly typed pydantic lists."""
+    """Every network list returns an envelope of typed rows."""
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
 
-    for dns in sync_client.get_dns_queries(created.uuid):
+    for dns in sync_client.get_dns_queries(created.uuid).items:
         assert isinstance(dns, DnsQuery)
-    for http in sync_client.get_http_requests(created.uuid):
+    for http in sync_client.get_http_requests(created.uuid).items:
         assert isinstance(http, HttpRequest)
-    for tcp in sync_client.get_tcp_connections(created.uuid):
+    for tcp in sync_client.get_tcp_connections(created.uuid).items:
         assert isinstance(tcp, Connection)
-    for udp in sync_client.get_udp_connections(created.uuid):
+    for udp in sync_client.get_udp_connections(created.uuid).items:
         assert isinstance(udp, Connection)
 
 
@@ -58,18 +59,19 @@ def test_network_threats_carry_signature_and_protocol(
     created = sync_client.create_sandbox_submission(b"PE")
 
     threats = sync_client.get_network_threats(created.uuid)
-    assert len(threats) >= 1
-    for threat in threats:
+    assert len(threats.items) >= 1
+    for threat in threats.items:
         assert isinstance(threat, NetworkThreat)
         assert threat.signature
 
 
-def test_network_endpoints_accept_limit_and_skip(
+def test_network_lists_accept_page_size_and_skip(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    """``limit`` and ``skip`` pass through cleanly without error."""
+    """``page_size`` and ``skip`` pass through cleanly without error."""
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
 
-    result = sync_client.get_dns_queries(created.uuid, limit=50, skip=0)
-    assert isinstance(result, list)
+    result = sync_client.get_dns_queries(created.uuid, page_size=50, skip=0)
+    assert isinstance(result, ListEnvelope)
+    assert result.page_size == 50

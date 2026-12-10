@@ -13,11 +13,10 @@
     "HTTP"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 0,
-   "lastTimeshift": 187840,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 187840,
    "requestCount": 4,
    "alertCount": 3,
-   "maxAlertSeverity": "3",
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": 3
@@ -41,11 +40,10 @@
     "QUIC"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 4140,
-   "lastTimeshift": 175720,
+   "firstTimeshiftMs": 4140,
+   "lastTimeshiftMs": 175720,
    "requestCount": 8,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -65,11 +63,10 @@
     "TLS"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 2140,
-   "lastTimeshift": 68120,
+   "firstTimeshiftMs": 2140,
+   "lastTimeshiftMs": 68120,
    "requestCount": 3,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -87,11 +84,10 @@
     "DNS"
    ],
    "source": "sensor_only",
-   "firstTimeshift": 4140,
-   "lastTimeshift": 4140,
+   "firstTimeshiftMs": 4140,
+   "lastTimeshiftMs": 4140,
    "requestCount": 2,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
@@ -107,16 +103,18 @@
    ],
    "protocols": [],
    "source": "sensor_only",
-   "firstTimeshift": 0,
-   "lastTimeshift": 0,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 0,
    "requestCount": 1,
    "alertCount": 0,
-   "maxAlertSeverity": null,
    "processIds": [],
    "attributionNote": null,
    "maxAlertSeverityLevel": null
   }
  ],
  "total": 10,
- "truncated": true
+ "truncated": true,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
 }

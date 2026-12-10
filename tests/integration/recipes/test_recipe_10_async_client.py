@@ -62,6 +62,6 @@ async def test_async_search_by_sha256(
     """Async ``search_by_sha256`` behaves like the sync variant."""
     sha = scenarios.seed_malicious_pe(fake_api, sha256="f" * 64)
     matches = await async_client.search_by_sha256(sha)
-    assert len(matches) >= 1
-    assert matches[0].hashes is not None
-    assert matches[0].hashes.sha256 == sha
+    assert len(matches.items) >= 1
+    assert matches.items[0].hashes is not None
+    assert matches.items[0].hashes.sha256 == sha

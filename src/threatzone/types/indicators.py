@@ -7,28 +7,58 @@ overview /summary endpoint.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ListEnvelopeFields
+from .common import LevelReason, ListEnvelopeFields, ThreatLevel
 from .ioc_rows import (
     IoCBinding,
     IoCGrade,
     IoCInfraCategory,
     IoCLabel,
+    IoCNetworkRef,
     IoCNotExportedReason,
     IoCReason,
     IoCSource,
     IoCState,
 )
 from .network import NetworkAvailability, NetworkSourceScope
+from .processes import ProcessRef
+from .submissions import (
+    FAMILIES_DESCRIPTION,
+    FINALIZED_AT_DESCRIPTION,
+    FINALIZED_DESCRIPTION,
+    SubmissionFamily,
+)
 from .verdict import DynamicVerdictBrief
 
-IndicatorLevel = Literal["malicious", "suspicious", "benign"] | str
+IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 """Indicator level. Any other string is also accepted, so a new server value does not fail
 the parse."""
-IndicatorAuthor = Literal["system", "user"]
+
+IndicatorOutcome = Literal["observed", "returned", "succeeded", "threw", "failed", "unknown"] | str
+"""Result of an indicator behaviour: ``observed``, ``returned``, ``succeeded``, ``threw``,
+``failed`` (the sandbox could not complete the action) or ``unknown`` (a stored result that names
+none of these values). ``returned`` rows carry ``return_value``."""
+
+IndicatorSource = (
+    Literal[
+        "ioc_extractor",
+        "yara_scanner",
+        "yara_generator",
+        "config_extractor",
+        "dynamic_scan",
+        "static_scan",
+        "signature_checker",
+        "cdr",
+        "eml_analyzer",
+        "url_analysis",
+    ]
+    | str
+)
+"""Engine of an indicator row. A newer server can send another value."""
 
 
 class IndicatorLevels(BaseModel):
@@ -39,15 +69,7 @@ class IndicatorLevels(BaseModel):
     malicious: int
     suspicious: int
     benign: int
-
-
-class IndicatorRelatedActor(BaseModel):
-    """Process that caused a related behaviour event."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    image: str
-    pid: int | None = None
+    informative: int = 0
 
 
 class IndicatorRelated(BaseModel):
@@ -57,17 +79,7 @@ class IndicatorRelated(BaseModel):
 
     event_id: int | None = Field(default=None, alias="eventId")
     """Behaviour event ID. ``None`` when the event has no behaviour event."""
-    signal_id: str | None = Field(
-        default=None,
-        alias="signalId",
-        deprecated="signal_id is removed from the API in its next release. Use event_id.",
-    )
-    """Deprecated: removed from the API in its next release. ``event_id`` is the key of the
-    evidence. ``None`` when the server leaves it out."""
     text: str
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
-    """Seconds from the sample start. ``None`` on rows stored before the time was recorded."""
-    actor: IndicatorRelatedActor | None = None
 
 
 class IndicatorActor(BaseModel):
@@ -121,14 +133,12 @@ class Indicator(BaseModel):
     """Row id. An overview row (YARA, signature check, configuration and URL analysis) has the
     id of the dynamic row it links to, or a 24-character hex id that stays the same while the
     analysis runs. Servers before Threat.Zone v3.9.0 send ``""`` for overview rows."""
-    source: str | None = None
+    source: IndicatorSource | None = None
     """Engine of the row: ``dynamic_scan`` for every dynamic row, else the engine of an overview
     row (for example ``static_scan`` or ``yara_scanner``). ``None`` when the row does not record
     one and on older servers."""
     name: str
     description: str
-    summary: str | None = None
-    why_matched: str | None = Field(default=None, alias="whyMatched")
     in_verdict_chain: bool | None = Field(default=None, alias="inVerdictChain")
     """On a dynamic row, ``True`` when the row is part of the finding that set the dynamic
     verdict. On an overview row, ``True`` when the row is one of the findings that set the
@@ -136,13 +146,6 @@ class Indicator(BaseModel):
     category: list[str]
     level: IndicatorLevel
     score: float
-    score_maximum: int | None = Field(
-        default=None,
-        alias="scoreMaximum",
-        deprecated="score_maximum is always 100 and is removed from the API in its next release.",
-    )
-    """Deprecated: every score is on the 0-100 scale, so the value is always ``100``. Removed
-    from the API in its next release."""
     pids: list[int]
     attack_codes: list[str] = Field(alias="attackCodes")
     attempted_attack_codes: list[str] | None = Field(default=None, alias="attemptedAttackCodes")
@@ -150,56 +153,23 @@ class Indicator(BaseModel):
     that the sandbox did not confirm. ``None`` when the row has none and on older servers."""
     event_ids: list[int] = Field(alias="eventIds")
     syscall_line_numbers: list[int] = Field(alias="syscallLineNumbers")
-    author: IndicatorAuthor | None = Field(
-        default=None,
-        deprecated="author is removed from the API in its next release.",
-    )
-    """Deprecated: ``system`` on every row. Removed from the API in its next release."""
     pid_gens: list[int] | None = Field(default=None, alias="pidGens")
     """PID generation of each entry in ``pids``, in the same order."""
-    rule_source: str | None = Field(
-        default=None,
-        alias="ruleSource",
-        deprecated="rule_source is removed from the API in its next release. Join rows by id.",
-    )
-    """Deprecated: removed from the API in its next release. Join rows by ``id``."""
-    what_happened: str | None = Field(default=None, alias="whatHappened")
-    why_it_matters: str | None = Field(default=None, alias="whyItMatters")
-    why_this_tier: str | None = Field(default=None, alias="whyThisTier")
+    why_this_level: str | None = Field(default=None, alias="whyThisLevel")
     not_observed: list[str] | None = Field(default=None, alias="notObserved")
-    outcome: str | None = None
+    outcome: IndicatorOutcome | None = None
+    """Result of the behaviour. ``None`` when the row does not store one."""
+    return_value: str | None = Field(default=None, alias="returnValue")
+    """Value that the call returned, for example ``0xc0183``. ``None`` when the row does not
+    store one."""
     score_note: str | None = Field(default=None, alias="scoreNote")
     """Score note as stored. The text can change; read the ``score_*`` fields for machine use."""
-    score_factors: list[str] | None = Field(
-        default=None,
-        alias="scoreFactors",
-        deprecated="score_factors is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
-    score_result: float | None = Field(
-        default=None,
-        alias="scoreResult",
-        deprecated="score_result is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
-    score_cap: float | None = Field(
-        default=None,
-        alias="scoreCap",
-        deprecated="score_cap is removed from the API in its next release. Read score.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``score``."""
     related: list[IndicatorRelated] | None = None
     actor: IndicatorActor | None = None
     target: IndicatorTarget | None = None
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
-    span_s: float | None = Field(default=None, alias="spanS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
+    span_seconds: float | None = Field(default=None, alias="spanSeconds")
     occurrences: int | None = None
-    finding_source: str | None = Field(
-        default=None,
-        alias="findingSource",
-        deprecated="finding_source is removed from the API in its next release. Read source.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``source``."""
     artifacts: list[str] | None = None
     dynamic_indicator_id: str | None = Field(default=None, alias="dynamicIndicatorId")
     url_analysis: IndicatorUrlAnalysis | None = Field(default=None, alias="urlAnalysis")
@@ -213,10 +183,6 @@ class IndicatorsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[Indicator]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     levels: IndicatorLevels
 
 
@@ -236,7 +202,7 @@ class CompactIndicator(BaseModel):
     in_verdict_chain: bool | None = Field(default=None, alias="inVerdictChain")
     actor: IndicatorActor | None = None
     target: IndicatorTarget | None = None
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     event_ids: list[int] = Field(default_factory=list, alias="eventIds")
     artifacts: list[str] | None = None
 
@@ -247,10 +213,6 @@ class CompactIndicatorsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[CompactIndicator]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
     levels: IndicatorLevels
 
 
@@ -285,39 +247,59 @@ IoCTier = Literal["ioc", "strings"] | str
 """``ioc`` for an indicator. ``strings`` for a value that only strings found in the files of
 the submission hold. A ``strings`` value is not counted as an IoC and is never exported."""
 
-IoCTierFilter = Literal["ioc", "strings", "all"] | str
-"""Tier filter of ``get_iocs()``. The server default is ``all``."""
+IoCTypeFilter = Literal[
+    "ip",
+    "domain",
+    "url",
+    "email",
+    "sha512",
+    "sha256",
+    "sha1",
+    "md5",
+    "registry",
+    "path",
+    "uuid",
+    "mutex",
+    "pipe",
+    "scheduled_task",
+    "service",
+    "registry_value",
+    "root_certificate",
+    "config_hash",
+    "file",
+]
+"""Type filter of ``get_iocs()``."""
 
-IoCGradeFilter = Literal["high", "medium", "low", "none"] | str
+IoCTierFilter = Literal["ioc", "strings", "all"]
+"""Tier filter of ``get_iocs()``. The report set is ``ioc``."""
+
+IoCGradeFilter = Literal["high", "medium", "low", "none"]
 """Grade filter of ``get_iocs()``. ``none`` is a value without a grade."""
 
-IoCLabelledFilter = Literal["exclude", "include", "only"] | str
+IoCLabelledFilter = Literal["exclude", "include", "only"]
 """Labelled values filter of ``get_iocs()``. The server default is ``exclude``."""
 
-IoCGroup = Literal["value", "file"] | str
-"""Grouping of ``get_iocs()``. The server default is ``value``."""
+IoCGroup = Literal["value", "file"]
+"""Grouping of ``get_iocs()``. The report set is ``file``."""
 
-IoCSort = Literal["default", "grade"] | str
+IoCSort = Literal["default", "grade"]
 """Order of ``get_iocs()``. The server default is ``default``."""
 
-IoCExportType = (
-    Literal[
-        "ip",
-        "domain",
-        "url",
-        "email",
-        "file",
-        "hash",
-        "mutex",
-        "pipe",
-        "scheduled_task",
-        "service",
-        "registry_value",
-        "root_certificate",
-        "config_hash",
-    ]
-    | str
-)
+IoCExportType = Literal[
+    "ip",
+    "domain",
+    "url",
+    "email",
+    "file",
+    "hash",
+    "mutex",
+    "pipe",
+    "scheduled_task",
+    "service",
+    "registry_value",
+    "root_certificate",
+    "config_hash",
+]
 """IoC row type that the ``types`` filter of ``download_iocs()`` takes."""
 
 IoCFoundInKind = Literal["file", "process", "network", "config", "url_analysis"] | str
@@ -370,7 +352,8 @@ class IoCFile(BaseModel):
     """Names the file was submitted or written under, shortest first."""
     written_to: list[str] = Field(default_factory=list, alias="writtenTo")
     """Guest paths the run wrote or collected the file at, as recorded."""
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     class_: IoCFileClass = Field(alias="class")
     """How the file reached the analysis, for example ``submitted`` or ``executed``."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
@@ -401,13 +384,6 @@ class IoC(BaseModel):
 
     type: IoCType
     value: str
-    artifacts: list[str]
-    raw_type: str | None = Field(
-        default=None,
-        alias="rawType",
-        deprecated="raw_type is removed from the API in its next release. Read type.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``type``."""
     tier: IoCTier | None = None
     """``ioc`` or ``strings``. Every item is ``ioc`` while the platform keeps strings with the
     IoCs, or while the analysis is still running. ``None`` on older servers."""
@@ -448,7 +424,7 @@ class IoC(BaseModel):
     )
     """Why the value is not exported. ``None`` when it is exported, and for a value without
     an IoC row, which is never exported."""
-    first_seen: float | None = Field(default=None, alias="firstSeen")
+    first_seen_seconds: float | None = Field(default=None, alias="firstSeenSeconds")
     """Seconds from the start of the run to the first time the run saw the value."""
     process: IoCProcess | None = None
     found_in: list[IoCFoundIn] = Field(default_factory=list, alias="foundIn")
@@ -459,6 +435,8 @@ class IoC(BaseModel):
     """The addresses a domain resolved to that have no item of their own."""
     family: str | None = None
     """The malware family of a configuration value."""
+    network_refs: list[IoCNetworkRef] = Field(default_factory=list, alias="networkRefs")
+    """The network records that back the value."""
 
 
 class IoCsResponse(ListEnvelopeFields):
@@ -467,13 +445,8 @@ class IoCsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[IoC]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
-
-
-YaraRuleCategory = Literal["malicious", "suspicious", "benign"]
+    labelled_count: int = Field(default=0, alias="labelledCount")
+    """Number of labelled values of the submission, whatever the ``labelled`` filter lists."""
 
 
 class YaraRule(BaseModel):
@@ -482,7 +455,13 @@ class YaraRule(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     rule: str
-    category: YaraRuleCategory
+    level: ThreatLevel | str
+    """Threat level of the rule. A rule class that the server does not map gives
+    ``unknown``."""
+    tag: str | None = None
+    """Class of the rule as the scanning engine names it, for example ``malware``."""
+    family: str | None = None
+    """Malware family that the rule names, or ``None``."""
     artifacts: list[str]
 
 
@@ -492,21 +471,35 @@ class YaraRulesResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[YaraRule]
-    total: int
-    page: int
-    limit: int
-    total_pages: int = Field(alias="totalPages")
 
 
-class ExtractedConfig(BaseModel):
-    """An extracted malware family configuration."""
+class ConfigC2(BaseModel):
+    """One C2 address of an extracted configuration."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    family: str
+    raw: str
+    """The address as the configuration holds it: a URL or ``host:port``."""
+    host: str | None = None
+    port: int | None = None
+    url: str | None = None
+    """The address when it is a URL, else ``None``."""
+
+
+class ExtractedConfig(BaseModel):
+    """An extracted malware family configuration. The same configuration on two artifacts is
+    one item with both artifact IDs."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    family: str | None = None
+    """Malware family that the config extractor named, or ``None``."""
+    config_hash: str | None = Field(default=None, alias="configHash")
+    """Hash of the configuration. It identifies the item."""
     # Free-form: shape depends on the malware family.
     config: dict[str, Any]
-    c2s: list[str]
+    c2s: list[ConfigC2]
+    """C2 addresses. Each entry is a URL or ``host:port`` in ``raw``, with the parsed parts."""
     artifacts: list[str]
 
 
@@ -516,7 +509,6 @@ class ExtractedConfigsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[ExtractedConfig]
-    total: int
 
 
 ArtifactType = (
@@ -535,31 +527,50 @@ ArtifactType = (
         "email_attachment",
         "embedded_file",
         "unknown",
-        "dropped_file",
         "downloaded_file",
-        "screenshot",
+        "page_source",
     ]
     | str
 )
 
+ArtifactTypeFilter = Literal[
+    "sample",
+    "compressed_file_entry",
+    "malware_config",
+    "memory_dump",
+    "file_dump",
+    "pcap",
+    "deobfuscated_code",
+    "process_dump",
+    "unpacked_file",
+    "yara_rule",
+    "email_file",
+    "email_attachment",
+    "embedded_file",
+    "unknown",
+    "downloaded_file",
+]
+"""Artifact type for the ``type`` filter of ``get_artifacts()``. ``page_source`` artifacts are
+not listed, so the filter does not take it."""
 
-ArtifactProcessAttribution = Literal["unknown"] | str
+ArtifactSourceFilter = Literal[
+    "dynamic_report",
+    "static_report",
+    "url_report",
+    "unpacker",
+    "config_extractor",
+    "yara_generator",
+    "user_upload",
+    "manual",
+]
+"""Artifact source for the ``source`` filter of ``get_artifacts()``."""
 
-ArtifactSource = (
-    Literal[
-        "dynamic_report",
-        "static_report",
-        "url_report",
-        "unpacker",
-        "config_extractor",
-        "yara_generator",
-        "user_upload",
-        "manual",
-    ]
-    | str
-)
+ArtifactSource = ArtifactSourceFilter | str
 
 ArtifactAnalysisStatus = Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped"] | str
+
+ArtifactAnalysisStatusFilter = Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped"]
+"""Analysis state for the ``analysis_status`` filter of ``get_artifacts()``."""
 
 ArtifactAnalysisTrigger = Literal["auto", "manual"] | str
 
@@ -571,19 +582,35 @@ class ArtifactWriter(BaseModel):
 
     guest_path: str = Field(alias="guestPath")
     """Path of the written file in the guest."""
-    pid: int
-    process_name: str = Field(alias="processName")
-    """Image name of the writer."""
+    process: ProcessRef
+    """The writer process. ``process.name`` is its image name."""
 
 
-class ArtifactHashes(BaseModel):
-    """Hash digests for an artifact."""
+class ArtifactDumpOrigin(BaseModel):
+    """One process memory region that a memory dump artifact came from."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    md5: str
-    sha1: str
-    sha256: str
+    process: ProcessRef
+    """The process that the region belongs to."""
+    offset_start: str | None = Field(default=None, alias="offsetStart")
+    """Start address of the region (hex)."""
+    offset_end: str | None = Field(default=None, alias="offsetEnd")
+    """End address of the region (hex)."""
+    dumped_at: datetime | None = Field(default=None, alias="dumpedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
+
+
+class ArtifactHashes(BaseModel):
+    """Hash digests for an artifact. A hash is ``None`` when it was not computed. All three
+    are ``None`` for the kept first part of a file that the sandbox stopped copying at its
+    size limit."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    md5: str | None = None
+    sha1: str | None = None
+    sha256: str | None = None
 
 
 class Artifact(BaseModel):
@@ -593,43 +620,36 @@ class Artifact(BaseModel):
 
     id: str
     filename: str
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
     type: ArtifactType
     source: ArtifactSource
     hashes: ArtifactHashes
     tags: list[str]
-    process_attribution: ArtifactProcessAttribution | None = Field(
-        default=None,
-        alias="processAttribution",
-        deprecated="process_attribution is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
     analysis_trigger: ArtifactAnalysisTrigger | None = Field(default=None, alias="analysisTrigger")
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
+    """Error code for a ``skipped`` or ``failed`` analysis, never free text. For example
+    ``ARTIFACT_TOO_LARGE``, ``JOB_FAILED``, ``JOB_SKIPPED``, or ``AUTO_ANALYSIS_LIMIT`` when the
+    automatic analysis limit of the submission was full."""
     download_link: str | None = Field(default=None, alias="downloadLink")
     """Path of the artifact download route. The route needs the ``downloadSample`` permission."""
     writer: ArtifactWriter | None = None
     """The process that wrote the file, from the kill chain dropped files; the earliest write
-    when several processes wrote it. ``None`` for the sample, memory dumps, artifacts of other
-    analyses and on older servers. Use it in place of ``process_attribution``."""
+    when several processes wrote it. ``None`` for the sample, memory dumps and artifacts of
+    other analyses."""
+    dump_origins: list[ArtifactDumpOrigin] = Field(default_factory=list, alias="dumpOrigins")
+    """The process memory regions of a ``memory_dump`` artifact. One dump can come from more
+    than one process. Empty for other types."""
 
 
 class ArtifactsResponse(ListEnvelopeFields):
-    """Artifact list. Without ``page`` and ``limit`` it holds every artifact."""
+    """Artifact list. Without ``page`` and ``page_size`` it holds every artifact. ``total``
+    counts the artifacts that match the ``source`` filter, on every page."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[Artifact]
-    total: int
-    """Artifacts that match the ``source`` filter, on every page."""
-    page: int | None = None
-    """1-based page number. ``1`` without ``page`` and ``limit``. ``None`` on older servers."""
-    limit: int | None = None
-    """Page size. Equal to ``total`` without ``page`` and ``limit``. ``None`` on older
-    servers."""
-    total_pages: int | None = Field(default=None, alias="totalPages")
-    """``None`` on older servers."""
 
 
 ArtifactJobEngineType = (
@@ -683,6 +703,7 @@ class SummaryIndicatorLevels(BaseModel):
     malicious: int
     suspicious: int
     benign: int
+    informative: int = 0
 
 
 class SummaryIndicators(BaseModel):
@@ -708,13 +729,14 @@ class SummaryNetwork(BaseModel):
     availability: NetworkAvailability | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
     exfil_request_count: int | None = Field(default=None, alias="exfilRequestCount")
-    """Chat bot and webhook requests. ``None`` on older servers."""
+    """Chat bot and webhook requests."""
     windows_background_count: int | None = Field(default=None, alias="windowsBackgroundCount")
-    """Rows of known Windows background traffic, left out of the counts above. ``None`` on
-    older servers."""
+    """Rows of known Windows background traffic, left out of the counts above."""
     host_app_background_count: int | None = Field(default=None, alias="hostAppBackgroundCount")
     """Rows of the application that opened the sample to its own known services, left out of
-    the counts above. ``None`` on older servers."""
+    the counts above."""
+    typed_credential_count: int | None = Field(default=None, alias="typedCredentialCount")
+    """The number of rows of ``get_typed_credentials()``."""
 
 
 class OverviewSummary(BaseModel):
@@ -723,7 +745,20 @@ class OverviewSummary(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     score: float | None = None
+    """Threat score (0-100), the same value as ``Submission.score``. ``None`` for a pure URL
+    submission until the final URL verdict, and when no score is available."""
+    level: ThreatLevel | str | None = None
+    """Submission level, the same value as ``Submission.level``."""
+    level_reasons: list[LevelReason] = Field(default_factory=list, alias="levelReasons")
+    """Codes that explain ``level``. Empty when the server gives no reason."""
+    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
+    finalized_at: datetime | None = Field(
+        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
+    )
     family: str | None = None
+    families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
+    config_extracted: bool = Field(default=False, alias="configExtracted")
+    """``True`` when a configuration was extracted from the sample."""
     indicators: SummaryIndicators
     behavior_event_count: int = Field(alias="behaviorEventCount")
     behavior_event_count_available: bool | None = Field(

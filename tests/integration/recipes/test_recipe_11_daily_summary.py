@@ -32,7 +32,7 @@ def test_list_groups_by_level(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
     """A verdict rollup built from ``list_submissions`` counts all three buckets."""
     _seed_mixed(fake_api, sync_client)
 
-    response = sync_client.list_submissions(page=1, limit=100)
+    response = sync_client.list_submissions(page=1, page_size=100)
     counts: dict[str, int] = {}
     for item in response.items:
         counts[item.level] = counts.get(item.level, 0) + 1
@@ -46,7 +46,7 @@ def test_list_items_expose_indicator_rollup(
 ) -> None:
     """Every list item carries an ``indicators.levels`` rollup."""
     _seed_mixed(fake_api, sync_client)
-    response = sync_client.list_submissions(page=1, limit=100)
+    response = sync_client.list_submissions(page=1, page_size=100)
     for item in response.items:
         assert item.indicators.levels.malicious >= 0
         assert item.indicators.levels.suspicious >= 0

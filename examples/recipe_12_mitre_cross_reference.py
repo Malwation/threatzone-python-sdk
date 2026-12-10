@@ -18,27 +18,17 @@ import sys
 
 from threatzone import ThreatZone
 
-PAGE_LIMIT = 100
-
 
 def main(client: ThreatZone, submission_uuid: str) -> dict[str, list[str]]:
     """Return MITRE techniques, indicator attack codes, and their intersection."""
     mitre = client.get_mitre_techniques(submission_uuid)
-    mitre_techniques: list[str] = list(mitre.techniques)
+    mitre_techniques: list[str] = [item.technique_id for item in mitre.items]
 
     indicator_attack_codes: list[str] = []
-    page = 1
-    while True:
-        response = client.get_indicators(submission_uuid, page=page, limit=PAGE_LIMIT)
-        if not response.items:
-            break
-        for indicator in response.items:
-            for code in indicator.attack_codes:
-                if code not in indicator_attack_codes:
-                    indicator_attack_codes.append(code)
-        if len(response.items) < PAGE_LIMIT:
-            break
-        page += 1
+    for indicator in client.iter_indicators(submission_uuid):
+        for code in indicator.attack_codes:
+            if code not in indicator_attack_codes:
+                indicator_attack_codes.append(code)
 
     intersection = sorted(set(mitre_techniques) & set(indicator_attack_codes))
 

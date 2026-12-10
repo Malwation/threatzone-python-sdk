@@ -7,6 +7,7 @@ exercises the SDK end-to-end.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import httpx
@@ -25,6 +26,10 @@ from examples import (
     recipe_10_async_client,
     recipe_11_daily_summary,
     recipe_12_mitre_cross_reference,
+    recipe_13_dynamic_mimetype_check,
+    recipe_14_auto_select_environment,
+    recipe_15_analyze_downloaded_files,
+    recipe_16_fetch_file_from_url,
     recipe_17_live_sandbox_view,
 )
 from threatzone import AsyncThreatZone, ThreatZone
@@ -35,7 +40,32 @@ from threatzone.types import (
     PaginatedSubmissions,
     ProcessesResponse,
     Submission,
+    SubmissionListItem,
     UrlAnalysisResponse,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES = ROOT / "examples"
+DOC_FILES = [
+    ROOT / "README.md",
+    *sorted((ROOT / "docs").glob("*.md")),
+    *sorted(EXAMPLES.glob("*.py")),
+    EXAMPLES / "README.md",
+]
+REMOVED_NAMES = (
+    "Not Measured",
+    "VerdictTier",
+    ".points",
+    "tier_reason",
+    "list_envelope",
+    "metafield_value_labels",
+    "TotalCountList",
+    "V2 report",
+    "v2 report",
+    "report_v2",
+    "match on `indicator_id`",
+    "`contributor.indicator_id`",
+    "`verify_ssl=False` (the default",
 )
 
 
@@ -47,6 +77,7 @@ def _seeded_uuid(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
     return created.uuid
 
 
+@pytest.mark.usefixtures("clock")
 def test_recipe_01_submits_malicious_pe(
     fake_api: FakeThreatZoneAPI,
     sync_client: ThreatZone,
@@ -60,23 +91,13 @@ def test_recipe_01_submits_malicious_pe(
     assert result.level == "malicious"
 
 
-@pytest.mark.parametrize("server_has_tiers", [True, False])
-def test_recipe_01_reads_iocs_on_every_server(server_has_tiers: bool) -> None:
+def test_recipe_01_reads_the_ioc_tier() -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        if "tier" in request.url.params and not server_has_tiers:
-            return httpx.Response(
-                400,
-                json={
-                    "statusCode": 400,
-                    "message": "property tier should not exist",
-                    "code": "INVALID_QUERY_PARAM",
-                },
-            )
         items = [{"type": "ip", "value": "203.0.113.7", "artifacts": []}]
-        page = {"items": items, "total": 1, "page": 1, "limit": 100, "totalPages": 1}
+        page = {"items": items, "total": 1, "page": 1, "pageSize": 100, "next": None}
         return httpx.Response(200, json=page)
 
     client = ThreatZone(
@@ -88,9 +109,7 @@ def test_recipe_01_reads_iocs_on_every_server(server_has_tiers: bool) -> None:
         client, "00000000-0000-4000-8000-000000000001"
     )
     assert [ioc.value for ioc in iocs] == ["203.0.113.7"]
-    assert [request.url.params.get("tier") for request in seen] == (
-        ["ioc"] if server_has_tiers else ["ioc", None]
-    )
+    assert [request.url.params.get("tier") for request in seen] == ["ioc"]
 
 
 def test_recipe_02_url_analysis(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
@@ -133,7 +152,7 @@ def test_recipe_05_search_by_sha256(fake_api: FakeThreatZoneAPI, sync_client: Th
     assert isinstance(result, list)
     assert len(result) >= 1
     for submission in result:
-        assert isinstance(submission, Submission)
+        assert isinstance(submission, SubmissionListItem)
 
 
 def test_recipe_06_export_network_iocs(
@@ -162,7 +181,7 @@ def test_recipe_08_paginate_submissions(
 ) -> None:
     scenarios.seed_malicious_pe(fake_api)
     sync_client.create_sandbox_submission(b"PE-bytes")
-    result = recipe_08_paginate_submissions.main(sync_client, page=1, limit=20)
+    result = recipe_08_paginate_submissions.main(sync_client, page=1, page_size=20)
     assert isinstance(result, PaginatedSubmissions)
     assert result.total >= 1
 
@@ -186,6 +205,7 @@ def test_recipe_09_discriminate_errors_by_code(
     )
 
 
+@pytest.mark.usefixtures("clock")
 async def test_recipe_10_async_client(
     fake_api: FakeThreatZoneAPI,
     async_client: AsyncThreatZone,
@@ -263,3 +283,67 @@ def test_recipe_09_reads_the_current_codes(status: int, code: str, expected: str
         recipe_09_discriminate_errors_by_code.main(client, "00000000-0000-4000-8000-000000000001")
         == expected
     )
+
+
+@pytest.mark.parametrize("number", [13, 14, 15, 16])
+def test_recipe_script_exists(number: int) -> None:
+    assert next(EXAMPLES.glob(f"recipe_{number:02d}_*.py"))
+
+
+def test_recipe_13_keeps_the_filename(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, tmp_path: Path
+) -> None:
+    scenarios.seed_malicious_pe(fake_api)
+    sample = tmp_path / "malware.txt"
+    sample.write_bytes(b"fake bytes")
+    result = recipe_13_dynamic_mimetype_check.main(sync_client, sample)
+    assert isinstance(result, Submission)
+    assert result.file is not None
+
+
+def test_recipe_14_auto_selects_the_environment(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, tmp_path: Path
+) -> None:
+    scenarios.seed_malicious_pe(fake_api)
+    sample = tmp_path / "sample.exe"
+    sample.write_bytes(b"fake bytes")
+    created = recipe_14_auto_select_environment.main(sync_client, sample)
+    assert created.uuid
+    assert b"autoSelectEnvironment" in fake_api.last_request.content
+
+
+def test_recipe_15_analyses_downloaded_files(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+) -> None:
+    target = scenarios.seed_phishing_url(fake_api)
+    children = recipe_15_analyze_downloaded_files.main(sync_client, target)
+    assert isinstance(children, list)
+    assert all(isinstance(uuid, str) for uuid in children)
+
+
+def test_recipe_16_fetches_a_file(sync_client: ThreatZone, tmp_path: Path) -> None:
+    result = recipe_16_fetch_file_from_url.main(
+        sync_client, "https://cdn.example.com/tools/setup.zip", tmp_path
+    )
+    assert result.uuid
+    assert any(tmp_path.iterdir())
+
+
+def test_docs_have_no_removed_names() -> None:
+    text = "\n".join(path.read_text() for path in DOC_FILES)
+    for banned in REMOVED_NAMES:
+        assert banned not in text, banned
+    prose = re.sub(r"`[^`]*`", "", text)
+    assert re.search(r"\bpoints\b", prose, re.IGNORECASE) is None
+
+
+def test_docs_use_only_the_documented_host() -> None:
+    text = "\n".join(path.read_text() for path in DOC_FILES)
+    hosts = set(re.findall(r"https?://[\w.-]*threat\.zone\b", text))
+    assert hosts <= {
+        "https://app.threat.zone",
+        "https://threat.zone",
+        "https://fake.threat.zone",
+        "https://test.threat.zone",
+    }
+    assert "github.com" not in text

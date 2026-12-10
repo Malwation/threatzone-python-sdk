@@ -19,29 +19,14 @@ import sys
 from threatzone import ThreatZone
 from threatzone.types import Indicator
 
-PAGE_LIMIT = 100
-
 
 def main(client: ThreatZone, submission_uuid: str) -> list[Indicator]:
     """Walk every malicious indicator page and return them as a flat list."""
     collected: list[Indicator] = []
-    page = 1
-    while True:
-        response = client.get_indicators(
-            submission_uuid,
-            level="malicious",
-            page=page,
-            limit=PAGE_LIMIT,
-        )
-        if not response.items:
-            break
-        collected.extend(response.items)
-        for indicator in response.items:
-            attack = ", ".join(indicator.attack_codes) or "-"
-            print(f"[{indicator.score:>3}] {indicator.name} ({indicator.category}) attack={attack}")
-        if len(response.items) < PAGE_LIMIT:
-            break
-        page += 1
+    for indicator in client.iter_indicators(submission_uuid, level="malicious"):
+        collected.append(indicator)
+        attack = ", ".join(indicator.attack_codes) or "-"
+        print(f"[{indicator.score:>3}] {indicator.name} ({indicator.category}) attack={attack}")
 
     print(f"Total malicious indicators: {len(collected)}")
     return collected

@@ -15,35 +15,33 @@ ApiErrorCode = (
     Literal[
         "INVALID_QUERY_PARAM",
         "UNAUTHORIZED",
-        "WORKSPACE_INACTIVE",
-        "PLAN_API_ACCESS_DENIED",
         "LICENSE_INVALID",
+        "PLAN_API_ACCESS_DENIED",
+        "WORKSPACE_INACTIVE",
         "FORBIDDEN",
         "NOT_FOUND",
         "METHOD_NOT_ALLOWED",
         "CONFLICT",
-        "ANNOTATION_PIN_LIMIT_REACHED",
-        "ANNOTATION_PIN_NOT_FOUND",
+        "IDEMPOTENCY_IN_PROGRESS",
         "ARTIFACT_NOT_FOUND",
-        "SAMPLE_NOT_AVAILABLE",
-        "MEDIA_NOT_FOUND",
         "NETWORK_ROW_NOT_FOUND",
-        "URL_SCORE_EVIDENCE_NOT_FOUND",
-        "URL_BROWSER_SECTION_NOT_FOUND",
-        "URL_BROWSER_SECTION_UNAVAILABLE",
+        "MEDIA_NOT_FOUND",
+        "SAMPLE_NOT_AVAILABLE",
         "DYNAMIC_REPORT_UNAVAILABLE",
         "STATIC_REPORT_UNAVAILABLE",
         "CDR_REPORT_UNAVAILABLE",
         "URL_ANALYSIS_REPORT_UNAVAILABLE",
+        "URL_SCORE_EVIDENCE_NOT_FOUND",
+        "URL_BROWSER_SECTION_NOT_FOUND",
+        "URL_BROWSER_SECTION_UNAVAILABLE",
         "RATE_LIMIT_EXCEEDED",
         "SUBMISSION_LIMIT_EXCEEDED",
         "QUOTA_UNAVAILABLE",
         "INTERNAL_ERROR",
         "STORAGE_UNAVAILABLE",
-        "BEHAVIOUR_INDEX_BUILDING",
-        "BEHAVIOUR_INDEXING",
         "BEHAVIOUR_TOO_LARGE",
         "BEHAVIOUR_UNREADABLE",
+        "BEHAVIOUR_INDEX_BUILDING",
         "SESSION_SERVICE_UNAVAILABLE",
         "SESSION_NOT_FOUND",
         "SESSION_NOT_RUNNING",
@@ -53,12 +51,53 @@ ApiErrorCode = (
         "AI_REPORT_IN_PROGRESS",
         "AI_REPORT_QUOTA_EXCEEDED",
         "AI_REPORT_QUEUE_UNAVAILABLE",
+        "ARCHIVE_PASSWORD_INCORRECT",
+        "ARCHIVE_EXTRACTION_FAILED",
+        "ARTIFACT_NOT_ANALYZABLE",
+        "URL_TARGET_NOT_ALLOWED",
+        "URL_HOST_UNRESOLVABLE",
+        "URL_TOO_MANY_REDIRECTS",
+        "URL_DID_NOT_RETURN_A_FILE",
+        "FILE_TOO_LARGE",
+        "URL_FETCH_TIMEOUT",
+        "URL_FETCH_FAILED",
+        "URL_EGRESS_UNAVAILABLE",
+        "URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED",
+        "INVALID_REQUEST_BODY",
+        "INVALID_METAFIELD",
+        "UNKNOWN_METAFIELD",
+        "INVALID_ENVIRONMENT",
+        "ENTRYPOINT_NOT_FOUND",
+        "UNSUPPORTED_FILE_TYPE",
+        "PLAN_FEATURE_NOT_ALLOWED",
+        "RESTART_IN_PROGRESS",
+        "DISPATCH_FAILED",
+        "PAYLOAD_TOO_LARGE",
+        "UNPROCESSABLE_ENTITY",
+        "BAD_GATEWAY",
+        "SERVICE_UNAVAILABLE",
+        "GATEWAY_TIMEOUT",
+        "IDEMPOTENCY_KEY_REUSED",
+        "TAG_LIMIT_REACHED",
+        "SESSION_EXTENSION_LIMIT_REACHED",
     ]
     | str
 )
 """The ``code`` values of the public API. Any other string is also accepted, so a code that
-a newer server adds does not fail the parse. ``BEHAVIOUR_INDEXING`` comes only from older
-servers."""
+a newer server adds does not fail the parse."""
+
+ErrorLimit = (
+    Literal[
+        "monthly_api",
+        "heavy_route",
+        "daily_submissions",
+        "concurrent_submissions",
+        "url_download_concurrency",
+    ]
+    | str
+)
+"""The limit that a ``429`` or ``503`` error names in ``details.limit``. Any other string is
+also accepted."""
 
 
 class ApiError(BaseModel):

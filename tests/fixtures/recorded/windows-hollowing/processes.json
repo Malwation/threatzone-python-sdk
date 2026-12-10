@@ -5,14 +5,13 @@
    "ppid": 0,
    "pidGen": 89,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007639.021702,
-   "exitTimestamp": 1795007714.14302,
+   "startedAt": "2026-11-18T13:13:59.021Z",
+   "exitedAt": "2026-11-18T13:15:14.143Z",
    "network": {
     "items": [],
     "count": 0
@@ -53,25 +52,26 @@
    "ppid": 2736,
    "pidGen": 90,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007674.654017,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T13:14:34.654Z",
+   "exitedAt": null,
    "network": {
     "items": [
      {
       "ip": "192.0.2.1",
       "port": 80,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 2
@@ -112,14 +112,13 @@
    "ppid": 1624,
    "pidGen": 91,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007719.272795,
-   "exitTimestamp": 1795007724.581144,
+   "startedAt": "2026-11-18T13:15:19.272Z",
+   "exitedAt": "2026-11-18T13:15:24.581Z",
    "network": {
     "items": [],
     "count": 0
@@ -160,14 +159,13 @@
    "ppid": 3300,
    "pidGen": 92,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007719.357039,
-   "exitTimestamp": 1795007724.586967,
+   "startedAt": "2026-11-18T13:15:19.357Z",
+   "exitedAt": "2026-11-18T13:15:24.586Z",
    "network": {
     "items": [],
     "count": 0
@@ -208,14 +206,13 @@
    "ppid": 3300,
    "pidGen": 93,
    "origin": "sample",
-   "tid": 0,
    "name": "redacted",
    "cmd": "redacted",
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007720.172368,
-   "exitTimestamp": 1795007723.662039,
+   "startedAt": "2026-11-18T13:15:20.172Z",
+   "exitedAt": "2026-11-18T13:15:23.662Z",
    "network": {
     "items": [],
     "count": 0
@@ -252,5 +249,8 @@
    }
   }
  ],
- "total": 14
+ "total": 14,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
 }

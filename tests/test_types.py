@@ -12,20 +12,24 @@ Recursive `ProcessTreeNode.children` and the new error envelope are also covered
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import Any
+from pathlib import Path
+from types import UnionType
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from tests._models import _dropped_keys
+from threatzone import AsyncThreatZone, ThreatZone
+from threatzone.testing import FakeThreatZoneAPI, scenarios
 from threatzone.types import (
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    AnnotationNote,
-    AnnotationPin,
-    Annotations,
     ApiVersion,
     Artifact,
     ArtifactHashes,
@@ -61,23 +65,26 @@ from threatzone.types import (
     IndicatorActor,
     IndicatorLevels,
     IndicatorRelated,
-    IndicatorRelatedActor,
     IndicatorsResponse,
     IndicatorTarget,
     IoC,
     IoCsResponse,
     Killchain,
     KillchainDroppedFile,
-    KillchainMemoryDump,
+    KillchainDumpFile,
     KillchainProcess,
     LimitsCount,
+    ListEnvelope,
     MediaFile,
+    MediaSource,
     Message,
     MetafieldOption,
     Metafields,
     MitreResponse,
     MitreTechniqueUsage,
     ModuleInfo,
+    NetworkAttribution,
+    NetworkAttributionFilter,
     NetworkAvailability,
     NetworkConfigListItem,
     NetworkConfigListResponse,
@@ -98,16 +105,24 @@ from threatzone.types import (
     PlanPermissions,
     Process,
     ProcessesResponse,
+    ProcessEventItem,
     ProcessTreeNode,
     ProcessTreeResponse,
     ReportStatus,
+    ReportType,
     RunJavaOutput,
     RunNote,
     RunNotes,
     ScoreBreakdown,
     SignatureCheckResponse,
     SignatureCheckResult,
+    SortOrder,
+    StaticScanApk,
+    StaticScanElf,
+    StaticScanOffice,
     StaticScanOneNoteEmbeddedFile,
+    StaticScanPdf,
+    StaticScanPe,
     StaticScanResponse,
     StringFact,
     StringFacts,
@@ -119,10 +134,12 @@ from threatzone.types import (
     SubmissionListItem,
     SubmissionOverview,
     SubmissionOverviewJobs,
+    SubmissionSort,
+    SubmissionTypeFilter,
     SyscallSearchResult,
     SyscallsResponse,
     Tag,
-    TotalCountList,
+    ThreatLevel,
     UrlAnalysisBrowserSection,
     UrlAnalysisBrowserSnapshot,
     UrlAnalysisDownloadedFile,
@@ -161,9 +178,8 @@ class TestCommonTypes:
         assert h.sha1 == "b"
         assert h.sha256 == "c"
 
-    def test_hashes_missing_field_raises(self) -> None:
-        with pytest.raises(ValidationError):
-            Hashes.model_validate({"md5": "a", "sha1": "b"})
+    def test_hashes_missing_hash_is_none(self) -> None:
+        assert Hashes.model_validate({"md5": "a", "sha1": "b"}).sha256 is None
 
     def test_tag_model(self) -> None:
         t = Tag.model_validate({"type": "malware", "value": "trojan"})
@@ -185,9 +201,8 @@ class TestCommonTypes:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
-                "extension": ".exe",
-                "mimetype": "application/octet-stream",
+                "sizeBytes": 1024,
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "entrypoint": None,
                 "source": {"type": "upload", "url": None},
@@ -199,9 +214,8 @@ class TestCommonTypes:
     def test_file_info_round_trip(self) -> None:
         payload: dict[str, Any] = {
             "name": "x.exe",
-            "size": 1024,
-            "extension": ".exe",
-            "mimetype": "application/octet-stream",
+            "sizeBytes": 1024,
+            "mimeType": "application/octet-stream",
             "isMimetypeChecked": False,
             "entrypoint": {"filename": "main.exe"},
             "source": {"type": "url", "url": "https://example.com/x.exe"},
@@ -268,25 +282,29 @@ class TestCommonTypes:
         assert status.level is None
         assert status.score is None
         assert status.operating_system is None
-        assert status.metafields is None
+        assert status.metafields == {}
+        assert status.region is None
 
     def test_report_status_metafields(self) -> None:
         status = ReportStatus.model_validate(
             {
                 "type": "dynamic",
                 "status": "completed",
-                "metafields": {"Work Path": "Desktop", "Timeout": "120"},
+                "metafields": {
+                    "work_path": {"value": "desktop", "label": "Desktop"},
+                    "timeout": {"value": 120, "label": "120 Seconds"},
+                },
             }
         )
-        assert status.metafields == {"Work Path": "Desktop", "Timeout": "120"}
+        assert status.metafields["work_path"].label == "Desktop"
+        assert status.metafields["timeout"].value == 120
 
     def test_file_info_without_history(self) -> None:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
-                "extension": "exe",
-                "mimetype": "application/octet-stream",
+                "sizeBytes": 1024,
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload", "url": None},
             }
@@ -297,17 +315,19 @@ class TestCommonTypes:
         info = FileInfo.model_validate(
             {
                 "name": "x.exe",
-                "size": 1024,
-                "extension": "exe",
-                "mimetype": "application/octet-stream",
+                "sizeBytes": 1024,
+                "mimeType": "application/octet-stream",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload", "url": None},
-                "history": {"filenames": ["x.exe", "y.exe"], "lastReceivedAt": 1718447400000},
+                "history": {
+                    "filenames": ["x.exe", "y.exe"],
+                    "lastReceivedAt": "2024-06-15T10:30:00.000Z",
+                },
             }
         )
         assert info.history is not None
         assert info.history.filenames == ["x.exe", "y.exe"]
-        assert info.history.last_received_at == 1718447400000
+        assert info.history.last_received_at == datetime(2024, 6, 15, 10, 30, tzinfo=timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -329,33 +349,11 @@ class TestSubmissionTypes:
         assert jobs.succeeded == 2
         assert jobs.skipped == 1
 
-    def test_submission_overview_jobs_completed_alias(self) -> None:
-        jobs = SubmissionOverviewJobs.model_validate(
-            {"total": 5, "succeeded": 4, "failed": 1, "skipped": 0, "finished": 5}
-        )
-        assert jobs.completed == jobs.finished
-        dumped = jobs.model_dump()
-        assert "completed" in dumped
-        assert dumped["completed"] == jobs.finished
-
-    def test_submission_overview_jobs_completed_mirrors_finished(self) -> None:
-        jobs = SubmissionOverviewJobs.model_validate(
-            {
-                "total": 5,
-                "succeeded": 4,
-                "failed": 1,
-                "skipped": 0,
-                "finished": 5,
-                "completed": 999,
-            }
-        )
-        assert jobs.completed == 5
-
     def test_submission_score_family_duration(self, sample_submission: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission)
         assert sub.score == 78.5
         assert sub.family == "Sheetrat"
-        assert sub.reports[0].duration == 0.2
+        assert sub.reports[0].duration_seconds == 0.2
 
     def test_submission_overview(self, sample_submission_overview: dict[str, Any]) -> None:
         ov = SubmissionOverview.model_validate(sample_submission_overview)
@@ -380,7 +378,7 @@ class TestSubmissionTypes:
     def test_paginated_submissions(self, sample_paginated_submissions: dict[str, Any]) -> None:
         page = PaginatedSubmissions.model_validate(sample_paginated_submissions)
         assert page.total == 1
-        assert page.total_pages == 1
+        assert (page.page, page.page_size, page.next) == (1, 20, None)
         assert len(page.items) == 1
 
     def test_submission_full_detail(self, sample_submission: dict[str, Any]) -> None:
@@ -398,6 +396,7 @@ class TestSubmissionTypes:
 
     def test_submission_not_complete(self, sample_submission: dict[str, Any]) -> None:
         sample_submission["reports"][0]["status"] = "in_progress"
+        sample_submission.update(lifecycle="running", finalized=False, finalizedAt=None)
         sub = Submission.model_validate(sample_submission)
         assert sub.is_complete() is False
 
@@ -410,51 +409,43 @@ class TestSubmissionTypes:
     def test_submission_from_an_older_server(self, sample_submission: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission)
         assert sub.score_breakdown is None
-        assert sub.overview.duration is None
+        assert sub.overview.duration_seconds is None
         assert sub.file is not None
         assert sub.file.history is None
-        assert all(report.metafields is None for report in sub.reports)
+        assert all(report.metafields == {} for report in sub.reports)
         assert all(tag.author is None for tag in sub.tags)
 
     def test_submission_detail_fields(self, sample_submission_detail: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission_detail)
-        assert sub.overview.duration == 42.7
+        assert sub.overview.duration_seconds == 42.7
         assert sub.file is not None
         assert sub.file.history is not None
         assert sub.file.history.filenames == ["test.exe", "invoice.exe"]
-        assert sub.file.history.last_received_at == 1718447400000
-        assert sub.reports[0].metafields == {
-            "Work Path": "Desktop",
-            "Enable Memory Dumps": "Enabled",
-        }
-        assert sub.reports[1].metafields is None
+        assert sub.file.history.last_received_at == datetime(
+            2024, 6, 15, 10, 30, tzinfo=timezone.utc
+        )
+        assert sub.reports[0].metafields["work_path"].value == "desktop"
+        assert sub.reports[0].metafields["dump_collector"].label == "Enabled"
+        assert sub.reports[1].metafields == {}
         assert [tag.author for tag in sub.tags] == ["system", "user"]
 
     def test_submission_score_breakdown(self, sample_submission_detail: dict[str, Any]) -> None:
         sub = Submission.model_validate(sample_submission_detail)
         breakdown = sub.score_breakdown
         assert breakdown is not None
-        assert breakdown.deciding_layer == "indicator_mean"
-        assert breakdown.verdict == "Malicious"
+        assert breakdown.level == "malicious"
         assert breakdown.score == sub.score
         assert breakdown.cap == 95
-        assert [c.indicator_id for c in breakdown.contributors] == [
-            "ransomware-shadow-copy-delete",
-            None,
-        ]
-        assert breakdown.contributors[1].points == 62.5
+        assert [c.score for c in breakdown.contributors] == [95, 62.5]
         assert breakdown.contributors[1].level == "suspicious"
-        assert breakdown.what_would_change == [
-            "One malicious finding removes the benign findings from the mean score."
-        ]
 
-    def test_score_breakdown_keeps_unknown_layer_and_level(
+    def test_score_breakdown_keeps_unknown_level(
         self, sample_score_breakdown: dict[str, Any]
     ) -> None:
-        payload = {**sample_score_breakdown, "decidingLayer": "ml_model", "cap": None}
+        payload = {**sample_score_breakdown, "level": "ml_model", "cap": None}
         payload["contributors"] = [{**payload["contributors"][0], "level": "informative"}]
         breakdown = ScoreBreakdown.model_validate(payload)
-        assert breakdown.deciding_layer == "ml_model"
+        assert breakdown.level == "ml_model"
         assert breakdown.cap is None
         assert breakdown.contributors[0].level == "informative"
 
@@ -504,34 +495,10 @@ class TestIndicatorsSurfaceTypes:
         assert ind.attack_codes == ["T1547.001"]
         assert ind.event_ids == [42, 43]
         assert ind.syscall_line_numbers == [12, 100]
-        assert ind.author == "system"
 
-    def test_indicator_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        v2 = Indicator.model_validate({**sample_indicator, "score": 45, "scoreMaximum": 100})
-        assert v2.score == 45
-        assert v2.score_maximum == 100
-        legacy = Indicator.model_validate({**sample_indicator, "scoreMaximum": 10})
-        assert legacy.score_maximum == 10
-
-    def test_indicator_unknown_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate({**sample_indicator, "scoreMaximum": 1000})
-        assert ind.score_maximum == 1000
-
-    def test_indicator_without_score_maximum(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(sample_indicator)
-        assert ind.score_maximum is None
-        assert ind.score == sample_indicator["score"]
-
-    def test_indicator_summary(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(
-            {**sample_indicator, "summary": "word.exe hollowed svchost.exe.", "scoreMaximum": 100}
-        )
-        assert ind.summary == "word.exe hollowed svchost.exe."
+    def test_indicator_keeps_one_description(self, sample_indicator: dict[str, Any]) -> None:
+        ind = Indicator.model_validate({**sample_indicator, "scoreMaximum": 100})
         assert ind.description == sample_indicator["description"]
-
-    def test_indicator_without_summary(self, sample_indicator: dict[str, Any]) -> None:
-        ind = Indicator.model_validate(sample_indicator)
-        assert ind.summary is None
 
     def test_indicator_accepts_a_fractional_score(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate({**sample_indicator, "score": 7.5})
@@ -560,41 +527,28 @@ class TestIndicatorsSurfaceTypes:
     def test_indicator_without_v2_fields(self, sample_indicator: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_indicator)
         assert ind.pid_gens is None
-        assert ind.rule_source is None
-        assert ind.what_happened is None
-        assert ind.why_it_matters is None
-        assert ind.why_this_tier is None
+        assert ind.why_this_level is None
         assert ind.not_observed is None
         assert ind.outcome is None
         assert ind.score_note is None
-        assert ind.score_factors is None
-        assert ind.score_result is None
-        assert ind.score_cap is None
         assert ind.related is None
         assert ind.actor is None
         assert ind.target is None
-        assert ind.t_offset_s is None
-        assert ind.span_s is None
+        assert ind.t_offset_seconds is None
+        assert ind.span_seconds is None
         assert ind.occurrences is None
-        assert ind.finding_source is None
         assert ind.artifacts is None
         assert ind.dynamic_indicator_id is None
 
     def test_indicator_v2_fields(self, sample_indicator_v2: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_indicator_v2)
         assert ind.pid_gens == [1, 2]
-        assert ind.rule_source == "behavior:process_hollowing"
-        assert ind.what_happened is not None
-        assert ind.why_it_matters is not None
-        assert ind.why_this_tier is not None
+        assert ind.why_this_level is not None
         assert ind.not_observed == ["No network connection from svchost.exe"]
         assert ind.outcome == "svchost.exe ran the injected code."
         assert ind.score_note == "Score: base 90 x confidence 1.05 = 95 (cap 95)."
-        assert ind.score_factors == ["base 90", "confidence 1.05"]
-        assert ind.score_result == 95
-        assert ind.score_cap == 95
-        assert ind.t_offset_s == 4.2
-        assert ind.span_s == 1.5
+        assert ind.t_offset_seconds == 4.2
+        assert ind.span_seconds == 1.5
         assert ind.occurrences == 3
         assert ind.actor == IndicatorActor(
             image="word.exe", pid=3448, pid_gen=1, lineage="explorer.exe > word.exe"
@@ -604,12 +558,7 @@ class TestIndicatorsSurfaceTypes:
         first, second = ind.related
         assert isinstance(first, IndicatorRelated)
         assert first.event_id == 1024
-        assert first.signal_id == "sig-0012"
-        assert first.t_offset_s == 4.2
-        assert first.actor == IndicatorRelatedActor(image="word.exe", pid=3448)
         assert second.event_id is None
-        assert second.t_offset_s is None
-        assert second.actor is None
 
     def test_indicator_score_note_without_known_form(
         self, sample_indicator_v2: dict[str, Any]
@@ -618,15 +567,9 @@ class TestIndicatorsSurfaceTypes:
             {
                 **sample_indicator_v2,
                 "scoreNote": None,
-                "scoreFactors": [],
-                "scoreResult": None,
-                "scoreCap": None,
             }
         )
         assert ind.score_note is None
-        assert ind.score_factors == []
-        assert ind.score_result is None
-        assert ind.score_cap is None
 
     def test_indicator_actor_with_null_process_fields(
         self, sample_indicator_v2: dict[str, Any]
@@ -644,8 +587,7 @@ class TestIndicatorsSurfaceTypes:
     def test_indicator_overview_row_fields(self, sample_overview_indicator: dict[str, Any]) -> None:
         ind = Indicator.model_validate(sample_overview_indicator)
         assert ind.id == ""
-        assert ind.finding_source == "dynamic_scan"
-        assert ind.category == [ind.finding_source]
+        assert ind.category == ["dynamic_scan"]
         assert ind.artifacts == ["507f1f77bcf86cd799439015"]
         assert ind.dynamic_indicator_id == "507f1f77bcf86cd799439011"
 
@@ -663,16 +605,6 @@ class TestIndicatorsSurfaceTypes:
     def test_ioc(self, sample_ioc: dict[str, Any]) -> None:
         ioc = IoC.model_validate(sample_ioc)
         assert ioc.type == "domain"
-        assert ioc.artifacts == ["art-1"]
-
-    def test_ioc_without_raw_type(self, sample_ioc: dict[str, Any]) -> None:
-        assert IoC.model_validate(sample_ioc).raw_type is None
-
-    def test_ioc_raw_type(self, sample_ioc: dict[str, Any]) -> None:
-        ioc = IoC.model_validate({**sample_ioc, "type": "ip", "rawType": "IP"})
-        assert ioc.type == "ip"
-        assert ioc.raw_type == "IP"
-        assert IoC.model_validate({**sample_ioc, "rawType": None}).raw_type is None
 
     def test_iocs_response(self, sample_iocs_response: dict[str, Any]) -> None:
         resp = IoCsResponse.model_validate(sample_iocs_response)
@@ -682,7 +614,7 @@ class TestIndicatorsSurfaceTypes:
     def test_yara_rule(self, sample_yara_rule: dict[str, Any]) -> None:
         rule = YaraRule.model_validate(sample_yara_rule)
         assert rule.rule == "Trojan_Generic"
-        assert rule.category == "malicious"
+        assert (rule.level, rule.tag, rule.family) == ("malicious", "malicious", None)
 
     def test_yara_rules_response(self, sample_yara_rules_response: dict[str, Any]) -> None:
         resp = YaraRulesResponse.model_validate(sample_yara_rules_response)
@@ -694,22 +626,23 @@ class TestIndicatorsSurfaceTypes:
         sample_indicators_response: dict[str, Any],
         sample_yara_rules_response: dict[str, Any],
     ) -> None:
-        # The API returns page/limit/totalPages on all three, but only `items` and `total`
-        # were modelled, so a caller could not page without recomputing what was already
-        # on the wire -- BehavioursResponse has exposed them all along.
         for resp in (
             IoCsResponse.model_validate(sample_iocs_response),
             IndicatorsResponse.model_validate(sample_indicators_response),
             YaraRulesResponse.model_validate(sample_yara_rules_response),
         ):
-            assert resp.page == 1
-            assert resp.limit == 20
-            assert resp.total_pages == 1
+            assert (resp.page, resp.page_size, resp.next) == (1, 20, None)
 
     def test_extracted_config(self, sample_extracted_config: dict[str, Any]) -> None:
         cfg = ExtractedConfig.model_validate(sample_extracted_config)
         assert cfg.family == "AgentTesla"
-        assert cfg.c2s == ["http://evil.com"]
+        assert cfg.c2s[0].raw == "http://evil.com"
+        assert (cfg.c2s[0].host, cfg.c2s[0].port, cfg.c2s[0].url) == (
+            "evil.com",
+            None,
+            "http://evil.com",
+        )
+        assert cfg.config_hash is not None
         assert cfg.config["version"] == "1.0"
 
     def test_extracted_configs_response(
@@ -739,9 +672,8 @@ class TestIndicatorsSurfaceTypes:
             "email_attachment",
             "embedded_file",
             "unknown",
-            "dropped_file",
             "downloaded_file",
-            "screenshot",
+            "page_source",
         ],
     )
     def test_artifact_accepts_all_known_types(
@@ -1024,15 +956,13 @@ class TestNetworkTypes:
         q = DnsQuery.model_validate(sample_dns_query)
         assert q.host == "malware.example.com"
         assert q.type == "A"
-        assert q.status == "NOERROR"
+        assert q.rcode == "NOERROR"
 
-    @pytest.mark.parametrize("record_type", ["-", "HTTPS", "SVCB"])
+    @pytest.mark.parametrize("record_type", ["HTTPS", "SVCB"])
     def test_dns_query_accepts_any_record_type(
         self, sample_dns_query: dict[str, Any], record_type: str
     ) -> None:
-        q = DnsQuery.model_validate(
-            {**sample_dns_query, "type": record_type, "status": "TIMEOUT", "statusText": "-"}
-        )
+        q = DnsQuery.model_validate({**sample_dns_query, "type": record_type, "rcode": "TIMEOUT"})
         assert q.type == record_type
 
     def test_dns_query_type_may_be_null_or_absent(self, sample_dns_query: dict[str, Any]) -> None:
@@ -1053,11 +983,11 @@ class TestNetworkTypes:
         h = HttpRequest.model_validate(no_country)
         assert h.country is None
 
-    def test_http_request_does_not_have_method_field(
+    def test_http_request_attempt_fields_default_to_empty(
         self, sample_http_request: dict[str, Any]
     ) -> None:
         h = HttpRequest.model_validate(sample_http_request)
-        assert not hasattr(h, "method")
+        assert (h.method, h.path, h.apis, h.requests_sent) == (None, None, [], None)
         assert not hasattr(h, "url")
 
     def test_connection_packets(self) -> None:
@@ -1087,12 +1017,12 @@ class TestNetworkTypes:
     def test_network_threat(self, sample_network_threat: dict[str, Any]) -> None:
         t = NetworkThreat.model_validate(sample_network_threat)
         assert t.signature == "ET MALWARE Trojan Communication"
-        assert t.app_proto == "TLS"
+        assert (t.protocol, t.app_proto) == ("tcp", "TLS")
         assert t.destination_port == 443
         assert t.tls is not None
         assert t.tls.ja3_hash == "abc123"
 
-    @pytest.mark.parametrize("severity", ["high", "low", "info"])
+    @pytest.mark.parametrize("severity", ["high", "medium", "low", "info"])
     def test_network_threat_accepts_every_known_severity(
         self, sample_network_threat: dict[str, Any], severity: str
     ) -> None:
@@ -1141,28 +1071,26 @@ class TestNetworkRowSourceTypes:
         for row in rows:
             assert row.attribution is None
             assert row.attribution_reason is None
-            assert row.process_id is None
-            assert row.process_image is None
-        assert rows[0].status == "NOERROR"
-        assert rows[0].status_text is None
+            assert row.process is None
+        assert rows[2].ip_version is None and rows[3].ip_version is None
+        assert rows[0].rcode == "NOERROR"
         assert rows[2].destination_port == 443
 
     def test_rows_with_sources(self, sample_dns_query: dict[str, Any]) -> None:
         q = DnsQuery.model_validate(
             {
                 **sample_dns_query,
-                "status": "TIMEOUT",
-                "statusText": "NO RESPONSE",
+                "rcode": "TIMEOUT",
                 "attribution": "sample_child",
                 "attributionReason": "pid 2001 child",
-                "processId": 2001,
-                "processImage": "C:\\Windows\\System32\\cmd.exe",
+                "process": {"pid": 2001, "image": "C:\\Windows\\System32\\cmd.exe"},
             }
         )
         assert q.attribution == "sample_child"
         assert q.attribution_reason == "pid 2001 child"
-        assert q.process_id == 2001
-        assert q.status_text == "NO RESPONSE"
+        assert q.process is not None and q.process.pid == 2001
+        assert q.process.image == "C:\\Windows\\System32\\cmd.exe"
+        assert q.rcode == "TIMEOUT"
 
     def test_unknown_source_value_does_not_fail(self, sample_http_request: dict[str, Any]) -> None:
         r = HttpRequest.model_validate({**sample_http_request, "attribution": "future_source"})
@@ -1209,38 +1137,33 @@ class TestProcessTypes:
 class TestKillchainTypes:
     def test_killchain(self, sample_killchain: dict[str, Any]) -> None:
         kc = Killchain.model_validate(sample_killchain)
-        assert kc.dump_collector_active is True
+        assert kc.dump_collector_enabled is True
         coverage = kc.artifact_inventory_coverage
         assert coverage is not None
         assert coverage.source_status == "available"
-        assert [(c.name, c.value) for c in coverage.counts] == [
-            ("event_file_count", 3),
-            ("sidecar_count", 2),
-        ]
         assert coverage.unretained_rows_omitted == 0
         process = kc.created_processes[0]
         assert isinstance(process, KillchainProcess)
         assert (process.pid, process.pid_gen) == (1508, 4)
-        assert process.process_name == "payload.exe"
-        assert process.work_dir == "C:\\Users\\Public"
-        assert process.exit_timestamp == 1790376284.1
+        assert process.name == "payload.exe"
+        assert process.cwd == "C:\\Users\\Public"
+        assert process.exited_at == datetime(2026, 9, 25, 22, 44, 44, 100000, tzinfo=timezone.utc)
         assert process.events.count == 87
         assert process.network.items[0].port == 443
         group = kc.dropped_files[0]
-        assert group.executable_path == "C:\\Users\\analyst\\Desktop\\payload.exe"
+        assert group.process.image == "C:\\Users\\analyst\\Desktop\\payload.exe"
         dropped = group.files[0]
         assert isinstance(dropped, KillchainDroppedFile)
         assert dropped.artifact_id == "65f0aa000000000000000001"
         assert dropped.analysis_status == "analyzed"
-        assert dropped.path_authority == "verified_volume_map"
-        assert dropped.capture_closed is True
         assert dropped.retention == "retained"
         assert dropped.event_seq == 1182
         region = kc.mem_dumps[0].regions[0]
         assert (region.offset_start, region.offset_end) == ("0x400000", "0x401000")
         dump = region.dumps[0]
-        assert isinstance(dump, KillchainMemoryDump)
-        assert dump.file_size == 4096
+        assert isinstance(dump, KillchainDumpFile)
+        assert dump.file_name == "C:\\dumps\\2244_0x400000.dmp"
+        assert dump.size_bytes == 4096
         assert dump.analysis_status == "not_analyzed"
 
     def test_v1_killchain_has_null_v2_fields(self, sample_killchain_v1: dict[str, Any]) -> None:
@@ -1250,16 +1173,13 @@ class TestKillchainTypes:
         process = kc.created_processes[0]
         assert process.pid_gen is None
         assert process.origin is None
-        assert process.tid is None
-        assert process.timestamp is None
-        assert process.work_dir is None
+        assert process.started_at is None
+        assert process.cwd is None
         group = kc.dropped_files[0]
-        assert group.pid_gen is None
+        assert group.process.pid_gen is None
         dropped = group.files[0]
         assert dropped.artifact_id is None
-        assert dropped.analysis_status is None
-        assert dropped.raw_path is None
-        assert dropped.path_authority is None
+        assert dropped.analysis_status == "not_applicable"
         assert dropped.retention is None
         assert dropped.event_seq is None
 
@@ -1267,7 +1187,6 @@ class TestKillchainTypes:
         payload = sample_killchain
         payload["createdProcesses"][0]["origin"] = "scheduler"
         dropped = payload["droppedFiles"][0]["files"][0]
-        dropped["pathAuthority"] = "future_authority"
         dropped["retention"] = "future_retention"
         dropped["analysisStatus"] = "future_status"
         payload["artifactInventoryCoverage"]["sourceStatus"] = "unavailable"
@@ -1275,7 +1194,6 @@ class TestKillchainTypes:
         kc = Killchain.model_validate(payload)
         assert kc.created_processes[0].origin == "scheduler"
         file = kc.dropped_files[0].files[0]
-        assert file.path_authority == "future_authority"
         assert file.retention == "future_retention"
         assert file.analysis_status == "future_status"
         assert kc.artifact_inventory_coverage is not None
@@ -1296,7 +1214,7 @@ class TestKillchainTypes:
         first = Killchain.model_validate(sample_killchain)
         dumped = first.model_dump(by_alias=True)
         assert dumped["droppedFiles"][0]["files"][0]["artifactId"] == "65f0aa000000000000000001"
-        assert dumped["createdProcesses"][0]["workDir"] == "C:\\Users\\Public"
+        assert dumped["createdProcesses"][0]["cwd"] == "C:\\Users\\Public"
         assert Killchain.model_validate(dumped) == first
 
     def test_killchain_requires_the_process_lists(self, sample_killchain: dict[str, Any]) -> None:
@@ -1308,7 +1226,7 @@ class TestKillchainTypes:
 class TestBehaviourTypes:
     def test_behaviour_event(self, sample_behaviour_event: dict[str, Any]) -> None:
         e = BehaviourEvent.model_validate(sample_behaviour_event)
-        assert e.process_name == "evil.exe"
+        assert e.process.name == "evil.exe"
         assert e.event_id == 42
         assert e.event_count == 1
         assert e.syscall_line_number == 100
@@ -1318,14 +1236,14 @@ class TestBehaviourTypes:
         resp = BehavioursResponse.model_validate(sample_behaviours_response)
         assert resp.total == 1
         assert resp.page == 1
-        assert resp.limit == 100
-        assert resp.total_pages == 1
+        assert resp.page_size == 100
+        assert resp.next is None
         assert isinstance(resp.items[0], BehaviourEvent)
 
     def test_behaviour_event_round_trip(self, sample_behaviour_event: dict[str, Any]) -> None:
         first = BehaviourEvent.model_validate(sample_behaviour_event)
         dumped = first.model_dump(by_alias=True)
-        assert "processName" in dumped
+        assert dumped["process"]["name"] == "evil.exe"
         assert "eventId" in dumped
         second = BehaviourEvent.model_validate(dumped)
         assert second.event_id == 42
@@ -1376,10 +1294,10 @@ class TestCdrTypes:
         assert resp.removed == ["macro1"]
         assert resp.sanitized_file_info is not None
         assert resp.sanitized_file_info.file_type == "PDF"
-        assert resp.sanitized_file_info.file_size == 1024
+        assert resp.sanitized_file_info.size_bytes == 1024
         assert resp.sanitized_file_info.details[0].action == "removed"
-        assert resp.elapsed_time == "00:00:43"
-        assert resp.metafields is None
+        assert resp.elapsed_seconds == 43.0
+        assert "metafields" not in type(resp).model_fields
 
     def test_cdr_detail_data_as_a_string_list(self, sample_cdr_response: dict[str, Any]) -> None:
         sample_cdr_response["sanitizedFileInfo"]["details"] = [
@@ -1445,7 +1363,7 @@ class TestStaticScanTypes:
     ) -> None:
         resp = StaticScanResponse.model_validate(sample_static_scan_response)
         assert resp.submission == "uuid-1"
-        assert resp.report_format == "exe"
+        assert resp.format == "exe"
         assert resp.level == "malicious"
         assert resp.score == 92.0
         assert resp.file_info is not None
@@ -1453,11 +1371,13 @@ class TestStaticScanTypes:
         assert resp.strings is not None
         assert resp.strings.total_count == 1234
         assert resp.die_results[0].name == "PE"
-        assert resp.analysis_time == "00:00:02"
-        assert resp.metafields is None
+        assert resp.analysis_time_seconds == 2.0
+        assert "metafields" not in type(resp).model_fields
         assert resp.model_extra is not None
         assert resp.model_extra["peExeSections"][0]["name"] == ".text"
-        assert resp.model_extra["imports"][0]["library"] == "kernel32.dll"
+        assert resp.model_extra["imports"]["entries"][0]["name"] == "VirtualAlloc"
+        assert resp.pe is not None and resp.pe.imports is not None
+        assert resp.pe.imports.entries[0].blacklist is True
 
     def test_static_scan_from_an_older_server(
         self, sample_static_scan_response: dict[str, Any]
@@ -1490,7 +1410,7 @@ class TestStaticScanTypes:
         assert embedded.mime_type == "application/x-dosexec"
         assert embedded.extension == ".exe"
         assert embedded.identity == "{3F5A2B10-6C1D-4E7A-9B8C-0D1E2F3A4B5C}"
-        assert embedded.filesize == "204800"
+        assert embedded.size_bytes == 204800
         assert embedded.entropy == 7.42
         assert embedded.last_modified_time == "2024-01-01T00:00:00Z"
         assert embedded.embedded_file_name == "click_me.exe"
@@ -1504,7 +1424,7 @@ class TestStaticScanTypes:
         sample_static_scan_onenote_response["oneNoteEmbeddedFiles"] = [
             {
                 "name": "a.exe",
-                "size": 1,
+                "sizeBytes": 1,
                 "type": "PE32",
                 "md5": "1" * 32,
                 "sha1": "2" * 40,
@@ -1523,6 +1443,218 @@ class TestStaticScanTypes:
         assert files[0].source_filepath is None
 
 
+_FIXTURES = Path(__file__).parent / "fixtures"
+_FORMATS_OF: dict[type[BaseModel], tuple[str, ...]] = {
+    StaticScanPe: ("exe", "dotnet"),
+    StaticScanElf: ("elf",),
+    StaticScanOffice: ("office",),
+    StaticScanPdf: ("pdf",),
+    StaticScanApk: ("apk",),
+}
+_FORMAT_PROPERTIES = ("pe", "elf", "office", "pdf", "apk")
+
+
+def _recorded(run: str, route: str) -> dict[str, Any]:
+    path = _FIXTURES / "recorded" / run / f"{route}.json"
+    body: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return body
+
+
+def _hand_built(name: str) -> dict[str, Any]:
+    path = _FIXTURES / "static_scan" / f"{name}.json"
+    body: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return body
+
+
+def _recorded_static_scans_for(model: type[BaseModel]) -> list[dict[str, Any]]:
+    """Format keys of every recorded and hand-built static scan of the model's formats."""
+    paths = sorted(
+        [
+            *(_FIXTURES / "recorded").glob("*/static-scan.json"),
+            *(_FIXTURES / "static_scan").glob("*.json"),
+        ]
+    )
+    bodies = []
+    for path in paths:
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if body["format"] in _FORMATS_OF[model]:
+            bodies.append(StaticScanResponse.model_validate(body).model_extra or {})
+    return bodies
+
+
+def _typed_formats(resp: StaticScanResponse) -> list[str]:
+    return [name for name in _FORMAT_PROPERTIES if getattr(resp, name) is not None]
+
+
+class TestStaticScanFormats:
+    @pytest.mark.parametrize(
+        "run", ["windows-stealer", "windows-hollowing", "windows-c2-unreachable"]
+    )
+    def test_pe_sections_are_typed(self, run: str) -> None:
+        resp = StaticScanResponse.model_validate(_recorded(run, "static-scan"))
+        assert resp.pe is not None and resp.apk is None
+        dumped = resp.pe.model_dump(by_alias=True, exclude_none=True)
+        assert dumped
+        assert dumped.keys() <= set(resp.model_extra or {})
+
+    def test_apk_is_typed(self) -> None:
+        resp = StaticScanResponse.model_validate(_recorded("android-apk", "static-scan"))
+        assert resp.apk is not None and resp.pe is None
+        assert resp.apk.model_dump(by_alias=True, exclude_none=True)
+
+    @pytest.mark.parametrize(
+        "model", [StaticScanPe, StaticScanElf, StaticScanOffice, StaticScanPdf, StaticScanApk]
+    )
+    def test_format_model_keeps_every_recorded_key(self, model: type[BaseModel]) -> None:
+        bodies = _recorded_static_scans_for(model)
+        assert bodies
+        for body in bodies:
+            assert body
+            dumped = model.model_validate(body).model_dump(by_alias=True)
+            assert _dropped_keys(body, dumped) == []
+
+    @pytest.mark.parametrize(
+        ("name", "prop"), [("elf", "elf"), ("office", "office"), ("pdf", "pdf")]
+    )
+    def test_hand_built_format_is_typed(self, name: str, prop: str) -> None:
+        resp = StaticScanResponse.model_validate(_hand_built(name))
+        assert _typed_formats(resp) == [prop]
+        model = getattr(resp, prop)
+        assert model.model_dump(by_alias=True, exclude_none=True).keys() == set(
+            resp.model_extra or {}
+        )
+
+    @pytest.mark.parametrize("fmt", ["regular", "lnk", "html", "rtf", "eml", "onenote"])
+    def test_format_without_a_model_stays_in_model_extra(self, fmt: str) -> None:
+        body = {**_recorded("windows-stealer", "static-scan"), "format": fmt}
+        resp = StaticScanResponse.model_validate(body)
+        assert _typed_formats(resp) == []
+        assert resp.model_extra is not None
+        assert "peExeSections" in resp.model_extra
+
+    def test_pe_values(self) -> None:
+        resp = StaticScanResponse.model_validate(_recorded("windows-c2-unreachable", "static-scan"))
+        pe = resp.pe
+        assert pe is not None
+        assert pe.pe_exe_info is not None and pe.pe_exe_info.packed is False
+        assert pe.pe_exe_headers is not None and pe.pe_exe_headers.rich is not None
+        assert pe.pe_exe_headers.rich.comp_information[0].comp_id == 7194151
+        assert pe.pe_exe_headers.file is not None
+        assert pe.pe_exe_headers.file.compiler_flags is not None
+        assert pe.pe_exe_headers.file.compiler_flags.is_gs is True
+        assert pe.characteristics is not None and pe.characteristics.dll is not None
+        assert pe.imports is not None and pe.imports.entries[0].name == "WriteConsoleA"
+        assert pe.pe_exe_sections and pe.pe_exe_sections[0].entropy == 6.94
+        assert pe.pe_exe_resources and pe.pe_exe_resources[0].rtype == "RT_ICON"
+        assert pe.pe_exe_debug_info and pe.pe_exe_debug_info[0].size == 109
+
+    def test_pe_without_a_rich_header(self) -> None:
+        pe = StaticScanResponse.model_validate(_recorded("windows-stealer", "static-scan")).pe
+        assert pe is not None and pe.pe_exe_headers is not None
+        assert pe.pe_exe_headers.rich is None
+        assert pe.assembly_info is None
+
+    def test_dotnet_values(self) -> None:
+        body = _recorded("windows-hollowing", "static-scan")
+        body["deobfuscationResult"] = {
+            "decrypted_sizeof": 1,
+            "decrypted_constant": 2,
+            "decrypted_calli": 3,
+            "decrypted_proxy": 4,
+            "decrypted_math": 5,
+        }
+        resp = StaticScanResponse.model_validate(body)
+        assert resp.format == "dotnet"
+        pe = resp.pe
+        assert pe is not None
+        assert pe.assembly_info is not None and pe.assembly_info.function_count == 570
+        assert pe.anti_methods is not None and pe.anti_methods.anti_debug is False
+        assert pe.emulation_results and pe.emulation_results[0].position == 39
+        assert pe.deobfuscation_result is not None
+        assert pe.deobfuscation_result.decrypted_math == 5
+
+    def test_apk_values(self) -> None:
+        apk = StaticScanResponse.model_validate(_recorded("android-apk", "static-scan")).apk
+        assert apk is not None
+        assert apk.apk_info is not None and apk.apk_info.min_sdk_version == "26"
+        assert apk.apk_report_info is not None and apk.apk_report_info.firebase_db == []
+        assert apk.signer_certificate is not None
+        assert apk.signer_certificate.certificates[0].bit_size == 2048
+        assert apk.permissions and apk.permissions[0].protection_level == "dangerous"
+        assert apk.entrypoints is not None and apk.entrypoints.providers == ["redacted"]
+        assert apk.trackers is not None and apk.trackers.total_trackers == 428
+        assert apk.api_calls and apk.ids and apk.ids[0].matches[0].category == "compiler"
+        assert apk.files and apk.manifest_file_content == "redacted"
+
+    def test_elf_values(self) -> None:
+        elf = StaticScanResponse.model_validate(_hand_built("elf")).elf
+        assert elf is not None
+        assert elf.elf_header is not None and elf.elf_header.machine_type == "x86_64"
+        assert elf.elf_sections and elf.elf_sections[0].size == 8192
+        assert elf.dynamic_entries and elf.dynamic_entries[0].info == "libc.so.6"
+        assert elf.symbols is not None and elf.symbols.dynamic[0].i_e == "import"
+        assert elf.segments and elf.segments[0].sections == [".text"]
+
+    def test_office_values(self) -> None:
+        office = StaticScanResponse.model_validate(_hand_built("office")).office
+        assert office is not None
+        assert office.xlm_macro == '=EXEC("calc.exe")'
+        assert office.office_info is not None
+        assert office.office_info.external_relationships[0].relationship == "oleObject"
+        assert office.office_exports and office.office_exports[0].name == "DllRegisterServer"
+        assert office.office_resources and office.office_resources[0].size == "0x2f4"
+        assert office.ole_streams and office.ole_streams[0].vba_filename == "ThisDocument.cls"
+        [embedded] = office.office_embedded_files or []
+        assert embedded.size_bytes == 12345
+        assert embedded.artifact_id == "507f1f77bcf86cd799439011"
+        assert office.office_macro_analysis is not None
+        assert office.office_macro_analysis.auto_exec[0].keyword == "AutoOpen"
+
+    def test_pdf_values(self) -> None:
+        pdf = StaticScanResponse.model_validate(_hand_built("pdf")).pdf
+        assert pdf is not None
+        assert pdf.pdf_info is not None and pdf.pdf_info.page_count == 2
+        assert pdf.document_metadata is not None and pdf.document_metadata.trapped is False
+        assert pdf.keywords and pdf.keywords[0].risky is True
+        assert pdf.javascript_codes == ["app.alert('hello');"]
+        [embedded] = pdf.pdf_embedded_files or []
+        assert embedded.size_bytes == 12345
+        assert pdf.pdf_report_info is not None and pdf.pdf_report_info.xfa_resource is None
+        assert pdf.actions is not None
+        first, second = pdf.actions.page
+        assert first.type == "page_action" and first.page_index == 0
+        assert first.open is not None and first.open.launched_file == "cmd.exe"
+        assert first.close is not None and first.close.uri == "http://example.org/landing"
+        assert second.open is not None and second.open.javascript == "app.alert('page 2');"
+        assert pdf.actions.open_action == [{"type": "open_action", "javascript": "this.print();"}]
+
+    def test_absent_sections_are_none(self) -> None:
+        common = {"submission", "status", "format", "level", "score", "fileInfo", "strings"}
+        body = {k: v for k, v in _recorded("windows-stealer", "static-scan").items() if k in common}
+        pe = StaticScanResponse.model_validate(body).pe
+        assert pe is not None
+        assert pe.model_dump(exclude_none=True) == {}
+
+    def test_fake_static_scan_is_typed(
+        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        created = sync_client.create_static_submission(b"PE")
+        resp = sync_client.get_static_scan_results(created.uuid)
+        assert resp.pe is not None
+        assert resp.pe.model_dump(by_alias=True, exclude_none=True)
+        assert resp.pe.pe_exe_sections and resp.pe.pe_exe_sections[0].name == ".text"
+
+    async def test_fake_static_scan_is_typed_async(
+        self, fake_api: FakeThreatZoneAPI, async_client: AsyncThreatZone
+    ) -> None:
+        scenarios.seed_static_only_submission(fake_api)
+        created = await async_client.create_static_submission(b"PE")
+        resp = await async_client.get_static_scan_results(created.uuid)
+        assert resp.pe is not None
+        assert resp.pe.imports is not None and resp.pe.imports.files
+
+
 class TestStringFactsTypes:
     def test_string_facts_keep_secret_values_in_full(
         self, sample_string_facts: dict[str, Any]
@@ -1534,9 +1666,8 @@ class TestStringFactsTypes:
         assert token.kind == "bot-token"
         assert token.secret is True
         assert token.value == raw["value"]
-        assert token.display == raw["value"]
         assert token.source == raw["source"]
-        assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.display
+        assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.value
         assert token.host == "api.telegram.org"
         assert token.detail == "Telegram"
         assert ip.secret is False
@@ -1573,7 +1704,7 @@ class TestStringFactsTypes:
         assert first.blacklist is True
         assert first.hint == "anti-debug"
         assert second.hint is None
-        assert page.items_count == 1423
+        assert page.total == 1423
         assert page.start == 0
         assert page.end == 2
         assert page.download_link == "/public-api/submissions/uuid-1/static-scan/strings"
@@ -1586,8 +1717,9 @@ class TestStringFactsTypes:
 class TestSignatureCheckTypes:
     def test_signature_check_result(self, sample_signature_check_response: dict[str, Any]) -> None:
         result = SignatureCheckResult.model_validate(sample_signature_check_response["items"][0])
-        assert result.artifact == "art-1"
-        assert result.data["signed"] is True
+        assert result.artifact_id == "art-1"
+        assert (result.data.signed, result.data.verified) == (True, True)
+        assert result.data.publisher == "Microsoft Corporation"
 
     def test_signature_check_response(
         self, sample_signature_check_response: dict[str, Any]
@@ -1613,7 +1745,7 @@ class TestEmlTypes:
         assert att.hash["md5"] == "abcd"
 
     def test_eml_qr_result(self, sample_eml_analysis: dict[str, Any]) -> None:
-        qr = EmlAnalysisQrResult.model_validate(sample_eml_analysis["qr_results"][0])
+        qr = EmlAnalysisQrResult.model_validate(sample_eml_analysis["qrResults"][0])
         assert qr.data.startswith("https://")
 
     def test_eml_analysis(self, sample_eml_analysis: dict[str, Any]) -> None:
@@ -1627,35 +1759,28 @@ class TestMitreTypes:
     def test_mitre_response(self, sample_mitre_response: dict[str, Any]) -> None:
         m = MitreResponse.model_validate(sample_mitre_response)
         assert m.total == 2
-        assert m.techniques[0] == "T1547.001"
-        assert m.items is None
+        assert [item.technique_id for item in m.items] == ["T1547.001", "T1071.001"]
 
     def test_mitre_response_items(self, sample_mitre_response_with_items: dict[str, Any]) -> None:
         m = MitreResponse.model_validate(sample_mitre_response_with_items)
         assert m.items is not None
         assert len(m.items) == 2
-        assert len(m.items) < len(m.techniques)
         first = m.items[0]
         assert isinstance(first, MitreTechniqueUsage)
         assert first.technique_id == "T1055"
         assert first.name == "Process Injection"
         assert first.tactic_ids == ["TA0004", "TA0005"]
         assert first.score == 85
-        assert first.score_maximum == 100
         assert first.in_verdict_chain is True
         assert first.indicator_ids == ["665f1c2e9b1d4a0012ab34cd", "665f1c2e9b1d4a0012ab34ce"]
         assert m.items[1].score == 40.5
         assert m.items[1].in_verdict_chain is False
 
     def test_mitre_response_empty_items(self) -> None:
-        m = MitreResponse.model_validate({"techniques": [], "total": 0, "items": []})
+        m = MitreResponse.model_validate(
+            {"techniques": [], "items": [], "total": 0, "page": 1, "pageSize": 100, "next": None}
+        )
         assert m.items == []
-
-    def test_mitre_item_keeps_an_unknown_score_maximum(
-        self, sample_mitre_response_with_items: dict[str, Any]
-    ) -> None:
-        payload = dict(sample_mitre_response_with_items["items"][0], scoreMaximum=10)
-        assert MitreTechniqueUsage.model_validate(payload).score_maximum == 10
 
     def test_mitre_item_populates_by_name(self) -> None:
         item = MitreTechniqueUsage(
@@ -1676,13 +1801,15 @@ class TestUrlAnalysisTypes:
         assert resp.level == "malicious"
         assert resp.general_info.domain == "evil.com"
         assert resp.ip_info is not None
-        assert resp.ip_info.threat_status.verdict == "malicious"
+        assert resp.ip_info.isp == "EvilNet"
         assert resp.whois is not None
         assert resp.whois.name_servers == ["ns1.evil.com"]
         assert resp.ssl_certificate is not None
-        assert resp.ssl_certificate.expires_at == 1900000000
+        assert resp.ssl_certificate.valid_to == datetime(
+            2030, 3, 17, 17, 46, 40, tzinfo=timezone.utc
+        )
         assert resp.threat_analysis is not None
-        assert resp.threat_analysis.blacklist is True
+        assert resp.threat_analysis.url_results[0].blacklist is True
 
     def test_url_analysis_optional_fields_nullable(
         self, sample_url_analysis_response: dict[str, Any]
@@ -1691,7 +1818,6 @@ class TestUrlAnalysisTypes:
         sample_url_analysis_response["whois"] = None
         sample_url_analysis_response["sslCertificate"] = None
         sample_url_analysis_response["threatAnalysis"] = None
-        sample_url_analysis_response["extractedFile"] = None
         resp = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert resp.ip_info is None
         assert resp.whois is None
@@ -1710,16 +1836,12 @@ class TestUrlAnalysisTypes:
     ) -> None:
         report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert report.threat_score == 72
-        assert report.risk_level == "High"
+        assert report.risk_band == "high"
         assert report.privacy_score == 35
-        assert report.privacy_risk_level == "Medium"
+        assert report.privacy_risk_band == "medium"
         assert report.privacy_breakdown is not None
         assert report.privacy_breakdown[0].factor == "trackers"
         assert report.privacy_breakdown[0].delta == 20
-        assert report.verdict_provenance is not None
-        assert report.verdict_provenance.raw_verdict == "malicious"
-        assert report.verdict_provenance.quorum_applied is False
-        assert report.verdict_provenance.pass_ == "final"
         assert report.impersonation_target is not None
         assert report.impersonation_target.brand_name == "PayPal"
         assert report.impersonation_target.canonical_domain == "paypal.com"
@@ -1728,7 +1850,9 @@ class TestUrlAnalysisTypes:
         assert report.completeness.browser_collection == "partial"
         assert report.intel_detections[0].source == "urlhaus"
         assert report.intel_detections[0].detection_type == "malware_url"
-        assert report.metafields == {"timeout": 240, "record_session": True}
+        assert report.intel_detections[0].level == "malicious"
+        assert report.metafields["timeout"].value == 240
+        assert report.metafields["record_session"].value is True
         assert report.scored_at is not None
 
     def test_url_analysis_response_accepts_fractional_scores(
@@ -1751,16 +1875,15 @@ class TestUrlAnalysisTypes:
                 "generalInfo": {"url": "https://x", "domain": "x", "websiteTitle": None},
                 "screenshot": {"available": False},
                 "dnsRecords": [],
-                "pages": [],
             }
         )
         assert report.threat_score is None
-        assert report.risk_level is None
-        assert report.verdict_provenance is None
+        assert report.risk_band is None
+        assert report.sitemap_urls == []
         assert report.impersonation_target is None
         assert report.completeness is None
         assert report.intel_detections == []
-        assert report.metafields is None
+        assert report.metafields == {}
         assert report.scored_at is None
 
     def test_url_analysis_scoring_round_trip(
@@ -1769,8 +1892,12 @@ class TestUrlAnalysisTypes:
         first = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         dumped = first.model_dump(by_alias=True)
         assert "threatScore" in dumped
-        assert "verdictProvenance" in dumped
-        assert dumped["verdictProvenance"]["pass"] == "final"
+        assert dumped["riskBand"] == "high"
+        assert dumped["metafields"]["timeout"] == {
+            "value": 240,
+            "label": "240 Seconds",
+            "source": None,
+        }
         assert "intelDetections" in dumped
         second = UrlAnalysisResponse.model_validate(dumped)
         assert second.threat_score == first.threat_score
@@ -1785,20 +1912,19 @@ class TestUrlAnalysisSessionTypes:
         assert session.queue_position is None
         assert session.vnc_available is True
         assert session.report_available is False
-        assert session.started_at == 1756288800000
-        assert session.ready_at == 1756288805000
-        assert session.expires_at == 1756288920000
+        assert session.started_at == datetime(2025, 8, 27, 10, 0, tzinfo=timezone.utc)
+        assert session.ready_at == datetime(2025, 8, 27, 10, 0, 5, tzinfo=timezone.utc)
+        assert session.expires_at == datetime(2025, 8, 27, 10, 2, tzinfo=timezone.utc)
         assert session.finished_at is None
         assert session.failure_code is None
         assert session.extensions_used == 0
         assert session.extensions_max == 3
         assert session.link == "wss://gateway.example/?token=abc"
         assert session.expired is False
-        assert session.session_config is not None
-        assert session.session_config.device_profile_id == "iphone-15-pro"
-        assert session.session_config.network_config_id is None
-        assert session.session_config.session_duration_seconds == 240
-        assert session.session_config.device_preset_id == "68b0000000000000000000a1"
+        assert session.metafields["timeout"].value == 240
+        assert session.metafields["device_preset"].value == "68b0000000000000000000a1"
+        assert session.metafields["device_preset"].label == "iPhone 15 Pro"
+        assert "network_config" not in session.metafields
 
     def test_url_analysis_session_from_an_older_server(
         self, url_analysis_session_payload: dict[str, Any]
@@ -1815,16 +1941,16 @@ class TestUrlAnalysisSessionTypes:
                 "state": "queued",
                 "queuePosition": 2,
                 "queueReason": "workspace_queue",
-                "stopRequestedAt": 1756288860000,
+                "stopRequestedAt": "2025-08-27T10:01:00.000Z",
             }
         )
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
         assert session.queue_reason == "workspace_queue"
         assert session.queue_position == 2
-        assert session.stop_requested_at == 1756288860000
+        assert session.stop_requested_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         dumped = session.model_dump(by_alias=True)
         assert dumped["queueReason"] == "workspace_queue"
-        assert dumped["stopRequestedAt"] == 1756288860000
+        assert dumped["stopRequestedAt"] == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
 
     def test_url_analysis_session_accepts_a_new_queue_reason(
         self, url_analysis_session_payload: dict[str, Any]
@@ -1837,21 +1963,21 @@ class TestUrlAnalysisSessionTypes:
         stop = UrlAnalysisSessionStop.model_validate(
             {
                 "message": "Interactive browser session stop requested",
-                "expiresAt": 1756288860000,
+                "expiresAt": "2025-08-27T10:01:00.000Z",
                 "alreadyEnding": False,
             }
         )
-        assert stop.expires_at == 1756288860000
+        assert stop.expires_at == datetime(2025, 8, 27, 10, 1, tzinfo=timezone.utc)
         assert stop.already_ending is False
         assert stop.model_dump(by_alias=True)["alreadyEnding"] is False
 
-    def test_url_analysis_session_without_config(
+    def test_url_analysis_session_without_metafields(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
-        url_analysis_session_payload["sessionConfig"] = None
+        del url_analysis_session_payload["metafields"]
         url_analysis_session_payload["link"] = None
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is None
+        assert session.metafields == {}
         assert session.link is None
 
     def test_url_analysis_session_round_trip(
@@ -1860,7 +1986,7 @@ class TestUrlAnalysisSessionTypes:
         first = UrlAnalysisSession.model_validate(url_analysis_session_payload)
         dumped = first.model_dump(by_alias=True)
         assert "vncAvailable" in dumped
-        assert "sessionConfig" in dumped
+        assert "metafields" in dumped
         second = UrlAnalysisSession.model_validate(dumped)
         assert second.state == first.state
 
@@ -1871,18 +1997,6 @@ class TestUrlAnalysisSessionTypes:
 
 
 class TestUrlAnalysisParityFields:
-    def test_old_server_payload_has_no_job_id(
-        self, sample_url_analysis_response: dict[str, Any]
-    ) -> None:
-        sample_url_analysis_response.pop("jobId", None)
-        assert UrlAnalysisResponse.model_validate(sample_url_analysis_response).job_id is None
-
-    def test_job_id(self, sample_url_analysis_response: dict[str, Any]) -> None:
-        sample_url_analysis_response["jobId"] = "6650f0a1c2d3e4f5a6b7c8db"
-        report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
-        assert report.job_id == "6650f0a1c2d3e4f5a6b7c8db"
-        assert report.model_dump(by_alias=True)["jobId"] == "6650f0a1c2d3e4f5a6b7c8db"
-
     def test_a_removed_verdict_key_is_ignored(
         self, sample_url_analysis_response: dict[str, Any]
     ) -> None:
@@ -1890,31 +2004,28 @@ class TestUrlAnalysisParityFields:
         report = UrlAnalysisResponse.model_validate(sample_url_analysis_response)
         assert "verdictState" not in report.model_dump(by_alias=True)
 
-    def test_old_server_session_config_has_no_network_config_fields(
+    def test_session_metafields_network_config(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
+        url_analysis_session_payload["metafields"]["network_config"] = {
+            "value": "tor",
+            "label": "Tor exit",
+            "source": "admin_default",
+        }
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source is None
-        assert session.session_config.network_config_name is None
+        entry = session.metafields["network_config"]
+        assert (entry.value, entry.label, entry.source) == ("tor", "Tor exit", "admin_default")
 
-    def test_session_config_network_config_fields(
+    def test_session_metafields_keep_an_unknown_source(
         self, url_analysis_session_payload: dict[str, Any]
     ) -> None:
-        url_analysis_session_payload["sessionConfig"]["networkConfigSource"] = "admin-default"
-        url_analysis_session_payload["sessionConfig"]["networkConfigName"] = "Tor exit"
+        url_analysis_session_payload["metafields"]["network_config"] = {
+            "value": "tor",
+            "label": None,
+            "source": "workspace_default",
+        }
         session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source == "admin-default"
-        assert session.session_config.network_config_name == "Tor exit"
-
-    def test_session_config_keeps_an_unknown_network_config_source(
-        self, url_analysis_session_payload: dict[str, Any]
-    ) -> None:
-        url_analysis_session_payload["sessionConfig"]["networkConfigSource"] = "workspace-default"
-        session = UrlAnalysisSession.model_validate(url_analysis_session_payload)
-        assert session.session_config is not None
-        assert session.session_config.network_config_source == "workspace-default"
+        assert session.metafields["network_config"].source == "workspace_default"
 
 
 class TestUrlAnalysisIndicatorsTypes:
@@ -1923,17 +2034,17 @@ class TestUrlAnalysisIndicatorsTypes:
         assert result.state == "available"
         snapshot = result.snapshot
         assert snapshot is not None
-        assert snapshot.schema_version == 1
-        assert snapshot.pass_ == "final"
-        assert snapshot.scored_at == "2026-10-01T09:30:00.000Z"
+        assert snapshot.revision == "5399f1191fe095d5a431c9606018bb3d"
+        assert snapshot.scored_at == datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc)
         assert snapshot.browser_snapshot is not None
         assert snapshot.browser_snapshot.manifest_hash.startswith("9f2c")
         indicator = snapshot.indicators[0]
-        assert indicator.rule_id == "whois.domain_age"
-        assert indicator.weighted_points == 20
+        assert indicator.source == "whois"
         assert indicator.disposition == "contributing"
         assert indicator.evidence_refs[0].kind == "report"
+        assert snapshot.aggregation.high_score == 20
         assert snapshot.aggregation.reputation_credits[0].eligible is False
+        assert snapshot.aggregation.reputation_credits[0].nominal_score == 10
         assert snapshot.aggregation.credit_scope == "heuristic"
         assert snapshot.verdict_adjustments[0].from_ == "malicious"
         assert snapshot.verdict_adjustments[0].to == "suspicious"
@@ -1955,7 +2066,6 @@ class TestUrlAnalysisIndicatorsTypes:
     ) -> None:
         url_analysis_indicators_payload["state"] = "rescoring"
         snapshot = url_analysis_indicators_payload["snapshot"]
-        snapshot["pass"] = "replay"
         snapshot["verdict"] = "phishing"
         snapshot["aggregation"]["creditScope"] = "none"
         indicator = snapshot["indicators"][0]
@@ -1966,7 +2076,6 @@ class TestUrlAnalysisIndicatorsTypes:
         result = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload)
         assert result.state == "rescoring"
         assert result.snapshot is not None
-        assert result.snapshot.pass_ == "replay"
         assert result.snapshot.verdict == "phishing"
         assert result.snapshot.aggregation.credit_scope == "none"
         parsed = result.snapshot.indicators[0]
@@ -1983,9 +2092,13 @@ class TestUrlAnalysisIndicatorsTypes:
         dumped = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload).model_dump(
             by_alias=True, exclude_unset=True
         )
-        assert dumped["snapshot"]["pass"] == "final"
+        assert dumped["snapshot"]["revision"] == "5399f1191fe095d5a431c9606018bb3d"
         assert dumped["snapshot"]["verdictAdjustments"][0]["from"] == "malicious"
-        assert dumped == url_analysis_indicators_payload
+        snapshot = url_analysis_indicators_payload["snapshot"]
+        assert dumped == {
+            **url_analysis_indicators_payload,
+            "snapshot": {**snapshot, "scoredAt": datetime(2026, 10, 1, 9, 30, tzinfo=timezone.utc)},
+        }
 
     def test_evidence(self, url_analysis_evidence_payload: dict[str, Any]) -> None:
         evidence = UrlAnalysisIndicatorEvidence.model_validate(url_analysis_evidence_payload)
@@ -2002,9 +2115,8 @@ class TestUrlAnalysisIndicatorsTypes:
     def test_browser_section(self, url_analysis_browser_section_payload: dict[str, Any]) -> None:
         section = UrlAnalysisBrowserSection.model_validate(url_analysis_browser_section_payload)
         assert section.section == "tls"
-        with pytest.warns(DeprecationWarning, match="job_id"):
-            assert section.job_id == "6710a3f2c1d2e3f4a5b6c7d8"
-        assert section.updated_at == 1760000000000
+        assert section.manifest_hash.startswith("9f2c")
+        assert section.updated_at == datetime(2025, 10, 9, 8, 53, 20, tzinfo=timezone.utc)
         assert section.data["tls"]["protocol"] == "TLS 1.3"
 
     def test_browser_section_keeps_an_unknown_section_name(
@@ -2030,7 +2142,8 @@ class TestMessageType:
 class TestConfigTypes:
     def test_device_preset_option(self, device_presets_payload: list[dict[str, Any]]) -> None:
         preset = DevicePresetOption.model_validate(device_presets_payload[1])
-        assert preset.id == "68b0000000000000000000a1"
+        assert preset.value == "68b0000000000000000000a1"
+        assert preset.accessible is True
         assert preset.name == "iPhone 15 Pro"
         assert preset.category == "mobile"
         assert preset.base_key == "iphone-15-pro"
@@ -2054,6 +2167,7 @@ class TestConfigTypes:
         m = Metafields.model_validate(sample_metafields)
         assert len(m.sandbox) == 1
         assert len(m.open_in_browser) == 1
+        assert m.url_analysis == []
 
     def test_environment_option(self, sample_environments: list[dict[str, Any]]) -> None:
         env = EnvironmentOption.model_validate(sample_environments[0])
@@ -2080,12 +2194,13 @@ class TestDownloadTypes:
     def test_media_file(self, sample_media_files: list[dict[str, Any]]) -> None:
         media = MediaFile.model_validate(sample_media_files[0])
         assert media.id == "media-1"
-        assert media.content_type == "image/png"
+        assert media.size_bytes is not None
 
     def test_media_file_round_trip(self, sample_media_files: list[dict[str, Any]]) -> None:
         first = MediaFile.model_validate(sample_media_files[0])
         dumped = first.model_dump(by_alias=True)
-        assert "contentType" in dumped
+        assert "sizeBytes" in dumped
+        assert MediaFile.model_validate(dumped) == first
 
     def test_media_file_kind(self, sample_media_files: list[dict[str, Any]]) -> None:
         screenshot = MediaFile.model_validate(sample_media_files[0])
@@ -2117,15 +2232,13 @@ class TestMeTypes:
     def test_plan_info(self, sample_user_info: dict[str, Any]) -> None:
         plan = PlanInfo.model_validate(sample_user_info["plan"])
         assert plan.plan_name == "Professional"
-        assert plan.file_limits.file_size == "100 MB"
+        assert plan.file_limits.file_size_bytes == 104857600
         assert plan.submission_limits.api_limit == 1000
 
     def test_module_info(self, sample_user_info: dict[str, Any]) -> None:
         m = ModuleInfo.model_validate(sample_user_info["modules"][0])
-        with pytest.warns(DeprecationWarning, match="module_id"):
-            assert m.module_id == "mod-1"
         assert m.module_name == "cdr"
-        assert m.end_time == "Unlimited"
+        assert m.ends_at is None
 
     def test_user_info(self, sample_user_info: dict[str, Any]) -> None:
         user = UserInfo.model_validate(sample_user_info)
@@ -2192,11 +2305,13 @@ class TestNetworkConfigs:
         assert item.type == "proxy"
         assert item.port == 1080
         assert item.has_config_file is False
-        assert item.created_at == "2026-06-01T00:00:00.000Z"
-        assert item.updated_at == "2026-06-01T00:00:00.000Z"
+        assert item.created_at == datetime(2026, 6, 1, tzinfo=timezone.utc)
+        assert item.updated_at == datetime(2026, 6, 1, tzinfo=timezone.utc)
 
     def test_network_config_list_response(self, sample_network_config: dict[str, Any]) -> None:
-        response = NetworkConfigListResponse.model_validate({"items": [sample_network_config]})
+        response = NetworkConfigListResponse.model_validate(
+            {"items": [sample_network_config], "total": 1, "page": 1, "pageSize": 1, "next": None}
+        )
         assert len(response.items) == 1
         assert response.items[0].name == "Corp Proxy"
 
@@ -2307,78 +2422,69 @@ class TestSubmissionFileAndTagFields:
         assert dumped["declaredExtension"] == "pdf"
         assert dumped["isMimetypeMismatched"] is True
 
-    def test_old_tag_has_no_origin(self) -> None:
+    def test_old_tag_has_no_origins(self) -> None:
         tag = Tag.model_validate({"type": "malware", "value": "trojan"})
-        assert tag.origin is None
+        assert tag.origins == []
 
-    def test_tag_reads_the_origin(self) -> None:
-        tag = Tag.model_validate({"type": "malware", "value": "trojan", "origin": "dynamic"})
-        assert tag.origin == "dynamic"
-
-    def test_tag_keeps_a_null_origin(self) -> None:
-        tag = Tag.model_validate({"type": "user", "value": "triage", "origin": None})
-        assert tag.origin is None
+    def test_tag_reads_the_origins(self) -> None:
+        tag = Tag.model_validate(
+            {"type": "malware", "value": "trojan", "origins": ["dynamic", "yara"]}
+        )
+        assert tag.origins == ["dynamic", "yara"]
 
     def test_tag_keeps_an_unknown_origin(self) -> None:
-        tag = Tag.model_validate({"type": "malware", "value": "trojan", "origin": "future_engine"})
-        assert tag.origin == "future_engine"
+        tag = Tag.model_validate(
+            {"type": "malware", "value": "trojan", "origins": ["future_engine"]}
+        )
+        assert tag.origins == ["future_engine"]
 
 
 class TestIndicatorVerdictFields:
     def test_old_indicator_has_no_verdict_fields(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate(sample_indicator)
-        assert indicator.why_matched is None
+        assert indicator.why_this_level is None
         assert indicator.in_verdict_chain is None
 
     def test_indicator_reads_the_verdict_fields(self, sample_indicator: dict[str, Any]) -> None:
         indicator = Indicator.model_validate(
             {
                 **sample_indicator,
-                "whyMatched": "The sample opened lsass.exe with PROCESS_VM_READ access.",
+                "whyThisLevel": "The sample opened lsass.exe with PROCESS_VM_READ access.",
                 "inVerdictChain": True,
             }
         )
-        assert indicator.why_matched == "The sample opened lsass.exe with PROCESS_VM_READ access."
+        assert (
+            indicator.why_this_level == "The sample opened lsass.exe with PROCESS_VM_READ access."
+        )
         assert indicator.in_verdict_chain is True
         dumped = indicator.model_dump(by_alias=True)
-        assert dumped["whyMatched"].startswith("The sample opened")
+        assert dumped["whyThisLevel"].startswith("The sample opened")
         assert dumped["inVerdictChain"] is True
 
 
 class TestArtifactProcessAttribution:
-    def test_old_artifact_has_no_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
-        artifact = Artifact.model_validate(sample_artifact)
-        assert artifact.process_attribution is None
-
-    def test_artifact_reads_the_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
+    def test_artifact_has_no_process_attribution(self, sample_artifact: dict[str, Any]) -> None:
         artifact = Artifact.model_validate({**sample_artifact, "processAttribution": "unknown"})
-        assert artifact.process_attribution == "unknown"
-
-    def test_artifact_keeps_an_unknown_process_attribution(
-        self, sample_artifact: dict[str, Any]
-    ) -> None:
-        artifact = Artifact.model_validate({**sample_artifact, "processAttribution": "sample"})
-        assert artifact.process_attribution == "sample"
+        assert "process_attribution" not in Artifact.model_fields
+        assert not hasattr(artifact, "process_attribution")
 
 
 class TestSyscallPagination:
-    def test_old_syscalls_response_has_no_page_fields(
+    def test_syscalls_response_requires_the_envelope(
         self, sample_syscalls_response: dict[str, Any]
     ) -> None:
-        resp = SyscallsResponse.model_validate(sample_syscalls_response)
-        assert resp.page is None
-        assert resp.limit is None
-        assert resp.total_pages is None
+        with pytest.raises(ValidationError):
+            SyscallsResponse.model_validate({"items": sample_syscalls_response["items"]})
 
     def test_syscalls_response_reads_the_page_fields(
         self, sample_syscalls_response: dict[str, Any]
     ) -> None:
+        next_link = "/public-api/submissions/sub-789/syscalls?pageSize=500&page=3"
         resp = SyscallsResponse.model_validate(
-            {**sample_syscalls_response, "page": 2, "limit": 500, "totalPages": 31}
+            {**sample_syscalls_response, "total": 15500, "page": 2, "next": next_link}
         )
-        assert resp.page == 2
-        assert resp.limit == 500
-        assert resp.total_pages == 31
+        assert (resp.total, resp.page, resp.page_size) == (15500, 2, 500)
+        assert resp.next == next_link
 
 
 class TestNetworkExfilFields:
@@ -2419,17 +2525,17 @@ class TestNetworkExfilFields:
         assert entry.kind == "send_file"
         assert entry.api_method == "sendDocument"
         assert entry.target_id == "123456789"
-        assert entry.masked_target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
+        assert entry.target == "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument"
         assert entry.request_bytes == 1051
         assert entry.reply_status is None
         assert entry.request_count == 1
         assert entry.capture == "decrypted_https"
-        assert entry.first_seen is not None
-        assert entry.first_seen.year == 2026
+        assert entry.first_seen_at is not None
+        assert entry.first_seen_at.year == 2026
         assert entry.score == 80
-        assert entry.tier == "Malicious"
-        assert entry.process_id == 1508
-        assert entry.process_image is not None
+        assert entry.level == "malicious"
+        assert entry.process is not None and entry.process.pid == 1508
+        assert entry.process.image is not None
         assert entry.text is not None
 
     def test_exfil_request_keeps_unknown_enum_values(
@@ -2450,8 +2556,9 @@ class TestNetworkExfilFields:
     def test_exfil_request_accepts_a_sparse_payload(self) -> None:
         entry = NetworkExfilRequest.model_validate({"api": "discord_webhook"})
         assert entry.api == "discord_webhook"
-        assert entry.masked_target is None
-        assert entry.first_seen is None
+        assert entry.target is None
+        assert entry.first_seen_at is None
+        assert entry.level is None and entry.process is None
 
 
 class TestPdfReportStatusTypes:
@@ -2479,7 +2586,7 @@ class TestAiReportTypes:
     def test_completed_report_reads_the_content(self, sample_ai_report: dict[str, Any]) -> None:
         report = AiReport.model_validate(sample_ai_report)
         assert report.status == "completed"
-        assert report.verdict == "malicious"
+        assert report.level == "malicious"
         assert report.family_status == "confirmed"
         assert report.updated_at is not None
         content = report.report
@@ -2512,7 +2619,7 @@ class TestAiReportTypes:
             {
                 "jobId": None,
                 "status": "failed",
-                "verdict": None,
+                "level": None,
                 "confidence": None,
                 "agreesWithEngine": None,
                 "family": None,
@@ -2532,19 +2639,19 @@ class TestAiReportTypes:
 
     def test_report_keeps_unknown_enum_values(self, sample_ai_report: dict[str, Any]) -> None:
         sample_ai_report["status"] = "archived"
-        sample_ai_report["verdict"] = "likely_malicious"
+        sample_ai_report["level"] = "likely_malicious"
         sample_ai_report["report"]["narrative"][0]["phase"] = "lateral_movement"
         sample_ai_report["report"]["iocs"][0]["evidence"][0]["source"] = "future_engine"
         report = AiReport.model_validate(sample_ai_report)
         assert report.status == "archived"
-        assert report.verdict == "likely_malicious"
+        assert report.level == "likely_malicious"
         assert report.report is not None
         assert report.report.narrative is not None
         assert report.report.narrative[0].phase == "lateral_movement"
 
     def test_report_accepts_a_sparse_content(self) -> None:
         report = AiReport.model_validate(
-            {"status": "stale", "report": {"summary": {"verdict": "benign"}}}
+            {"status": "stale", "report": {"summary": {"level": "benign"}}}
         )
         assert report.report is not None
         assert report.report.iocs is None
@@ -2562,8 +2669,6 @@ class TestAiReportTypes:
         pending = AiReportPending.model_validate({"status": status})
         assert pending.status == status
         assert pending.stage is None
-        with pytest.warns(DeprecationWarning, match="job_id"):
-            assert pending.job_id is None
 
     def test_completed_report_reads_the_run_fields(self, sample_ai_report: dict[str, Any]) -> None:
         report = AiReport.model_validate(sample_ai_report)
@@ -2610,14 +2715,11 @@ class TestAiReportTypes:
         assert report.report.ioc_review.summary is not None
         assert report.report.ioc_review.summary.reviewed_by_model is None
 
-    def test_regenerate_result_is_a_pending_report(
-        self, sample_ai_report_regenerate: dict[str, Any]
-    ) -> None:
+    def test_regenerate_result_is_queued(self, sample_ai_report_regenerate: dict[str, Any]) -> None:
         result = AiReportRegenerateResult.model_validate(sample_ai_report_regenerate)
-        assert isinstance(result, AiReportPending)
+        assert not isinstance(result, AiReportPending)
         assert result.status == "queued"
         assert result.message == "AI report regeneration queued"
-        assert result.stage is None
 
     def test_regenerate_result_keeps_unknown_status(self) -> None:
         result = AiReportRegenerateResult.model_validate({"status": "deduplicated"})
@@ -2637,8 +2739,8 @@ class TestProcessIdentityFields:
         assert p.origin is None
         assert p.image is None
         assert p.method is None
-        assert p.timestamp is None
-        assert p.exit_timestamp is None
+        assert p.started_at is None
+        assert p.exited_at is None
 
     def test_process_reads_the_identity_fields(
         self, sample_windows_v2_process: dict[str, Any]
@@ -2648,21 +2750,21 @@ class TestProcessIdentityFields:
         assert p.origin == "sample"
         assert p.image == "C:\\Users\\victim\\evil.exe"
         assert p.method == "NtCreateUserProcess"
-        assert p.timestamp == 1790376279.55
-        assert p.exit_timestamp == 1790376284.1
+        assert p.started_at == datetime(2026, 9, 25, 22, 44, 39, 550000, tzinfo=timezone.utc)
+        assert p.exited_at == datetime(2026, 9, 25, 22, 44, 44, 100000, tzinfo=timezone.utc)
         dumped = p.model_dump(by_alias=True)
         assert dumped["pidGen"] == 4
-        assert dumped["exitTimestamp"] == 1790376284.1
+        assert dumped["exitedAt"] == p.exited_at
 
     def test_process_accepts_null_identity_fields(
         self, sample_windows_v2_process: dict[str, Any]
     ) -> None:
         p = Process.model_validate(
-            {**sample_windows_v2_process, "pidGen": None, "origin": None, "exitTimestamp": None}
+            {**sample_windows_v2_process, "pidGen": None, "origin": None, "exitedAt": None}
         )
         assert p.pid_gen is None
         assert p.origin is None
-        assert p.exit_timestamp is None
+        assert p.exited_at is None
 
     def test_process_keeps_an_unknown_origin(
         self, sample_windows_v2_process: dict[str, Any]
@@ -2702,7 +2804,7 @@ class TestBehaviourIndexTypes:
         self, sample_behaviour_event: dict[str, Any]
     ) -> None:
         e = BehaviourEvent.model_validate(sample_behaviour_event)
-        assert e.pid_gen is None
+        assert e.process.pid_gen is None
         assert e.subject is None
 
     def test_old_behaviours_response_has_no_index_fields(
@@ -2719,7 +2821,7 @@ class TestBehaviourIndexTypes:
         assert resp.sorted_by == "time"
         assert resp.many_processes_match is False
         event = resp.items[0]
-        assert event.pid_gen == 0
+        assert event.process.pid_gen == 0
         assert event.subject == "C:\\evil.dll"
 
     def test_behaviours_response_keeps_an_unknown_page_order(
@@ -2732,13 +2834,13 @@ class TestBehaviourIndexTypes:
 
     def test_behaviour_summary(self, sample_behaviour_summary_response: dict[str, Any]) -> None:
         summary = BehaviourSummary.model_validate(sample_behaviour_summary_response)
-        assert summary.total_count == 1337
+        assert summary.total == 1337
         assert summary.first_timestamp == 1712345678.901
         assert summary.by_type[0].value == "registry"
         assert summary.by_operation[0].count == 42
         process = summary.by_process[0]
-        assert process.process_id == 1508
-        assert process.process_name == "payload.exe"
+        assert process.process.pid == 1508
+        assert process.process.name == "payload.exe"
         assert process.last_timestamp is None
         assert summary.exits[0].event_id == 2048
         assert summary.exits[0].status is None
@@ -2746,7 +2848,7 @@ class TestBehaviourIndexTypes:
     def test_empty_behaviour_summary(self) -> None:
         summary = BehaviourSummary.model_validate(
             {
-                "totalCount": 0,
+                "total": 0,
                 "firstTimestamp": None,
                 "lastTimestamp": None,
                 "byType": [],
@@ -2755,12 +2857,12 @@ class TestBehaviourIndexTypes:
                 "exits": [],
             }
         )
-        assert summary.total_count == 0
+        assert summary.total == 0
         assert summary.first_timestamp is None
 
     def test_behaviour_summary_requires_the_counts(self) -> None:
         with pytest.raises(ValidationError):
-            BehaviourSummary.model_validate({"totalCount": 1})
+            BehaviourSummary.model_validate({"total": 1})
 
     def test_behaviour_facets(self, sample_behaviour_facets_response: dict[str, Any]) -> None:
         facets = BehaviourFacets.model_validate(sample_behaviour_facets_response)
@@ -2783,9 +2885,10 @@ class TestSyscallSearchTypes:
 
     def test_syscall_search_result(self, sample_syscall_search_response: dict[str, Any]) -> None:
         result = SyscallSearchResult.model_validate(sample_syscall_search_response)
-        assert result.lines[0].line == 3000
-        assert result.lines[0].raw.startswith("ntdll!NtCreateFile")
-        assert result.next_from_line == 3000
+        assert result.items[0].line == 3000
+        assert result.items[0].raw.startswith("ntdll!NtCreateFile")
+        assert (result.total, result.page, result.page_size) == (None, 1, 200)
+        assert result.next is not None and "afterLine=3000" in result.next
         assert result.scanned_to == 3000
         assert result.total_count == 1500000
         assert result.done is False
@@ -2795,13 +2898,17 @@ class TestSyscallSearchTypes:
     def test_busy_syscall_search_result(self) -> None:
         result = SyscallSearchResult.model_validate(
             {
-                "lines": [],
-                "nextFromLine": 0,
                 "scannedTo": 0,
                 "totalCount": None,
                 "done": False,
                 "truncated": True,
                 "busy": True,
+                "retryAfterSeconds": 5,
+                "items": [],
+                "total": None,
+                "page": 1,
+                "pageSize": 200,
+                "next": "/public-api/submissions/sub-789/syscalls/search?search=x&afterLine=0&page=1&pageSize=200",
             }
         )
         assert result.busy is True
@@ -2838,24 +2945,22 @@ class TestNetworkSensorFields:
         assert (c.bytes_to_server, c.bytes_to_client) == (1832, 6120)
         assert (c.packets_total, c.packets_omitted) == (25, 0)
 
-    def test_older_server_threat_has_no_source_or_level(
-        self, sample_network_threat: dict[str, Any]
-    ) -> None:
+    def test_threat_without_source_or_priority(self, sample_network_threat: dict[str, Any]) -> None:
         t = NetworkThreat.model_validate(sample_network_threat)
         assert t.source_ip is None
         assert t.source_port is None
-        assert t.severity_level is None
+        assert t.priority is None
 
-    def test_threat_reads_the_source_and_level(
+    def test_threat_reads_the_source_and_priority(
         self, sample_network_threat_full: dict[str, Any]
     ) -> None:
         t = NetworkThreat.model_validate(sample_network_threat_full)
-        assert t.severity_level == 1
+        assert (t.priority, t.severity) == (1, "high")
         assert (t.source_ip, t.source_port) == ("192.0.2.86", 49712)
 
-    def test_threat_keeps_an_unknown_level(self, sample_network_threat: dict[str, Any]) -> None:
-        t = NetworkThreat.model_validate({**sample_network_threat, "severityLevel": 5})
-        assert t.severity_level == 5
+    def test_threat_keeps_an_unknown_priority(self, sample_network_threat: dict[str, Any]) -> None:
+        t = NetworkThreat.model_validate({**sample_network_threat, "priority": 5})
+        assert t.priority == 5
 
     def test_older_server_summary_has_no_new_fields(
         self, sample_network_summary: dict[str, Any]
@@ -2894,6 +2999,7 @@ class TestNetworkSensorFields:
         assert row.line_number == 812
         assert row.sid == 2034567
         assert row.severity == 1
+        assert row.protocol == "tcp"
         assert (row.source_ip, row.destination_ip) == ("192.0.2.86", "192.0.2.10")
 
     @pytest.mark.parametrize("omit", [False, True])
@@ -2948,7 +3054,7 @@ class TestNetworkPacketTypes:
             {
                 "items": [
                     {
-                        "timeshift": 1.0,
+                        "timeshiftSeconds": 1.0,
                         "url": "/",
                         "method": "PROPFIND",
                         "destinationIp": "192.0.2.10",
@@ -2959,6 +3065,10 @@ class TestNetworkPacketTypes:
                         "response": None,
                     }
                 ],
+                "total": 1,
+                "page": 1,
+                "pageSize": 1,
+                "next": None,
                 "truncated": False,
                 "sourceScope": None,
             }
@@ -3005,7 +3115,6 @@ class TestNetworkEndpointTypes:
         assert endpoint.source == "sample"
         assert endpoint.request_count == 14
         assert endpoint.alert_count == 1
-        assert endpoint.max_alert_severity == "1"
         assert endpoint.process_ids == [1924]
         assert endpoint.attribution_note is None
 
@@ -3019,8 +3128,8 @@ class TestNetworkEndpointTypes:
                     "key": "192.0.2.10",
                     "host": None,
                     "source": "future_source",
-                    "firstTimeshift": None,
-                    "lastTimeshift": None,
+                    "firstTimeshiftMs": None,
+                    "lastTimeshiftMs": None,
                     "maxAlertSeverity": None,
                     "attributionNote": "Several names resolved to this address",
                 }
@@ -3029,13 +3138,15 @@ class TestNetworkEndpointTypes:
         [endpoint] = NetworkEndpoints.model_validate(payload).items
         assert endpoint.host is None
         assert endpoint.source == "future_source"
-        assert endpoint.first_timeshift is None
+        assert endpoint.first_timeshift_ms is None
         assert endpoint.attribution_note == "Several names resolved to this address"
 
     def test_host_flows(self, sample_network_host_flows: dict[str, Any]) -> None:
         page = NetworkHostFlows.model_validate(sample_network_host_flows)
-        [flow] = page.flows
-        assert flow.protocol == "HTTP"
+        assert (page.total, page.page, page.page_size) == (None, 1, 1)
+        [flow] = page.items
+        assert flow.protocol == "http"
+        assert (flow.first_timeshift_ms, flow.last_timeshift_ms) == (3.21, 9.5)
         assert flow.remote_ip == "192.0.2.10"
         assert flow.local_port is None
         assert flow.bytes_sent is None
@@ -3048,9 +3159,11 @@ class TestNetworkEndpointTypes:
         assert alert.signature == "ET MALWARE Test beacon"
         assert alert.severity == 1
         assert alert.count == 3
-        assert alert.first_timeshift == 2.5
-        assert page.page_info.end_cursor == "aGYxOjI"
-        assert page.page_info.has_next_page is True
+        assert alert.first_timeshift_ms == 2.5
+        assert page.next == (
+            "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows"
+            "?first=1&after=aGYxOjI"
+        )
         assert page.truncated is False
 
     def test_older_server_host_flows_have_no_alerts(
@@ -3062,42 +3175,41 @@ class TestNetworkEndpointTypes:
     def test_host_flows_keep_an_unknown_protocol_and_null_severity(
         self, sample_network_host_flows: dict[str, Any]
     ) -> None:
-        [flow] = sample_network_host_flows["flows"]
+        [flow] = sample_network_host_flows["items"]
         [alert] = sample_network_host_flows["alerts"]
         payload = {
             **sample_network_host_flows,
-            "flows": [{**flow, "protocol": "QUIC"}],
-            "alerts": [{**alert, "severity": None, "firstTimeshift": None}],
-            "pageInfo": {"endCursor": None, "hasNextPage": False},
+            "items": [{**flow, "protocol": "QUIC"}],
+            "alerts": [{**alert, "severity": None, "firstTimeshiftMs": None}],
+            "next": None,
         }
         page = NetworkHostFlows.model_validate(payload)
-        assert page.flows[0].protocol == "QUIC"
+        assert page.items[0].protocol == "QUIC"
         assert page.alerts[0].severity is None
-        assert page.page_info.end_cursor is None
+        assert page.next is None
 
 
-class TestTotalCountList:
-    def test_is_a_plain_list_with_the_total(self) -> None:
-        page = TotalCountList([1, 2], total_count=128)
-        assert isinstance(page, list)
-        assert page == [1, 2]
-        assert page.total_count == 128
+class TestListEnvelope:
+    def test_reads_rows_and_page_fields(self, sample_dns_queries: list[dict[str, Any]]) -> None:
+        page = ListEnvelope[DnsQuery].model_validate(
+            {"items": sample_dns_queries, "total": 128, "page": 1, "pageSize": 1, "next": None}
+        )
+        assert all(isinstance(row, DnsQuery) for row in page.items)
+        assert (page.total, page.page, page.page_size, page.next) == (128, 1, 1, None)
 
-    def test_total_defaults_to_none(self) -> None:
-        assert TotalCountList[int]().total_count is None
+    def test_requires_every_page_field(self, sample_dns_queries: list[dict[str, Any]]) -> None:
+        with pytest.raises(ValidationError):
+            ListEnvelope[DnsQuery].model_validate({"items": sample_dns_queries, "total": 1})
 
 
 class TestVerdictTypes:
     def test_verdict(self, sample_verdict: dict[str, Any]) -> None:
         verdict = Verdict.model_validate(sample_verdict)
-        assert verdict.format == "windows-v2-worker-1"
         assert verdict.score == 45
-        assert verdict.tier == "Suspicious"
+        assert verdict.level == "suspicious"
         narrative = verdict.narrative
         assert isinstance(narrative, VerdictNarrative)
-        assert narrative.sequence[0].t_offset_s == 1.2
-        assert narrative.decisive[0].source == "policy:win.collect.clipboard_policy"
-        assert narrative.tier_reason.startswith("Owner policy floor")
+        assert narrative.sequence[0].t_offset_seconds == 1.2
         assert narrative.would_raise == ["an upload of the clipboard data"]
         assert narrative.coverage_note is None
         story = verdict.story
@@ -3107,7 +3219,11 @@ class TestVerdictTypes:
         assert story.headline.parts[0].type == "process"
         step = story.steps[0]
         assert isinstance(step, VerdictStoryStep)
-        assert (step.process.image, step.process.pid) == ("invoice.exe", 1924)
+        assert (step.process.name, step.process.pid, step.process.image) == (
+            "invoice.exe",
+            1924,
+            None,
+        )
         assert step.category == "network"
         assert step.evidence_seqs == [12, 13]
         assert step.key is True
@@ -3116,9 +3232,8 @@ class TestVerdictTypes:
     def test_legacy_verdict_is_all_none(self, sample_verdict_legacy: dict[str, Any]) -> None:
         verdict = Verdict.model_validate(sample_verdict_legacy)
         assert verdict.model_dump() == {
-            "format": None,
             "score": None,
-            "tier": None,
+            "level": None,
             "summary": None,
             "narrative": None,
             "story": None,
@@ -3126,7 +3241,7 @@ class TestVerdictTypes:
 
     def test_older_server_without_fields(self) -> None:
         verdict = Verdict.model_validate({})
-        assert verdict.tier is None
+        assert verdict.level is None
 
     def test_step_without_optional_fields(self, sample_verdict: dict[str, Any]) -> None:
         step = dict(sample_verdict["story"]["steps"][0])
@@ -3139,7 +3254,7 @@ class TestVerdictTypes:
 
     def test_unknown_enum_values_are_kept(self, sample_verdict: dict[str, Any]) -> None:
         payload = dict(sample_verdict)
-        payload["tier"] = "Critical"
+        payload["level"] = "critical"
         story = dict(payload["story"])
         step = dict(story["steps"][0])
         step["category"] = "exfiltration"
@@ -3147,7 +3262,7 @@ class TestVerdictTypes:
         story["steps"] = [step]
         payload["story"] = story
         verdict = Verdict.model_validate(payload)
-        assert verdict.tier == "Critical"
+        assert verdict.level == "critical"
         assert verdict.story is not None
         assert verdict.story.steps[0].category == "exfiltration"
         parts = verdict.story.steps[0].parts
@@ -3156,31 +3271,39 @@ class TestVerdictTypes:
 
 
 class TestRunNotesTypes:
+    def test_run_note_code_may_be_absent(self) -> None:
+        assert RunNote.model_validate({"text": "The sample exited early."}).code is None
+
     def test_run_notes(self, sample_run_notes: dict[str, Any]) -> None:
         notes = RunNotes.model_validate(sample_run_notes)
         java = notes.java_output
         assert isinstance(java, RunJavaOutput)
         assert "123456:AAH-secret-value" in java.text
-        assert java.size == 120
+        assert java.size_bytes == 120
         assert java.truncated is False
         cut_short = notes.analysis_cut_short
         assert cut_short is not None
         assert cut_short.basis == "unfinished_download"
-        assert cut_short.ended_at_s == 540
+        assert cut_short.ended_at_seconds == 540
         assert cut_short.transfer is not None
         assert cut_short.transfer.declared_bytes == 4194304
-        assert notes.network_notes == ["The sandbox network refused 3 outgoing mail connections."]
+        assert notes.network_notes == [
+            RunNote(
+                code="outgoing_mail_refused",
+                text="The sandbox network refused 3 outgoing mail connections.",
+            )
+        ]
         assert notes.submission_hints == []
         assert isinstance(notes.run_notes[0], RunNote)
         assert notes.run_notes[0].code == "sample_exited_early"
-        assert notes.is_dump_collector_activated is True
+        assert notes.dump_collector_enabled is True
 
     def test_legacy_run_notes(self, sample_run_notes_legacy: dict[str, Any]) -> None:
         notes = RunNotes.model_validate(sample_run_notes_legacy)
         assert notes.java_output is None
         assert notes.analysis_cut_short is None
         assert notes.run_notes == []
-        assert notes.is_dump_collector_activated is False
+        assert notes.dump_collector_enabled is False
 
     def test_unknown_basis_is_kept(self, sample_run_notes: dict[str, Any]) -> None:
         payload = dict(sample_run_notes)
@@ -3195,59 +3318,13 @@ class TestRunNotesTypes:
         assert notes.analysis_cut_short.transfer is None
 
 
-class TestAnnotationTypes:
-    def test_annotations(self, sample_annotations: dict[str, Any]) -> None:
-        annotations = Annotations.model_validate(sample_annotations)
-        assert annotations.submission_uuid == "a1b2c3d4-e5f6-4789-abcd-ef1234567890"
-        pin = annotations.pins[0]
-        assert isinstance(pin, AnnotationPin)
-        assert (pin.kind, pin.ref, pin.label) == ("process", "process:pid-4120", "payload.exe")
-        assert pin.created_by == "64a000000000000000000001"
-        assert pin.created_at.year == 2026
-        note = annotations.note
-        assert isinstance(note, AnnotationNote)
-        assert note.text == "The sample drops a second stage."
-
-    def test_empty_annotations(self) -> None:
-        annotations = Annotations.model_validate(
-            {"submissionUuid": "a1b2c3d4-e5f6-4789-abcd-ef1234567890", "pins": [], "note": None}
-        )
-        assert annotations.pins == []
-        assert annotations.note is None
-
-    def test_unknown_pin_kind_is_kept(self, sample_annotations: dict[str, Any]) -> None:
-        payload = dict(sample_annotations)
-        payload["pins"] = [{**payload["pins"][0], "kind": "screenshot"}]
-        annotations = Annotations.model_validate(payload)
-        assert annotations.pins[0].kind == "screenshot"
-
-    def test_round_trip_uses_api_names(self, sample_annotations: dict[str, Any]) -> None:
-        dumped = Annotations.model_validate(sample_annotations).model_dump(
-            mode="json", by_alias=True
-        )
-        assert set(dumped) == {"submissionUuid", "pins", "note"}
-        assert set(dumped["pins"][0]) == {"id", "kind", "ref", "label", "createdBy", "createdAt"}
-
-
-class TestAnnotationErrorCodes:
-    @pytest.mark.parametrize(
-        "code",
-        ["ANNOTATION_PIN_LIMIT_REACHED", "ANNOTATION_PIN_NOT_FOUND", "NOT_FOUND", "FORBIDDEN"],
-    )
-    def test_codes_are_known(self, code: str) -> None:
-        err = ApiError.model_validate(
-            {"status_code": 400, "error": "Bad Request", "message": "m", "code": code}
-        )
-        assert err.code == code
-
-
 _DOWNLOADED_FILE: dict[str, Any] = {
     "id": "8b1d6f0e-3c2a-4f5e-9a7b-1c2d3e4f5a6b",
     "artifactId": "66f0a1b2c3d4e5f6a7b8c9d0",
     "filename": "invoice.exe",
     "detectedType": "exe",
     "mimeType": "application/vnd.microsoft.portable-executable",
-    "size": 123456,
+    "sizeBytes": 123456,
     "receivedBytes": None,
     "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
     "sourceUrl": "https://phish.example.com/download/invoice.exe",
@@ -3274,13 +3351,13 @@ class TestUrlAnalysisDownloadedFiles:
             "artifactId": None,
             "detectedType": None,
             "mimeType": None,
-            "size": None,
+            "sizeBytes": None,
             "sha256": None,
             "receivedBytes": 4096,
             "state": "incomplete",
         }
         item = UrlAnalysisDownloadedFile.model_validate(payload)
-        assert (item.artifact_id, item.size, item.sha256) == (None, None, None)
+        assert (item.artifact_id, item.size_bytes, item.sha256) == (None, None, None)
         assert item.received_bytes == 4096
 
     def test_too_large_file_has_a_limit_reason(self) -> None:
@@ -3318,14 +3395,12 @@ class TestUrlAnalysisReportFields:
         assert report.score_state is None
         assert report.browser_snapshot is None
         assert report.threat_analysis is not None
-        assert report.threat_analysis.url_results == []
+        assert [node.via for node in report.threat_analysis.url_results] == ["submitted"]
 
     def test_new_fields(self, sample_url_analysis_response: dict[str, Any]) -> None:
         sample_url_analysis_response["downloadedFiles"] = [_DOWNLOADED_FILE]
         sample_url_analysis_response["scoreState"] = "failed"
         sample_url_analysis_response["browserSnapshot"] = {
-            "jobId": "68b0000000000000000000ee",
-            "revision": "46f965b0",
             "sections": ["overview", "tls", "future-section"],
         }
         sample_url_analysis_response["completeness"] = {
@@ -3339,14 +3414,13 @@ class TestUrlAnalysisReportFields:
         assert report.downloaded_files[0].filename == "invoice.exe"
         assert report.score_state == "failed"
         assert isinstance(report.browser_snapshot, UrlAnalysisBrowserSnapshot)
-        assert report.browser_snapshot.job_id == "68b0000000000000000000ee"
         assert report.browser_snapshot.sections[-1] == "future-section"
         assert report.completeness is not None
         assert report.completeness.browser_collection_note == "The browser step did not run."
         dumped = report.model_dump(by_alias=True)
         assert dumped["downloadedFiles"][0]["artifactId"] == "66f0a1b2c3d4e5f6a7b8c9d0"
         assert dumped["scoreState"] == "failed"
-        assert dumped["browserSnapshot"]["jobId"] == "68b0000000000000000000ee"
+        assert dumped["browserSnapshot"] == {"sections": ["overview", "tls", "future-section"]}
 
     def test_url_result_tree(self) -> None:
         node = UrlAnalysisUrlResult.model_validate(
@@ -3367,8 +3441,8 @@ class TestUrlAnalysisReportFields:
                     "sslCertificate": {
                         "subject": "CN=phish.example.com",
                         "issuer": "CN=Example CA",
-                        "expiresAt": "2027-01-15T08:00:00.000Z",
-                        "renewedAt": None,
+                        "validTo": "2027-01-15T08:00:00.000Z",
+                        "validFrom": None,
                         "fingerprint": None,
                     },
                 },
@@ -3378,7 +3452,9 @@ class TestUrlAnalysisReportFields:
         assert node.navigation_context is not None
         assert node.navigation_context.dns_records[0].records == ["203.0.113.42"]
         assert node.navigation_context.ssl_certificate is not None
-        assert node.navigation_context.ssl_certificate.expires_at == "2027-01-15T08:00:00.000Z"
+        assert node.navigation_context.ssl_certificate.valid_to == datetime(
+            2027, 1, 15, 8, tzinfo=timezone.utc
+        )
 
     def test_score_indicator_checked_url(
         self, url_analysis_indicators_payload: dict[str, Any]
@@ -3406,8 +3482,8 @@ class TestUrlDownloadTypes:
                 "message": "Submission created successfully",
                 "filename": "setup.exe",
                 "detectedType": "exe",
-                "mimetype": "application/vnd.microsoft.portable-executable",
-                "size": 123456,
+                "mimeType": "application/vnd.microsoft.portable-executable",
+                "sizeBytes": 123456,
                 "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "finalUrl": "https://cdn.example.com/setup.exe",
                 "tlsError": "CERT_HAS_EXPIRED",
@@ -3452,8 +3528,8 @@ class TestUrlDownloadFile:
         assert download.file_name == "résumé.exe"
         assert download.filename == "résumé.exe.zip"
         assert download.detected_type == "exe"
-        assert download.mimetype == "application/vnd.microsoft.portable-executable"
-        assert download.file_size == 123456
+        assert download.mime_type == "application/vnd.microsoft.portable-executable"
+        assert download.size_bytes == 123456
         assert download.size == 6
         assert download.sha256 == "ab" * 32
         assert download.final_url == "https://cdn.example.com/r%C3%A9sum%C3%A9.exe"
@@ -3473,7 +3549,7 @@ class TestUrlDownloadFile:
 
     def test_bad_size_header_is_none(self) -> None:
         download = UrlDownloadFile(_zip_response({**_URL_DOWNLOAD_HEADERS, "x-file-size": "n/a"}))
-        assert download.file_size is None
+        assert download.size_bytes is None
 
     def test_without_a_file_name_header_the_filename_comes_from_content_disposition(
         self,
@@ -3488,7 +3564,7 @@ class TestUrlDownloadFile:
         download = AsyncUrlDownloadFile(_zip_response(_URL_DOWNLOAD_HEADERS))
         assert download.file_name == "résumé.exe"
         assert download.filename == "résumé.exe.zip"
-        assert download.file_size == 123456
+        assert download.size_bytes == 123456
         assert await download.read() == b"PK-ZIP"
 
 
@@ -3507,7 +3583,6 @@ class TestUrlDetectionBreadthFields:
         self, url_analysis_indicators_payload: dict[str, Any]
     ) -> None:
         snapshot = url_analysis_indicators_payload["snapshot"]
-        snapshot["schemaVersion"] = 2
         indicator = snapshot["indicators"][0]
         whois_ref = {"kind": "report", "id": "whois", "available": True, "label": "WHOIS record"}
         indicator["evidenceRefs"] = [whois_ref]
@@ -3523,7 +3598,6 @@ class TestUrlDetectionBreadthFields:
         indicator["evidenceTotal"] = 11
         result = UrlAnalysisIndicators.model_validate(url_analysis_indicators_payload)
         assert result.snapshot is not None
-        assert result.snapshot.schema_version == 2
         parsed = result.snapshot.indicators[0]
         assert parsed.evidence_refs[0].label == "WHOIS record"
         assert parsed.evidence is not None
@@ -3561,20 +3635,15 @@ class TestUrlDetectionBreadthFields:
         assert parsed.evidence == []
         assert parsed.evidence_total == 0
 
-    def test_submission_list_item_source_url(
+    def test_submission_list_item_has_no_source_url(
         self, sample_submission_list_item: dict[str, Any]
     ) -> None:
         item = SubmissionListItem.model_validate(sample_submission_list_item)
-        assert item.source_url is None
+        assert not hasattr(item, "source_url")
         fetched = SubmissionListItem.model_validate(
-            {
-                **sample_submission_list_item,
-                "url": "https://files.example/invoice.exe",
-                "sourceUrl": "https://files.example/invoice.exe",
-            }
+            {**sample_submission_list_item, "url": "https://files.example/invoice.exe"}
         )
         assert fetched.url == "https://files.example/invoice.exe"
-        assert fetched.source_url == "https://files.example/invoice.exe"
 
 
 class TestPublicApi395Fields:
@@ -3585,7 +3654,6 @@ class TestPublicApi395Fields:
     ) -> None:
         older = ReportStatus.model_validate(sample_report_status_completed)
         assert older.decline_reason is None
-        assert older.metafield_value_labels is None
         declined = ReportStatus.model_validate(
             {
                 **sample_report_status_completed,
@@ -3594,12 +3662,10 @@ class TestPublicApi395Fields:
                     "code": "vpn_credentials_missing",
                     "text": "The OpenVPN profile needs a username and a password.",
                 },
-                "metafieldValueLabels": {"trace_profile": "Heavy"},
             }
         )
         assert declined.decline_reason is not None
         assert declined.decline_reason.code == "vpn_credentials_missing"
-        assert declined.metafield_value_labels == {"trace_profile": "Heavy"}
         dumped = declined.model_dump(by_alias=True)
         assert dumped["declineReason"]["code"] == "vpn_credentials_missing"
 
@@ -3617,13 +3683,10 @@ class TestPublicApi395Fields:
             {
                 **sample_submission_detail,
                 "dynamicVerdict": {
-                    "tier": "Unknown",
+                    "level": "unknown",
                     "score": 0,
                     "summary": None,
-                    "headline": None,
-                    "tierReason": None,
                     "runNotes": [{"code": "sample_crashed", "text": "The sample crashed."}],
-                    "comparison": None,
                 },
                 "dynamicSkipped": {
                     "reason": "no_environment_in_plan",
@@ -3633,21 +3696,19 @@ class TestPublicApi395Fields:
             }
         )
         assert submission.dynamic_verdict is not None
-        assert submission.dynamic_verdict.tier == "Unknown"
+        assert submission.dynamic_verdict.level == "unknown"
         assert submission.dynamic_verdict.run_notes[0].code == "sample_crashed"
         assert submission.dynamic_skipped is not None
         assert submission.dynamic_skipped.architecture == "arm64"
 
-    def test_run_brief_needs_tier_and_score(self) -> None:
+    def test_run_brief_needs_level_and_score(self) -> None:
         with pytest.raises(ValidationError):
-            DynamicVerdictBrief.model_validate({"tier": "Suspicious"})
-        brief = DynamicVerdictBrief.model_validate({"tier": "Suspicious", "score": 45})
+            DynamicVerdictBrief.model_validate({"level": "suspicious"})
+        brief = DynamicVerdictBrief.model_validate({"level": "suspicious", "score": 45})
         assert brief.run_notes == []
-        assert brief.comparison is None
 
-    @pytest.mark.parametrize("tier", ["Unknown", "Not Measured"])
-    def test_verdict_tier_of_a_run_that_rated_nothing(self, tier: str) -> None:
-        assert Verdict.model_validate({"tier": tier, "score": 0}).tier == tier
+    def test_verdict_level_of_a_run_that_rated_nothing(self) -> None:
+        assert Verdict.model_validate({"level": "unknown", "score": 0}).level == "unknown"
 
     def test_decisive_row_indicator_id(self) -> None:
         decisive = VerdictDecisive.model_validate(
@@ -3679,7 +3740,7 @@ class TestPublicApi395Fields:
                 "labelDetail": None,
                 "exported": True,
                 "notExportedReason": None,
-                "firstSeen": 4.2,
+                "firstSeenSeconds": 4.2,
                 "process": {"pid": 4120, "image": "loader.exe", "role": "child"},
                 "foundIn": [{"kind": "file", "name": "loader.exe", "artifactId": "a1"}],
                 "file": {
@@ -3689,7 +3750,7 @@ class TestPublicApi395Fields:
                     "sha512": None,
                     "names": ["loader.exe"],
                     "writtenTo": ["C:\\\\Users\\\\admin\\\\loader.exe"],
-                    "size": 48640,
+                    "sizeBytes": 48640,
                     "class": "program",
                     "artifactId": None,
                 },
@@ -3709,16 +3770,25 @@ class TestPublicApi395Fields:
         self, sample_artifact: dict[str, Any], sample_artifacts_response: dict[str, Any]
     ) -> None:
         older = ArtifactsResponse.model_validate(sample_artifacts_response)
-        assert older.page is None
+        assert older.next is None
         assert older.items[0].writer is None
         artifact = Artifact.model_validate(
             {
                 **sample_artifact,
-                "writer": {"guestPath": "C:\\\\x.exe", "pid": 3940, "processName": "setup.exe"},
+                "writer": {
+                    "guestPath": "C:\\\\x.exe",
+                    "process": {
+                        "pid": 3940,
+                        "pidGen": None,
+                        "name": "setup.exe",
+                        "image": None,
+                        "cwd": None,
+                    },
+                },
             }
         )
         assert artifact.writer is not None
-        assert artifact.writer.process_name == "setup.exe"
+        assert artifact.writer.process.name == "setup.exe"
 
     def test_compact_indicator_without_the_full_fields(self) -> None:
         row = CompactIndicator.model_validate(
@@ -3770,7 +3840,7 @@ class TestPublicApi395Fields:
 
     def test_media_metafield_packet_and_version_fields(self) -> None:
         media = MediaFile.model_validate(
-            {"id": "s.png", "name": "s.png", "kind": "screenshot", "size": None}
+            {"id": "s.png", "name": "s.png", "kind": "screenshot", "sizeBytes": None}
         )
         assert media.download_link is None
         option = MetafieldOption.model_validate(
@@ -3789,7 +3859,6 @@ class TestPublicApi395Fields:
         assert option.short_description == "Analysis timeout in seconds"
         packet = NetworkHttpPacketResponse.model_validate(
             {
-                "timeshift": 3420,
                 "timeshiftSeconds": 3.42,
                 "destinationIp": "10.0.2.15",
                 "destinationPort": 49712,
@@ -3804,10 +3873,10 @@ class TestPublicApi395Fields:
     def test_summary_run_verdict(self, sample_overview_summary: dict[str, Any]) -> None:
         assert OverviewSummary.model_validate(sample_overview_summary).dynamic_verdict is None
         summary = OverviewSummary.model_validate(
-            {**sample_overview_summary, "dynamicVerdict": {"tier": "Benign", "score": 5}}
+            {**sample_overview_summary, "dynamicVerdict": {"level": "benign", "score": 5}}
         )
         assert summary.dynamic_verdict is not None
-        assert summary.dynamic_verdict.tier == "Benign"
+        assert summary.dynamic_verdict.level == "benign"
 
 
 class TestPublicApi396Fields:
@@ -3819,16 +3888,16 @@ class TestPublicApi396Fields:
                 "state": "running",
                 "vncAvailable": True,
                 "link": "wss://gateway.example/cloudvnc?token=3f1c2d3e",
-                "expiresAt": 1756200600000,
+                "expiresAt": "2025-08-26T09:30:00.000Z",
             }
         )
         assert session.state == "running"
         assert session.vnc_available is True
         assert session.link == "wss://gateway.example/cloudvnc?token=3f1c2d3e"
-        assert session.expires_at == 1756200600000
+        assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
         dumped = session.model_dump(by_alias=True)
         assert dumped["vncAvailable"] is True
-        assert dumped["expiresAt"] == 1756200600000
+        assert dumped["expiresAt"] == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)
 
     def test_dynamic_session_without_access_or_run(self) -> None:
         no_access = DynamicSession.model_validate(
@@ -3915,3 +3984,77 @@ class TestPublicApi396Fields:
             }
         )
         assert reason.code == "ended_without_behaviour"
+
+
+class TestRequestAndResponseLiterals:
+    def test_report_type_has_no_open_in_browser(self) -> None:
+        assert "open_in_browser" not in get_args(get_args(ReportType)[0])
+
+    def test_list_submissions_request_types(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            for method in ("list_submissions", "iter_submissions"):
+                hints = get_type_hints(getattr(client, method))
+                assert hints["order"] == SortOrder | None
+                assert hints["sort"] == SubmissionSort | None
+                assert hints["type"] == SubmissionTypeFilter | None
+                assert hints["level"] == Sequence[ThreatLevel] | None
+
+    def test_request_literals_are_closed(self) -> None:
+        assert get_args(MediaSource) == ("dynamic", "url_analysis")
+        assert get_args(SubmissionSort) == ("createdAt",)
+        assert get_args(SortOrder) == ("asc", "desc")
+        assert get_args(SubmissionTypeFilter) == ("file", "url")
+        assert get_args(NetworkAttributionFilter) == get_args(get_args(NetworkAttribution)[0])
+
+    def test_media_routes_take_the_media_source(self) -> None:
+        for client in (ThreatZone, AsyncThreatZone):
+            for method in ("list_media_files", "get_media_file", "stream_media_file"):
+                assert get_type_hints(getattr(client, method))["source"] == MediaSource | None
+
+    def test_network_routes_take_the_closed_attribution(self) -> None:
+        hints = get_type_hints(ThreatZone.get_tcp_connections)
+        assert hints["attribution"] == Sequence[NetworkAttributionFilter] | None
+
+    @pytest.mark.parametrize(
+        ("model", "field", "values"),
+        [
+            (NetworkConfigListItem, "type", {"proxy", "openvpn", "wireguard"}),
+            (NetworkConfigListItem, "protocol", {"socks5", "http", "https"}),
+            (
+                ProcessEventItem,
+                "type",
+                {"file", "api_calls", "sysctl", "kernel", "memory", "registry", "mutex"},
+            ),
+            (
+                ProcessEventItem,
+                "mode",
+                {"create", "delete", "set", "read", "write", "execve", "fork", "sysctl", "other"},
+            ),
+            (PlanInfo, "subs_time", {"monthly", "annual", "infinite", "custom"}),
+            (ModuleInfo, "module_name", {"csi", "cdr", "unknown"}),
+            (
+                Tag,
+                "type",
+                {"user", "unknown", "informative", "benign", "suspicious", "malicious", "general"},
+            ),
+            (
+                StaticScanResponse,
+                "level",
+                {"unknown", "informative", "benign", "suspicious", "malicious"},
+            ),
+        ],
+    )
+    def test_response_str_fields_carry_the_api_values(
+        self, model: type[BaseModel], field: str, values: set[str]
+    ) -> None:
+        annotation = model.model_fields[field].annotation
+        literal_values: set[str] = set()
+        for arm in get_args(annotation):
+            if get_origin(arm) is Literal:
+                literal_values |= set(get_args(arm))
+            elif get_origin(arm) in (Union, UnionType):
+                for inner in get_args(arm):
+                    if get_origin(inner) is Literal:
+                        literal_values |= set(get_args(inner))
+        assert values <= literal_values
+        assert str in get_args(annotation)

@@ -11,10 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-VerdictTier = Literal["Malicious", "Suspicious", "Benign", "Unknown", "Not Measured"] | str
-"""Tier of the Windows V2 verdict. ``Unknown`` is a run that could not rate the sample, for
-example a program that crashed at start. Servers before Threat.Zone v3.9.5 sent
-``Not Measured`` for it. A newer server can send another value."""
+from .common import ThreatLevel
+from .processes import ProcessRef
 
 VerdictStoryCategory = (
     Literal[
@@ -47,10 +45,12 @@ class VerdictSequenceEntry(BaseModel):
 
     seq: int | None = None
     """Framework evidence sequence number of the action."""
-    t_offset_s: float | None = Field(default=None, alias="tOffsetS")
+    t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     """Seconds from the sample start."""
-    pid: int | None = None
-    image: str | None = None
+    process: ProcessRef | None = None
+    """The process of the action. ``name`` is the image name that the framework records;
+    ``pid_gen``, ``image`` and ``cwd`` are always ``None``. ``None`` when the action names no
+    process."""
     text: str
 
 
@@ -59,12 +59,6 @@ class VerdictDecisive(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str | None = Field(
-        default=None,
-        deprecated="source is removed from the API in its next release. Read text.",
-    )
-    """Deprecated: removed from the API in its next release. ``None`` when the server leaves
-    it out."""
     indicator_id: str | None = Field(default=None, alias="indicatorId")
     """``Indicator.id`` of the ``get_indicators()`` row behind this decisive row. ``None`` when no
     single indicator row stands for it, as for the combined weight of several behaviours, and
@@ -77,19 +71,15 @@ class VerdictNarrative(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    headline: str
     sequence: list[VerdictSequenceEntry]
     """The observed actions that led to the verdict, in order."""
     decisive: list[VerdictDecisive]
-    tier_reason: str = Field(alias="tierReason")
     not_observed: list[str] = Field(alias="notObserved")
     """Behaviour the analysis looked for and did not see."""
     would_raise: list[str] = Field(alias="wouldRaise")
     would_lower: list[str] = Field(alias="wouldLower")
     coverage_note: str | None = Field(default=None, alias="coverageNote")
     """A note about what the sensors did not cover. ``None`` when coverage was complete."""
-    text: str
-    """The full narrative as one text."""
 
 
 class VerdictStoryPart(BaseModel):
@@ -112,23 +102,16 @@ class VerdictStoryHeadline(BaseModel):
     detail: str | None = None
 
 
-class VerdictStoryProcess(BaseModel):
-    """The process of a story step."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    image: str
-    pid: int
-
-
 class VerdictStoryStep(BaseModel):
     """One step of the story, in order."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    t_offset_s: float = Field(alias="tOffsetS")
+    t_offset_seconds: float = Field(alias="tOffsetSeconds")
     """Seconds from the sample start."""
-    process: VerdictStoryProcess
+    process: ProcessRef
+    """The process of the step. ``name`` is the image name that the framework records;
+    ``pid_gen``, ``image`` and ``cwd`` are always ``None``."""
     category: VerdictStoryCategory
     text: str
     count: int
@@ -168,16 +151,12 @@ class Verdict(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    format: str | None = Field(
-        default=None,
-        deprecated="format is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     score: float | None = None
     """Dynamic verdict score from 0 to 100."""
-    tier: VerdictTier | None = None
-    """Older reports stored ``Informative``; the API returns ``Benign`` for them. A run that
-    rated nothing is ``Unknown`` (``Not Measured`` on servers before Threat.Zone v3.9.5)."""
+    level: ThreatLevel | str | None = None
+    """Level of the behaviour run alone. It can differ from ``Submission.level``, which also
+    counts static analysis, YARA and extracted configurations. A run that rated nothing is
+    ``unknown``."""
     summary: str | None = None
     """Verdict summary. ``None`` on reports older than schema 2.1."""
     narrative: VerdictNarrative | None = None
@@ -199,7 +178,7 @@ class RunJavaOutput(BaseModel):
     text: str
     """The full stored console text. The sandbox worker stores only the start of a long
     output; ``truncated`` tells if it did."""
-    size: int
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """The number of bytes the program wrote."""
     truncated: bool
 
@@ -222,9 +201,9 @@ class RunAnalysisCutShort(BaseModel):
 
     basis: RunCutShortBasis
     """Show ``text``, not this code."""
-    ended_at_s: float = Field(alias="endedAtS")
+    ended_at_seconds: float = Field(alias="endedAtSeconds")
     """Seconds into the run when observation ended."""
-    requested_window_s: float = Field(alias="requestedWindowS")
+    requested_window_seconds: float = Field(alias="requestedWindowSeconds")
     """The requested window in seconds, extensions included."""
     text: str
     transfer: RunUnfinishedTransfer | None = None
@@ -240,6 +219,55 @@ class RunNote(BaseModel):
     """A stable snake_case code, for example ``sample_exited_early``. New codes can appear;
     show ``text``, not this code. ``None`` when the server leaves it out."""
     text: str
+    at_seconds: float | None = Field(default=None, alias="atSeconds")
+    """Seconds into the run when the note starts. ``None`` when the note has no time."""
+    until_seconds: float | None = Field(default=None, alias="untilSeconds")
+    """Seconds into the run when the note ends. ``None`` when the note has no end time."""
+
+
+class HumanSimulationIdentity(BaseModel):
+    """The fake identity that Human Simulation typed into login pages and login windows."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str | None = None
+    email: str | None = None
+    password: str | None = None
+    """The password that the run typed, in full. The API returns the identity that the run
+    typed, including the password."""
+    culture: str | None = None
+    """Culture of the identity, for example ``en-US``."""
+
+
+class HumanSimulationAction(BaseModel):
+    """One action of Human Simulation. Show ``text``; new codes can appear."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    code: str | None = None
+    """The action name that Human Simulation recorded, as text from the run."""
+    text: str | None = None
+    at_seconds: float | None = Field(default=None, alias="atSeconds")
+    """Seconds from the sample start. ``None`` when the run could not place the action."""
+
+
+class HumanSimulation(BaseModel):
+    """Human Simulation of a dynamic run. It is context only and never changes the score."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    on: bool = False
+    """``True`` when Human Simulation ran."""
+    identity: HumanSimulationIdentity | None = None
+    """The identity that the run typed. ``None`` when the run typed no identity."""
+    extension_seconds: float | None = Field(default=None, alias="extensionSeconds")
+    """Seconds that Human Simulation added to the run."""
+    login_detection: str | None = Field(default=None, alias="loginDetection")
+    """Where the run looked for login forms: ``https+local`` or ``local``."""
+    pointer_moves: int | None = Field(default=None, alias="pointerMoves")
+    """The number of pointer moves that the run counted."""
+    actions: list[HumanSimulationAction] = Field(default_factory=list)
+    """The actions of Human Simulation in run order."""
 
 
 class RunNotes(BaseModel):
@@ -255,15 +283,19 @@ class RunNotes(BaseModel):
     java_output: RunJavaOutput | None = Field(default=None, alias="javaOutput")
     """``None`` when the run wrote no Java output."""
     analysis_cut_short: RunAnalysisCutShort | None = Field(default=None, alias="analysisCutShort")
-    network_notes: list[str] = Field(alias="networkNotes")
-    """The framework sentences about the sandbox network, for example refused outgoing mail."""
+    network_notes: list[RunNote] = Field(alias="networkNotes")
+    """The framework sentences about the sandbox network. The codes are
+    ``outgoing_mail_refused`` and ``internet_connection_failed``, and ``network_note`` for a
+    sentence with no known start."""
     submission_hints: list[RunNote] = Field(alias="submissionHints")
     """Advice on what to submit instead when the sample did not run."""
     run_notes: list[RunNote] = Field(alias="runNotes")
     """Notes on how the run went, for example that the sample exited early."""
-    is_dump_collector_activated: bool = Field(alias="isDumpCollectorActivated")
+    dump_collector_enabled: bool = Field(alias="dumpCollectorEnabled")
     """``True`` when the submission turned on the ``dump_collector`` metafield. It applies to
     legacy reports too."""
+    human_simulation: HumanSimulation | None = Field(default=None, alias="humanSimulation")
+    """Human Simulation of the run. ``None`` when the run did not use it."""
 
 
 class DynamicVerdictBrief(BaseModel):
@@ -276,21 +308,13 @@ class DynamicVerdictBrief(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    tier: VerdictTier
-    """The same value as ``get_verdict().tier``: ``Malicious``, ``Suspicious``, ``Benign`` or
-    ``Unknown``."""
+    level: ThreatLevel | str
+    """Level of the behaviour run alone, the same value as ``get_verdict().level``. It can
+    differ from ``Submission.level``, which also counts static analysis, YARA and extracted
+    configurations."""
     score: float
     """The same value as ``get_verdict().score`` (0-100)."""
     summary: str | None = None
     """``get_verdict().summary``. ``None`` for reports older than schema 2.1."""
-    headline: str | None = None
-    """``get_verdict().narrative.headline``. ``None`` for reports older than schema 2.1."""
-    tier_reason: str | None = Field(default=None, alias="tierReason")
-    """``get_verdict().narrative.tier_reason``. ``None`` for reports older than schema 2.1."""
     run_notes: list[RunNote] = Field(default_factory=list, alias="runNotes")
     """The same items as ``get_run().run_notes``. Empty for most runs."""
-    comparison: str | None = None
-    """One sentence that names the finding that rated the submission and the tier of the run
-    alone, for example "Rated Malicious (100/100) mainly because of Malware Detected: coinminer,
-    xmrig. The behaviour run on its own rated it Suspicious (45/100)." Set only when the
-    submission ``level`` and this ``tier`` are different scored tiers."""

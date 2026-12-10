@@ -5,14 +5,26 @@ Mirrors the `url-analysis.response.dto.ts` DTO in the Threat.Zone Public API.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ModelWrapValidatorHandler,
+    PrivateAttr,
+    model_validator,
+)
 
-from .common import ReportStatusValue, ThreatLevel
+from .common import (
+    NullableMetafieldMap,
+    ReportStatusValue,
+    SessionStateValue,
+    ThreatLevel,
+)
 
-UrlAnalysisNetworkConfigSource = Literal["submit", "admin-default"] | str
 UrlAnalysisSessionQueueReason = Literal["workspace_queue", "cluster_capacity"] | str
 UrlScoreIndicatorsState = Literal["available", "pending", "unavailable"] | str
 UrlScoreExplanationUnavailableReason = Literal["legacy", "size_limit", "scoring_error"] | str
@@ -31,9 +43,18 @@ UrlScoreIndicatorDisposition = (
     ]
     | str
 )
-UrlScoreIndicatorLevel = Literal["malicious", "suspicious", "benign"] | str
-UrlScoreVerdict = Literal["unknown", "benign", "suspicious", "malicious"] | str
-UrlScorePass = Literal["submit", "final"] | str
+UrlScoreIndicatorDispositionFilter = Literal[
+    "contributing",
+    "informational",
+    "suppressed",
+    "no_match",
+    "not_measured",
+    "unavailable",
+    "other_url",
+]
+"""Request filter of ``get_url_analysis_indicators(disposition=...)``."""
+UrlScoreIndicatorLevel = ThreatLevel | str
+UrlScoreVerdict = ThreatLevel | str
 UrlScoreCreditScope = Literal["heuristic", "all"] | str
 UrlScoreEvidenceState = Literal["available", "unavailable"] | str
 UrlAnalysisBrowserSectionName = Literal["overview", "findings", "tls", "network-summary"]
@@ -47,20 +68,19 @@ UrlDownloadedFileState = (
 UrlDownloadInitiator = Literal["navigation", "script", "unknown"] | str
 UrlDownloadLimitReason = Literal["too_large", "run_bytes_exceeded", "file_count_exceeded"] | str
 UrlScoreEvidenceFactKind = Literal["observed", "would_confirm"] | str
+UrlDownloadCapturedBy = Literal["browser"] | str
+"""What captured a downloaded file. A newer server can send another value."""
+UrlAnalystActionKind = Literal["pointer", "keyboard", "wheel"] | str
+"""Input kind of an analyst action. A newer server can send another value."""
+SimilarUrlDimension = Literal["dom", "phash", "favicon", "title", "form", "js", "kit"] | str
+"""Page fingerprint dimension of a similar URL analysis. A newer server can send another
+value."""
 UrlAnalysisPrivacyUnavailableReason = (
     Literal["collection_failed", "no_network", "page_not_loaded"] | str
 )
 UrlAnalysisConsentState = Literal["no_banner", "before_consent"] | str
-
-
-class UrlAnalysisThreatStatus(BaseModel):
-    """Verdict bag attached to URL analysis sub-objects (page, IP, file)."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    verdict: ThreatLevel
-    title: str
-    description: str
+UrlAnalysisRiskBand = Literal["minimal", "low", "medium", "high"] | str
+UrlAnalysisPrivacyRiskBand = Literal["low", "medium", "high", "critical"] | str
 
 
 class UrlAnalysisGeneralInfo(BaseModel):
@@ -92,16 +112,6 @@ class UrlAnalysisIpInfo(BaseModel):
     country: str | None = None
     isp: str | None = None
     organization: str | None = None
-    threat_status: UrlAnalysisThreatStatus | None = Field(
-        default=None,
-        alias="threatStatus",
-        deprecated=(
-            "threat_status is removed from the API in its next release. "
-            "Read UrlAnalysisResponse.threat_analysis."
-        ),
-    )
-    """Deprecated: no source writes it. The verdict is always ``unknown``. Read
-    ``UrlAnalysisResponse.threat_analysis`` for verdicts."""
 
 
 class UrlAnalysisDnsRecord(BaseModel):
@@ -137,19 +147,12 @@ class UrlAnalysisSslCertificate(BaseModel):
 
     subject: str
     issuer: str
-    renewed_at: int = Field(alias="renewedAt")
-    expires_at: int = Field(alias="expiresAt")
+    valid_from: datetime | None = Field(default=None, alias="validFrom")
+    """Start of the certificate validity period. ``None`` when it is not known."""
+    valid_to: datetime | None = Field(default=None, alias="validTo")
+    """End of the certificate validity period. ``None`` when it is not known."""
     serial_number: str = Field(alias="serialNumber")
     fingerprint: str
-
-
-class UrlAnalysisExtractedFile(BaseModel):
-    """A file the analyser extracted from the page."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    uuid: str
-    threat_status: UrlAnalysisThreatStatus = Field(alias="threatStatus")
 
 
 class UrlAnalysisThreatOverviewItem(BaseModel):
@@ -157,10 +160,15 @@ class UrlAnalysisThreatOverviewItem(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
+    """Source ID, for example ``threatfox_domain`` or ``virustotal_ip``. New source IDs can
+    appear. ``None`` when the source is not known."""
+    source_label: str | None = Field(default=None, alias="sourceLabel")
+    """Display name of the source. The text can change. ``None`` when the source is not
+    known."""
     title: str
     description: str
-    verdict: ThreatLevel
+    verdict: ThreatLevel | str
 
 
 class UrlAnalysisThreatDetailItem(BaseModel):
@@ -168,20 +176,26 @@ class UrlAnalysisThreatDetailItem(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
+    """Source ID, for example ``phishing_detection`` or ``virustotal_ip``. New source IDs can
+    appear. ``None`` when the source is not known."""
+    source_label: str | None = Field(default=None, alias="sourceLabel")
+    """Display name of the source. ``None`` when the source has no display name."""
     # Free-form: shape varies per intelligence source.
     details: dict[str, Any] | None = None
 
 
 class UrlAnalysisNavigationSslCertificate(BaseModel):
-    """TLS certificate of one checked URL. The times are ISO 8601 UTC text."""
+    """TLS certificate of one checked URL."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     subject: str
     issuer: str
-    expires_at: str | None = Field(default=None, alias="expiresAt")
-    renewed_at: str | None = Field(default=None, alias="renewedAt")
+    valid_from: datetime | None = Field(default=None, alias="validFrom")
+    """Start of the certificate validity period. ``None`` when it is not known."""
+    valid_to: datetime | None = Field(default=None, alias="validTo")
+    """End of the certificate validity period. ``None`` when it is not known."""
     fingerprint: str | None = None
 
 
@@ -227,17 +241,17 @@ class UrlAnalysisThreatAnalysis(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    overview: list[UrlAnalysisThreatOverviewItem]
-    blacklist: bool
-    threat_details: list[UrlAnalysisThreatDetailItem] = Field(alias="threatDetails")
+    blacklist: bool | None = None
+    """``True`` when any checked URL is on at least two blacklist feeds."""
     url_results: list[UrlAnalysisUrlResult] = Field(default_factory=list, alias="urlResults")
-    """Tree of checked URLs. Empty on older servers."""
+    """Tree of checked URLs. The node with ``parent_id=None`` holds the verdicts and details
+    of the submitted URL."""
 
 
 class UrlAnalysisDownloadedFile(BaseModel):
     """One file that the browser downloaded while it loaded the page.
 
-    A ``completed`` file has ``artifact_id``, ``sha256`` and ``size``. Pass
+    A ``completed`` file has ``artifact_id``, ``sha256`` and ``size_bytes``. Pass
     ``artifact_id`` to ``download_artifact()`` or ``analyze_artifact()``. An
     ``incomplete`` file has ``received_bytes`` and no artifact.
     """
@@ -249,7 +263,7 @@ class UrlAnalysisDownloadedFile(BaseModel):
     filename: str
     detected_type: str | None = Field(default=None, alias="detectedType")
     mime_type: str | None = Field(default=None, alias="mimeType")
-    size: int | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Size of the complete file in bytes. ``None`` when the file did not complete."""
     received_bytes: int | None = Field(default=None, alias="receivedBytes")
     """Bytes received before the download stopped. Set for ``incomplete`` files and for
@@ -261,6 +275,15 @@ class UrlAnalysisDownloadedFile(BaseModel):
     limit_reason: UrlDownloadLimitReason | None = Field(default=None, alias="limitReason")
     """The limit that stopped a ``too_large`` file. ``None`` for other states."""
     captured_at: datetime = Field(alias="capturedAt")
+    suggested_filename: str | None = Field(default=None, alias="suggestedFilename")
+    """The filename that the page suggested for the download. ``None`` when it suggested
+    none."""
+    frame_url: str | None = Field(default=None, alias="frameUrl")
+    """URL of the frame that started the download. ``None`` when unknown."""
+    captured_by: UrlDownloadCapturedBy | None = Field(default=None, alias="capturedBy")
+    """What captured the file, for example ``browser``."""
+    child_submission_uuid: str | None = Field(default=None, alias="childSubmissionUuid")
+    """UUID of the submission that analyzes the file. ``None`` when no submission was made."""
 
 
 class UrlAnalysisPrivacyFactor(BaseModel):
@@ -288,18 +311,6 @@ class UrlAnalysisPrivacyContext(BaseModel):
     excluded_after_consent: int = Field(alias="excludedAfterConsent")
     """Observations first seen after the analysis accepted a consent banner. The score does
     not count them."""
-
-
-class UrlAnalysisVerdictProvenance(BaseModel):
-    """How the final verdict was produced."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    raw_verdict: str = Field(alias="rawVerdict")
-    quorum_applied: bool = Field(alias="quorumApplied")
-    allowlist_applied: bool = Field(alias="allowlistApplied")
-    collection_state: str | None = Field(default=None, alias="collectionState")
-    pass_: str = Field(alias="pass")
 
 
 class UrlAnalysisImpersonationEvidence(BaseModel):
@@ -349,18 +360,6 @@ class UrlAnalysisBrowserSnapshot(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    revision: str | None = Field(
-        default=None,
-        deprecated="revision is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release. The same value as
-    ``UrlAnalysisBrowserSection.revision``."""
     sections: list[UrlAnalysisBrowserSectionName | str] = Field(default_factory=list)
     """Section names for ``get_url_analysis_browser_section()``."""
 
@@ -370,28 +369,36 @@ class UrlAnalysisIntelDetection(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
     """Source ID, for example ``malware_feed`` (a malware URL feed) or ``phishing_feed``.
-    New source IDs can appear."""
+    New source IDs can appear. ``None`` when the source is not known."""
+    source_label: str | None = Field(default=None, alias="sourceLabel")
+    """Display name of the source. ``None`` when the source has no display name."""
     detection_type: str = Field(alias="detectionType")
-    severity: str
+    level: ThreatLevel | str
+    """Threat level of the detection."""
     details: str | None = None
 
 
-class UrlAnalysisSessionConfig(BaseModel):
-    """Device and network selection the interactive session ran with."""
+class UrlAnalysisNavigation(BaseModel):
+    """One main-frame navigation of the live browser."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    device_profile_id: str | None = Field(default=None, alias="deviceProfileId")
-    network_config_id: str | None = Field(default=None, alias="networkConfigId")
-    network_config_source: UrlAnalysisNetworkConfigSource | None = Field(
-        default=None, alias="networkConfigSource"
-    )
-    network_config_name: str | None = Field(default=None, alias="networkConfigName")
-    session_duration_seconds: int | None = Field(default=None, alias="sessionDurationSeconds")
-    device_preset_id: str | None = Field(default=None, alias="devicePresetId")
-    device_preset_name: str | None = Field(default=None, alias="devicePresetName")
+    url: str | None = None
+    committed_at: datetime | None = Field(default=None, alias="committedAt")
+    """Time when the navigation committed (UTC)."""
+
+
+class UrlAnalysisAnalystAction(BaseModel):
+    """One input of the analyst in the live browser."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    kind: UrlAnalystActionKind | None = None
+    """Input kind: ``pointer``, ``keyboard`` or ``wheel``."""
+    occurred_at: datetime | None = Field(default=None, alias="occurredAt")
+    """Time of the input on the server clock (UTC)."""
 
 
 class UrlAnalysisSession(BaseModel):
@@ -399,7 +406,7 @@ class UrlAnalysisSession(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    state: str
+    state: SessionStateValue
     collection_status: str = Field(alias="collectionStatus")
     recording_status: str = Field(alias="recordingStatus")
     queue_position: int | None = Field(default=None, alias="queuePosition")
@@ -411,24 +418,31 @@ class UrlAnalysisSession(BaseModel):
     browser yet). ``None`` in every other state, and on older servers."""
     vnc_available: bool = Field(alias="vncAvailable")
     report_available: bool = Field(alias="reportAvailable")
-    started_at: int | None = Field(default=None, alias="startedAt")
-    recording_started_at: int | None = Field(default=None, alias="recordingStartedAt")
-    """Unix milliseconds of the first frame of the session recording. Subtract it from an
-    event time to find the video position of the event. ``None`` when no recording started
-    and on older servers."""
-    ready_at: int | None = Field(default=None, alias="readyAt")
-    expires_at: int | None = Field(default=None, alias="expiresAt")
-    finished_at: int | None = Field(default=None, alias="finishedAt")
+    started_at: datetime | None = Field(default=None, alias="startedAt")
+    recording_started_at: datetime | None = Field(default=None, alias="recordingStartedAt")
+    """Time of the first frame of the session recording. Subtract it from an event time to
+    find the video position of the event. ``None`` when no recording started."""
+    ready_at: datetime | None = Field(default=None, alias="readyAt")
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    finished_at: datetime | None = Field(default=None, alias="finishedAt")
     failure_code: str | None = Field(default=None, alias="failureCode")
     extensions_used: int = Field(default=0, alias="extensionsUsed")
     extensions_max: int = Field(default=0, alias="extensionsMax")
-    stop_requested_at: int | None = Field(default=None, alias="stopRequestedAt")
-    """Unix milliseconds when the session was stopped early with
-    ``stop_url_analysis_session()``. ``None`` while the session runs to its deadline, and on
-    older servers."""
-    session_config: UrlAnalysisSessionConfig | None = Field(default=None, alias="sessionConfig")
+    stop_requested_at: datetime | None = Field(default=None, alias="stopRequestedAt")
+    """Time when the session was stopped early with ``stop_url_analysis_session()``. ``None``
+    while the session runs to its deadline."""
+    metafields: NullableMetafieldMap = Field(default_factory=dict)
+    """Analysis options that the session runs with, keyed by the create-request option key.
+    ``network_config`` also carries ``source`` (``submit`` or ``admin_default``)."""
     link: str | None = None
     expired: bool
+    navigations: list[UrlAnalysisNavigation] = Field(default_factory=list)
+    """Main-frame navigations of the live browser in commit order. At most 50."""
+    analyst_actions: list[UrlAnalysisAnalystAction] = Field(
+        default_factory=list, alias="analystActions"
+    )
+    """Inputs of the analyst in the live browser in arrival order. A new capture run starts
+    empty. At most 500."""
 
 
 class UrlAnalysisSessionStop(BaseModel):
@@ -437,9 +451,9 @@ class UrlAnalysisSessionStop(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     message: str
-    expires_at: int = Field(alias="expiresAt")
-    """Unix milliseconds of the session deadline after the request. Equal to the request time
-    when the stop was applied."""
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    """Session deadline after the request. Equal to the request time when the stop was
+    applied."""
     already_ending: bool = Field(alias="alreadyEnding")
     """``True`` when the session was already ending (natural expiry, finalizing, or an earlier
     stop request), so the call changed nothing."""
@@ -450,14 +464,8 @@ class UrlAnalysisResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    level: ThreatLevel
+    level: ThreatLevel | str
     status: ReportStatusValue
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     general_info: UrlAnalysisGeneralInfo = Field(alias="generalInfo")
     screenshot: UrlAnalysisScreenshot
     ip_info: UrlAnalysisIpInfo | None = Field(default=None, alias="ipInfo")
@@ -466,28 +474,27 @@ class UrlAnalysisResponse(BaseModel):
     ssl_certificate: UrlAnalysisSslCertificate | None = Field(default=None, alias="sslCertificate")
     # Free-form: header names are not normalised by the API.
     response_headers: dict[str, Any] | None = Field(default=None, alias="responseHeaders")
-    extracted_file: UrlAnalysisExtractedFile | None = Field(
-        default=None,
-        alias="extractedFile",
-        deprecated=(
-            "extracted_file is removed from the API in its next release. Read downloaded_files."
-        ),
-    )
-    """Deprecated: never populated; always None. Use downloaded_files."""
     downloaded_files: list[UrlAnalysisDownloadedFile] = Field(
         default_factory=list, alias="downloadedFiles"
     )
     """Files that the browser downloaded. Empty when it downloaded nothing and on older
     servers."""
     threat_analysis: UrlAnalysisThreatAnalysis | None = Field(default=None, alias="threatAnalysis")
-    pages: list[str]
+    sitemap_urls: list[str] = Field(default_factory=list, alias="sitemapUrls")
+    """URLs that the sitemap of the site lists."""
     threat_score: float | None = Field(default=None, alias="threatScore")
     score_state: UrlAnalysisScoreState | None = Field(default=None, alias="scoreState")
     """``scored``, ``failed`` (scoring ran and failed) or ``not_scored``. ``None`` on older
     servers."""
-    risk_level: str | None = Field(default=None, alias="riskLevel")
+    risk_band: UrlAnalysisRiskBand | None = Field(default=None, alias="riskBand")
+    """Band of ``threat_score``: ``minimal``, ``low``, ``medium`` or ``high``. ``None`` when the
+    URL was not scored."""
     privacy_score: float | None = Field(default=None, alias="privacyScore")
-    privacy_risk_level: str | None = Field(default=None, alias="privacyRiskLevel")
+    privacy_risk_band: UrlAnalysisPrivacyRiskBand | None = Field(
+        default=None, alias="privacyRiskBand"
+    )
+    """Band of ``privacy_score``: ``low``, ``medium``, ``high`` or ``critical``. ``None`` when
+    no privacy score was measured."""
     privacy_breakdown: list[UrlAnalysisPrivacyFactor] | None = Field(
         default=None, alias="privacyBreakdown"
     )
@@ -501,12 +508,6 @@ class UrlAnalysisResponse(BaseModel):
     complete capture. ``None`` on older servers."""
     privacy_context: UrlAnalysisPrivacyContext | None = Field(default=None, alias="privacyContext")
     """``None`` when no privacy score was measured and on older reports and servers."""
-    verdict_provenance: UrlAnalysisVerdictProvenance | None = Field(
-        default=None,
-        alias="verdictProvenance",
-        deprecated="verdict_provenance is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     impersonation_target: UrlAnalysisImpersonationTarget | None = Field(
         default=None, alias="impersonationTarget"
     )
@@ -518,7 +519,8 @@ class UrlAnalysisResponse(BaseModel):
     intel_detections: list[UrlAnalysisIntelDetection] = Field(
         default_factory=list, alias="intelDetections"
     )
-    metafields: dict[str, Any] | None = None
+    metafields: NullableMetafieldMap = Field(default_factory=dict)
+    """Analysis options of the run, keyed by the create-request option key."""
     scored_at: datetime | None = Field(default=None, alias="scoredAt")
 
 
@@ -527,12 +529,6 @@ class UrlScoreBrowserSnapshot(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     manifest_hash: str = Field(alias="manifestHash")
 
 
@@ -570,47 +566,28 @@ class UrlScoreIndicator(BaseModel):
     """One indicator of the URL score explanation.
 
     ``title`` and ``reason`` are display text and can change between scoring
-    versions. Use ``id`` and ``rule_id`` in automation.
+    versions. Use ``id`` and ``source`` in automation.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
-    rule_id: str = Field(alias="ruleId")
     source: str | None = None
     family: str | None = None
     title: str
     reason: str | None = None
     availability: UrlScoreIndicatorAvailability
     confidence: UrlScoreIndicatorConfidence
-    original_rule_score: float | None = Field(
-        default=None,
-        alias="originalRuleScore",
-        deprecated="original_rule_score is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    weighted_points: float | None = Field(
-        default=None,
-        alias="weightedPoints",
-        deprecated="weighted_points is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
     disposition: UrlScoreIndicatorDisposition
     level: UrlScoreIndicatorLevel | None = None
     """``malicious`` or ``suspicious`` when the rule matched, ``benign`` when it was measured
-    with no match. ``None`` when the rule was not measured or was unavailable, and on older
-    explanations and servers."""
-    suppressed_by: str | None = Field(
-        default=None,
-        alias="suppressedBy",
-        deprecated="suppressed_by is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
+    with no match. The type lists every level; the server sends only these three. ``None`` when
+    the rule was not measured or was unavailable, or when the explanation does not record it."""
     artifact_ids: list[str] | None = Field(default=None, alias="artifactIds")
     """Artifact IDs of the downloaded files that the indicator is about. ``None`` on older
     explanations and servers."""
     checked_url: str | None = Field(default=None, alias="checkedUrl")
-    """The URL that the indicator checked. Set from explanation schema version 2."""
+    """The URL that the indicator checked. ``None`` when the explanation does not record it."""
     evidence_refs: list[UrlScoreEvidenceRef] = Field(default_factory=list, alias="evidenceRefs")
     evidence: list[UrlScoreEvidenceFact] | None = None
     """Facts that explain the indicator (8 or fewer). ``None`` on explanations written before
@@ -626,17 +603,17 @@ class UrlScoreReputationCredit(BaseModel):
 
     rule_id: str = Field(alias="ruleId")
     eligible: bool
-    nominal_points: float = Field(alias="nominalPoints")
+    nominal_score: float = Field(alias="nominalScore")
     reason: str
 
 
 class UrlScoreAggregation(BaseModel):
-    """How the indicator points add up to the URL threat score."""
+    """How the indicator scores add up to the URL threat score."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    high_points: float = Field(alias="highPoints")
-    heuristic_points: float = Field(alias="heuristicPoints")
+    high_score: float = Field(alias="highScore")
+    heuristic_score: float = Field(alias="heuristicScore")
     reputation_credits: list[UrlScoreReputationCredit] = Field(
         default_factory=list, alias="reputationCredits"
     )
@@ -647,11 +624,11 @@ class UrlScoreAggregation(BaseModel):
     rounding_adjustment: float = Field(alias="roundingAdjustment")
     impersonation_floor_adjustment: float = Field(alias="impersonationFloorAdjustment")
     band_adjustment: float | None = Field(default=None, alias="bandAdjustment")
-    """Points that moved the shown score into the band of the final verdict. ``None`` on
-    older explanations and servers."""
-    exempt_points: float | None = Field(default=None, alias="exemptPoints")
-    """Points that reputation credits never reduce, such as a high-confidence malicious
-    download. ``None`` on older explanations and servers."""
+    """Score that moved the shown score into the band of the final verdict. ``None`` when the
+    explanation does not record it."""
+    exempt_score: float | None = Field(default=None, alias="exemptScore")
+    """Score that reputation credits never reduce, such as a high-confidence malicious
+    download. ``None`` when the explanation does not record it."""
 
 
 class UrlScoreVerdictAdjustment(BaseModel):
@@ -673,28 +650,12 @@ class UrlScoreExplanation(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    schema_version: int | None = Field(
-        default=None,
-        alias="schemaVersion",
-        deprecated="schema_version is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    scoring_version: str | None = Field(
-        default=None,
-        alias="scoringVersion",
-        deprecated="scoring_version is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    job_id: str = Field(alias="jobId")
-    """``get_url_analysis_indicator_evidence()`` sends it to the evidence route."""
-    pass_: UrlScorePass | None = Field(
-        default=None,
-        alias="pass",
-        deprecated="pass_ is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release."""
-    # The evidence route compares this text exactly, so the SDK keeps the server text.
-    scored_at: str = Field(alias="scoredAt")
+    revision: str | None = None
+    """Revision of the explanation (32 hex characters).
+    ``get_url_analysis_indicator_evidence()`` sends it to the evidence route."""
+    scored_at: datetime | None = Field(default=None, alias="scoredAt")
+    """Time of the scoring pass. ``scored_at_text`` holds the text that the evidence route
+    needs."""
     browser_snapshot: UrlScoreBrowserSnapshot | None = Field(default=None, alias="browserSnapshot")
     threat_score: float = Field(alias="threatScore")
     verdict: UrlScoreVerdict
@@ -703,6 +664,26 @@ class UrlScoreExplanation(BaseModel):
     verdict_adjustments: list[UrlScoreVerdictAdjustment] = Field(
         default_factory=list, alias="verdictAdjustments"
     )
+    _scored_at_text: str | None = PrivateAttr(default=None)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _keep_scored_at_text(
+        cls, data: Any, handler: ModelWrapValidatorHandler[UrlScoreExplanation]
+    ) -> UrlScoreExplanation:
+        explanation = handler(data)
+        if isinstance(data, Mapping):
+            text = data.get("scoredAt", data.get("scored_at"))
+            if isinstance(text, str):
+                explanation._scored_at_text = text
+        return explanation
+
+    @property
+    def scored_at_text(self) -> str | None:
+        """``scoredAt`` exactly as the server sent it, or ``None``. The evidence route compares
+        this text character by character, so ``get_url_analysis_indicator_evidence()`` sends
+        it unchanged."""
+        return self._scored_at_text
 
 
 class UrlAnalysisIndicators(BaseModel):
@@ -736,13 +717,31 @@ class UrlAnalysisBrowserSection(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     section: UrlAnalysisBrowserSectionName | str
-    job_id: str | None = Field(
-        default=None,
-        alias="jobId",
-        deprecated="job_id is removed from the API in its next release. Read revision.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``revision``."""
-    revision: str
-    updated_at: int | None = Field(default=None, alias="updatedAt")
+    manifest_hash: str = Field(alias="manifestHash")
+    """SHA-256 hash of the browser snapshot manifest. It changes when the snapshot changes.
+    ``UrlScoreBrowserSnapshot.manifest_hash`` has the same value when the score used this
+    snapshot."""
+    updated_at: datetime | None = Field(default=None, alias="updatedAt")
     # Free-form: the section data follows the report page and can add fields.
     data: dict[str, Any] = Field(default_factory=dict)
+
+
+class SimilarUrlAnalysis(BaseModel):
+    """A page of another URL analysis with the same page fingerprints.
+
+    Only the reports that the caller can open are listed and counted.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    submission_uuid: str | None = Field(default=None, alias="submissionUuid")
+    host: str | None = None
+    level: ThreatLevel | str | None = None
+    """Current level of the similar report."""
+    scored_at: datetime | None = Field(default=None, alias="scoredAt")
+    """Time of the last score of the similar report."""
+    matched_dimensions: list[SimilarUrlDimension] = Field(
+        default_factory=list, alias="matchedDimensions"
+    )
+    """The fingerprint dimensions that match: ``dom``, ``phash``, ``favicon``, ``title``,
+    ``form``, ``js`` or ``kit``."""

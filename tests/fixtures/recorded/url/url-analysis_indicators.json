@@ -2,13 +2,9 @@
  "state": "available",
  "unavailableReason": null,
  "snapshot": {
-  "schemaVersion": 2,
-  "scoringVersion": "url-scoring-trace-v2",
-  "jobId": "65f0aa000000000000000013",
-  "pass": "final",
+  "revision": "40d5f66bc700c9998aa4e201d3a36e41",
   "scoredAt": "2026-11-18T15:26:00.117Z",
   "browserSnapshot": {
-   "jobId": "65f0aa000000000000000013",
    "manifestHash": "3333333333333333333333333333333333333333333333333333333333333333"
   },
   "threatScore": 0,
@@ -16,17 +12,13 @@
   "indicators": [
    {
     "id": "4444444444444444444444444444444444444444444444444444444444444444",
-    "ruleId": "threatfox_url",
     "source": "threatfox_url",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "high",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": "benign",
@@ -34,17 +26,13 @@
    },
    {
     "id": "5555555555555555555555555555555555555555555555555555555555555555",
-    "ruleId": "threatfox_domain",
     "source": "threatfox_domain",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "high",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": "benign",
@@ -52,17 +40,13 @@
    },
    {
     "id": "6666666666666666666666666666666666666666666666666666666666666666",
-    "ruleId": "virustotal",
     "source": "virustotal",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "not_measured",
     "confidence": "high",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "not_measured",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": null,
@@ -70,17 +54,13 @@
    },
    {
     "id": "7777777777777777777777777777777777777777777777777777777777777777",
-    "ruleId": "ctx",
     "source": "ctx",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "high",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": "benign",
@@ -88,17 +68,13 @@
    },
    {
     "id": "8888888888888888888888888888888888888888888888888888888888888888",
-    "ruleId": "blacklist",
     "source": "blacklist",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "high",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": "benign",
@@ -106,17 +82,13 @@
    },
    {
     "id": "9999999999999999999999999999999999999999999999999999999999999999",
-    "ruleId": "cert_anomaly",
     "source": "cert_anomaly",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "heuristic",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [
      {
       "kind": "report",
@@ -130,17 +102,13 @@
    },
    {
     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "ruleId": "redirect_risk",
     "source": "redirect_risk",
     "family": "redacted",
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "heuristic",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [],
     "checkedUrl": null,
     "level": "benign",
@@ -157,17 +125,13 @@
    },
    {
     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "ruleId": "wallet_drainer",
     "source": "wallet_drainer",
     "family": "redacted",
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "heuristic",
-    "originalRuleScore": 0,
-    "weightedPoints": 0,
     "disposition": "no_match",
-    "suppressedBy": null,
     "evidenceRefs": [
      {
       "kind": "finding",
@@ -196,37 +160,37 @@
    }
   ],
   "aggregation": {
-   "highPoints": 0,
-   "heuristicPoints": 0,
+   "highScore": 0,
+   "heuristicScore": 0,
    "reputationCredits": [
     {
      "ruleId": "allowlist",
      "eligible": true,
-     "nominalPoints": 30,
+     "nominalScore": 30,
      "reason": "redacted"
     },
     {
      "ruleId": "domain_age_over_1y",
      "eligible": true,
-     "nominalPoints": 10,
+     "nominalScore": 10,
      "reason": "redacted"
     },
     {
      "ruleId": "domain_age_over_5y",
      "eligible": true,
-     "nominalPoints": 10,
+     "nominalScore": 10,
      "reason": "redacted"
     },
     {
      "ruleId": "trusted_certificate",
      "eligible": true,
-     "nominalPoints": 5,
+     "nominalScore": 5,
      "reason": "redacted"
     },
     {
      "ruleId": "phishing_families_clean",
      "eligible": false,
-     "nominalPoints": 10,
+     "nominalScore": 10,
      "reason": "redacted"
     }
    ],
@@ -236,7 +200,7 @@
    "scoreAfterClamp": 0,
    "roundingAdjustment": 0,
    "impersonationFloorAdjustment": 0,
-   "exemptPoints": 0,
+   "exemptScore": 0,
    "bandAdjustment": 0
   },
   "verdictAdjustments": []

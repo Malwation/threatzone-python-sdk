@@ -19,7 +19,6 @@ from __future__ import annotations
 import os
 import sys
 import time
-from datetime import datetime, timezone
 
 from threatzone import ThreatZone
 from threatzone.types import DynamicSession
@@ -44,8 +43,7 @@ def main(
         return session
 
     if session.expires_at is not None:
-        ends = datetime.fromtimestamp(session.expires_at / 1000, tz=timezone.utc)
-        print(f"Live view is up until {ends.isoformat()}.")
+        print(f"Live view is up until {session.expires_at.isoformat()}.")
     if session.link is None:
         print("Only the submitter and the workspace admins get the link.")
     else:

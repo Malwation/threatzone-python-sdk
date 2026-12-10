@@ -1,24 +1,27 @@
-[
- {
-  "id": "65f0aa000000000000000003",
-  "host": "redacted",
-  "type": "A",
-  "status": "NOERROR",
-  "statusText": "NOERROR",
-  "records": [
-   "192.0.2.1",
-   "192.0.2.2",
-   "192.0.2.3",
-   "192.0.2.4",
-   "192.0.2.5"
-  ],
-  "answered": true,
-  "timeshift": 4140,
-  "timeshiftSeconds": 4.14,
-  "sourceScope": "submission_ip_scoped",
-  "attribution": "sensor_only",
-  "attributionReason": null,
-  "processId": null,
-  "processImage": null
- }
-]
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000003",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.1",
+    "192.0.2.2",
+    "192.0.2.3",
+    "192.0.2.4",
+    "192.0.2.5"
+   ],
+   "answered": true,
+   "timeshiftSeconds": 4.14,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  }
+ ],
+ "total": 1,
+ "page": 1,
+ "pageSize": 1,
+ "next": null
+}

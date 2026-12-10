@@ -5,15 +5,18 @@ Mirrors the `killchain.response.dto.ts` DTO in the Threat.Zone Public API.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .indicators import ArtifactAnalysisStatus
-from .processes import ProcessEvents, ProcessNetwork, ProcessOrigin
+from .processes import ProcessEvents, ProcessMethod, ProcessNetwork, ProcessOrigin, ProcessRef
 
-KillchainPathAuthority = Literal["literal", "verified_volume_map", "unverified"] | str
-"""Source of the ``path`` of a dropped file. A newer server can send another value."""
+KillchainAnalysisStatus = (
+    Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped", "not_applicable"] | str
+)
+"""Analysis state of a kill chain file. ``not_applicable`` means no stored artifact exists, so
+no analysis can run. A newer server can send another value."""
 
 KillchainFileRetention = (
     Literal["retained", "observed_only", "invalid_ref", "unavailable", "ambiguous", "withheld"]
@@ -39,107 +42,76 @@ class KillchainProcess(BaseModel):
     origin: ProcessOrigin | None = None
     """Who started the process. ``None`` on reports that do not record it."""
     ppid: int
-    tid: int | None = Field(
-        default=None,
-        deprecated="tid is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release. ``None`` when the report does not
-    record an integer value."""
-    process_name: str | None = Field(default=None, alias="processName")
+    name: str | None = None
+    """Process name. The same value as ``Process.name``."""
     image: str | None = None
     """Full path of the process image."""
     cmd: str | None = None
-    method: str | None = None
-    """Method that created the process (for example ``NtCreateUserProcess``)."""
-    work_dir: str | None = Field(default=None, alias="workDir")
-    """Working directory at process start. The same value as ``Process.cwd``."""
-    timestamp: float | None = None
-    """Process start time in unix seconds. The value can have a fraction. ``None`` when the
-    sandbox did not record it."""
-    exit_timestamp: float | None = Field(default=None, alias="exitTimestamp")
-    """Process exit time in unix seconds. ``None`` when the process did not exit during the
-    analysis or the sandbox did not record it."""
+    method: ProcessMethod | None = None
+    """How the process came into the process tree. ``None`` when the sandbox did not record
+    it."""
+    cwd: str | None = None
+    """Working directory at process start. The same value as ``Process.cwd``. ``None`` when the
+    sandbox did not capture it."""
+    started_at: datetime | None = Field(default=None, alias="startedAt")
+    """Process start time (UTC). ``None`` when the sandbox did not record it."""
+    exited_at: datetime | None = Field(default=None, alias="exitedAt")
+    """Process exit time (UTC). ``None`` when the process did not exit during the analysis or
+    the sandbox did not record it."""
     events: ProcessEvents
     network: ProcessNetwork
 
 
-class KillchainMemoryDump(BaseModel):
-    """A stored file on the kill chain: a memory dump, or the base of a dropped file."""
+class KillchainDumpFile(BaseModel):
+    """A memory dump file on the kill chain."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    file_name: str | None = Field(default=None, alias="fileName")
+    """Name of the stored dump file, for example
+    ``4712_wannaCry.exe_0x7548e000-0x7548f000.bin``. It is not a path in the analysis
+    machine. ``None`` when the sandbox did not record a name."""
+    sha256: str | None = None
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """File size in bytes."""
+    dumped_at: datetime | None = Field(default=None, alias="dumpedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
+    stored artifact of the current analysis exists for this dump."""
+    analysis_status: KillchainAnalysisStatus | None = Field(default=None, alias="analysisStatus")
+    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``not_applicable`` when
+    ``artifact_id`` is ``None``."""
+    analysis_reason: str | None = Field(default=None, alias="analysisReason")
+    """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
+
+
+class KillchainDroppedFile(BaseModel):
+    """A file that a process wrote during the analysis."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     path: str
     """Path of the file in the analysis machine."""
     sha256: str | None = None
-    file_size: int | None = Field(default=None, alias="fileSize")
-    timestamp: float | None = None
-    """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
+    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    """Size of the stored file in bytes."""
+    dropped_at: datetime | None = Field(default=None, alias="droppedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
     """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
     stored artifact of the current analysis exists for this file."""
-    analysis_status: ArtifactAnalysisStatus | None = Field(default=None, alias="analysisStatus")
-    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``None`` when
+    analysis_status: KillchainAnalysisStatus | None = Field(default=None, alias="analysisStatus")
+    """Analysis state of the stored artifact, as in ``get_artifacts()``. ``not_applicable`` when
     ``artifact_id`` is ``None``."""
     analysis_reason: str | None = Field(default=None, alias="analysisReason")
     """Error code for the analysis state, as in ``get_artifacts()``. Never free text."""
-
-
-class KillchainDroppedFile(KillchainMemoryDump):
-    """A file that a process wrote during the analysis."""
-
-    raw_path: str | None = Field(
-        default=None,
-        alias="rawPath",
-        deprecated="raw_path is removed from the API in its next release. Read path.",
-    )
-    """Deprecated: removed from the API in its next release. Read ``path``."""
-    path_authority: KillchainPathAuthority | None = Field(
-        default=None,
-        alias="pathAuthority",
-        deprecated=(
-            "path_authority is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    path_authority_reason: str | None = Field(
-        default=None,
-        alias="pathAuthorityReason",
-        deprecated=(
-            "path_authority_reason is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    source_actor_bound: bool | None = Field(
-        default=None,
-        alias="sourceActorBound",
-        deprecated=(
-            "source_actor_bound is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
-    capture_closed: bool | None = Field(
-        default=None,
-        alias="captureClosed",
-        deprecated=(
-            "capture_closed is removed from the API in its next release. "
-            "Read retention and retention_detail."
-        ),
-    )
-    """Deprecated: removed from the API in its next release. Read ``retention`` and
-    ``retention_detail``."""
     retention: KillchainFileRetention | None = None
     """Retention state of the file bytes. ``None`` on V1 reports."""
     retention_detail: str | None = Field(default=None, alias="retentionDetail")
-    guest_size: int | None = Field(default=None, alias="guestSize")
-    """Size of the file in the analysis machine when the sandbox kept only part of it or none
-    of it; ``sha256`` is then ``None``. ``None`` for every other file and on older
-    servers."""
+    guest_size_bytes: int | None = Field(default=None, alias="guestSizeBytes")
+    """Size of the file in bytes in the analysis machine when the sandbox kept only part of it
+    or none of it; ``sha256`` is then ``None``. ``None`` for every other file."""
     pid_gen: int | None = Field(default=None, alias="pidGen")
     """Incarnation number of the writing process. ``None`` on V1 reports."""
     event_seq: int | None = Field(default=None, alias="eventSeq")
@@ -151,10 +123,8 @@ class KillchainDroppedFileGroup(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    pid: int
-    pid_gen: int | None = Field(default=None, alias="pidGen")
-    process_name: str = Field(alias="processName")
-    executable_path: str = Field(alias="executablePath")
+    process: ProcessRef
+    """The process that wrote the files."""
     files: list[KillchainDroppedFile]
 
 
@@ -167,7 +137,12 @@ class KillchainMemoryRegion(BaseModel):
     """Start address of the region (hex)."""
     offset_end: str = Field(alias="offsetEnd")
     """End address of the region (hex)."""
-    dumps: list[KillchainMemoryDump]
+    protection: str | None = None
+    """Memory protection of the region. ``None`` when the sandbox did not record it."""
+    region_detail: str | None = Field(default=None, alias="regionDetail")
+    """Detail of the region as the sandbox reports it. ``None`` when the sandbox did not record
+    it."""
+    dumps: list[KillchainDumpFile]
 
 
 class KillchainMemoryDumpGroup(BaseModel):
@@ -175,19 +150,9 @@ class KillchainMemoryDumpGroup(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    pid: int
-    process_name: str = Field(alias="processName")
-    executable_path: str = Field(alias="executablePath")
+    process: ProcessRef
+    """The process that the memory came from."""
     regions: list[KillchainMemoryRegion]
-
-
-class KillchainCoverageCount(BaseModel):
-    """One named count of the dropped-file inventory."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    name: str
-    value: int
 
 
 class KillchainInventoryCoverage(BaseModel):
@@ -201,12 +166,6 @@ class KillchainInventoryCoverage(BaseModel):
     source_error: KillchainInventorySourceError | None = Field(default=None, alias="sourceError")
     """One analyst sentence on why the file capture source is not available, or ``None`` when no
     cause is recorded. Free text, not a code."""
-    counts: list[KillchainCoverageCount] = Field(
-        default_factory=list,
-        deprecated="counts is removed from the API in its next release.",
-    )
-    """Deprecated: removed from the API in its next release. Inventory counts, sorted by
-    name."""
     unretained_rows_omitted: int | None = Field(default=None, alias="unretainedRowsOmitted")
     """Unretained observations the worker did not store because of the row limit."""
 
@@ -216,7 +175,7 @@ class Killchain(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    dump_collector_active: bool = Field(alias="dumpCollectorActive")
+    dump_collector_enabled: bool = Field(alias="dumpCollectorEnabled")
     """True when the memory dump collector ran. When it is false, an empty ``mem_dumps`` does
     not tell that no dump was possible."""
     artifact_inventory_coverage: KillchainInventoryCoverage | None = Field(

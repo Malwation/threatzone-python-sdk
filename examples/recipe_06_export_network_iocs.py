@@ -32,18 +32,19 @@ def main(client: ThreatZone, submission_uuid: str) -> dict[str, list[str]]:
     ips: list[str] = []
     urls: list[str] = []
 
-    for dns in client.get_dns_queries(submission_uuid):
+    for dns in client.iter_dns_queries(submission_uuid):
         if dns.host and dns.host not in domains:
             domains.append(dns.host)
 
-    for http in client.get_http_requests(submission_uuid):
+    for http in client.iter_http_requests(submission_uuid):
         if http.host and http.host not in domains:
             domains.append(http.host)
         if http.ip and http.ip not in ips:
             ips.append(http.ip)
-        urls.append(f"http://{http.host}:{http.port}")
+        if http.host is not None and http.port is not None:
+            urls.append(f"http://{http.host}:{http.port}")
 
-    for conn in client.get_tcp_connections(submission_uuid):
+    for conn in client.iter_tcp_connections(submission_uuid):
         if conn.destination_ip and conn.destination_ip not in ips:
             ips.append(conn.destination_ip)
 

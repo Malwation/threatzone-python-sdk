@@ -8,6 +8,10 @@
       "longDescription": null,
       "type": "select",
       "default": 120,
+      "defaults": {
+        "w10_x64": 120,
+        "w11_x64": 120
+      },
       "active": true,
       "accessible": true,
       "options": [
@@ -46,12 +50,17 @@
       "longDescription": null,
       "type": "boolean",
       "default": true,
+      "defaults": {
+        "w10_x64": true,
+        "w11_x64": true
+      },
       "active": true,
-      "accessible": true
+      "accessible": true,
+      "options": []
     }
   ],
   "static": [],
   "cdr": [],
-  "url": [],
+  "url_analysis": [],
   "open_in_browser": []
 }

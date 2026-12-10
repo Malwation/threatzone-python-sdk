@@ -38,7 +38,7 @@ def _submit(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
             lambda client, uuid: client.get_behaviour_matches(uuid, "dropped.exe"), id="match"
         ),
         pytest.param(
-            lambda client, uuid: client.search_syscalls(uuid, query="NtReadFile"),
+            lambda client, uuid: client.search_syscalls(uuid, search="NtReadFile"),
             id="syscall-search",
         ),
         pytest.param(lambda client, uuid: client.get_network_endpoints(uuid), id="endpoints"),
@@ -75,7 +75,7 @@ def test_rate_limit_spares_the_light_routes(
     assert sync_client.get_indicators(uuid).total > 0
     fake_api.reset()
     uuid = _submit(fake_api, sync_client)
-    assert sync_client.get_behaviour_summary(uuid).total_count == 2
+    assert sync_client.get_behaviour_summary(uuid).total == 2
 
 
 def test_rate_limit_comes_after_the_access_and_permission_checks(

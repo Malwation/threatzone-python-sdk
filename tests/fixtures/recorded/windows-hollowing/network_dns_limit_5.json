@@ -1,55 +1,70 @@
-[
- {
-  "id": "65f0aa000000000000000019",
-  "host": "redacted",
-  "type": "-",
-  "status": "TIMEOUT",
-  "statusText": "-",
-  "records": [],
-  "answered": false,
-  "timeshift": 83760,
-  "timeshiftSeconds": 83.76,
-  "sourceScope": "submission_ip_scoped",
-  "attribution": "sample_child",
-  "attributionReason": "redacted",
-  "processId": 1624,
-  "processImage": "redacted"
- },
- {
-  "id": "65f0aa000000000000000020",
-  "host": "redacted",
-  "type": "A",
-  "status": "NOERROR",
-  "statusText": "NOERROR",
-  "records": [
-   "192.0.2.1",
-   "192.0.2.3"
-  ],
-  "answered": true,
-  "timeshift": 86870,
-  "timeshiftSeconds": 86.87,
-  "sourceScope": "submission_ip_scoped",
-  "attribution": "sample_child",
-  "attributionReason": "redacted",
-  "processId": 1624,
-  "processImage": "redacted"
- },
- {
-  "id": "65f0aa000000000000000021",
-  "host": "redacted",
-  "type": "A",
-  "status": "NOERROR",
-  "statusText": "NOERROR",
-  "records": [
-   "192.0.2.2"
-  ],
-  "answered": true,
-  "timeshift": 90210,
-  "timeshiftSeconds": 90.21,
-  "sourceScope": "submission_ip_scoped",
-  "attribution": "sample_child",
-  "attributionReason": "redacted",
-  "processId": 1624,
-  "processImage": "redacted"
- }
-]
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000019",
+   "host": "redacted",
+   "type": null,
+   "rcode": "TIMEOUT",
+   "records": [],
+   "answered": false,
+   "timeshiftSeconds": 83.76,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "id": "65f0aa000000000000000020",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.1",
+    "192.0.2.3"
+   ],
+   "answered": true,
+   "timeshiftSeconds": 86.87,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "id": "65f0aa000000000000000021",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.2"
+   ],
+   "answered": true,
+   "timeshiftSeconds": 90.21,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1624,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  }
+ ],
+ "total": 3,
+ "page": 1,
+ "pageSize": 3,
+ "next": null
+}

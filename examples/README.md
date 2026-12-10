@@ -10,10 +10,8 @@ export PUBLIC_API_BASE_URL="https://app.threat.zone/public-api"  # optional; def
 python examples/recipe_01_submit_and_wait.py
 ```
 
-For on-prem:
-```bash
-export PUBLIC_API_BASE_URL="https://threatzone.your-company.internal/public-api"
-```
+For on-prem, point `PUBLIC_API_BASE_URL` at your own server. The path must end with
+`/public-api`.
 
 ## Running in CI
 
@@ -37,4 +35,8 @@ CI fails.
 | 10 | `recipe_10_async_client.py` | Use AsyncThreatZone with asyncio |
 | 11 | `recipe_11_daily_summary.py` | Aggregate submission counts for a dashboard |
 | 12 | `recipe_12_mitre_cross_reference.py` | Cross-reference indicators with MITRE techniques |
+| 13 | `recipe_13_dynamic_mimetype_check.py` | Keep the submitted filename and read back the stored name |
+| 14 | `recipe_14_auto_select_environment.py` | Let the server pick the sandbox environment |
+| 15 | `recipe_15_analyze_downloaded_files.py` | Send the files that a URL downloaded to the sandbox |
+| 16 | `recipe_16_fetch_file_from_url.py` | Let the platform fetch a file from a URL and save it |
 | 17 | `recipe_17_live_sandbox_view.py` | Wait for the live sandbox view of a running file submission |

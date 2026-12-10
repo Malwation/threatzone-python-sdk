@@ -20,6 +20,7 @@ from threatzone import (
     ServiceUnavailableError,
     SubmissionInProgressError,
     ThreatZone,
+    ThreatZoneError,
     TimeoutError,
 )
 from threatzone import _client as client_module
@@ -105,10 +106,8 @@ _ME = {
     },
     "plan": {
         "planName": "P",
-        "startTime": "1 January 2026",
-        "endTime": "Unlimited",
         "subsTime": "infinite",
-        "fileLimits": {"extensions": [], "fileSize": "1.00 GB"},
+        "fileLimits": {"extensions": [], "sizeBytes": 1073741824},
         "submissionLimits": {"apiLimit": 10, "dailyLimit": 10, "concurrentLimit": 1},
     },
     "modules": [],
@@ -168,22 +167,10 @@ class TestIdempotentRetries:
         assert len(seen) == 1
         assert sleeps == []
 
-    @pytest.mark.filterwarnings(
-        "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-    )
     def test_put_is_retried(self, sleeps: list[float]) -> None:
-        annotations = {
-            "submissionUuid": UUID,
-            "pins": [],
-            "note": {
-                "text": "x",
-                "updatedBy": "analyst@example.com",
-                "updatedAt": "2026-10-19T10:30:00.000Z",
-            },
-        }
-        handler, seen = _sequence(_busy(503, "1"), _json(200, annotations))
+        handler, seen = _sequence(_busy(503, "1"), _json(200, {}))
         with _sync(handler) as client:
-            assert client.set_note(UUID, "x").note is not None
+            client._http.put(f"/submissions/{UUID}/note", json={"text": "x"})
         assert len(seen) == 2
         assert sleeps == [1.0]
 
@@ -226,7 +213,7 @@ class TestNonIdempotentRequests:
             "statusCode": 503,
             "message": "The quota cannot be checked.",
             "code": "QUOTA_UNAVAILABLE",
-            "retryAfter": 5,
+            "details": {"retryAfterSeconds": 5},
         }
         handler, seen = _sequence(_json(503, body, {"Retry-After": "5"}), _json(200, _CREATED))
         with _sync(handler) as client, pytest.raises(ServiceUnavailableError):
@@ -293,8 +280,12 @@ def _tcp(idx: int) -> dict[str, Any]:
         "destinationPort": 443,
         "packets": {"sent": 1, "received": 1, "empty": False},
         "connectOutcome": "established",
-        "timeshift": 1.5,
+        "timeshiftSeconds": 1.5,
     }
+
+
+def _page(items: list[Any], total: int, next_link: str | None = None) -> dict[str, Any]:
+    return {"items": items, "total": total, "page": 1, "pageSize": len(items), "next": next_link}
 
 
 def _envelope_handler() -> tuple[Handler, list[httpx.Request]]:
@@ -303,103 +294,88 @@ def _envelope_handler() -> tuple[Handler, list[httpx.Request]]:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         path = request.url.path.removeprefix("/public-api")
-        envelope = request.url.params.get("envelope") == "1"
         if path.endswith("/network/tcp"):
-            items = [_tcp(1), _tcp(2)]
-            if envelope:
-                return _json(
-                    200,
-                    {
-                        "items": items,
-                        "total": 7,
-                        "page": 1,
-                        "pageSize": 2,
-                        "next": f"/public-api/submissions/{UUID}/network/tcp?skip=2&limit=2&envelope=1",
-                    },
-                )
-            return _json(200, items, {"X-Total-Count": "7", "Deprecation": "@1792368000"})
+            next_link = f"/public-api/submissions/{UUID}/network/tcp?pageSize=2&skip=2"
+            return _json(200, _page([_tcp(1), _tcp(2)], 7, next_link))
         if path == "/config/environments":
-            items = [
-                {
-                    "key": "w10_x64",
-                    "name": "Windows 10 x64",
-                    "platform": "windows",
-                    "default": True,
-                    "active": True,
-                    "accessible": True,
-                }
-            ]
-            if envelope:
-                return _json(
-                    200, {"items": items, "total": 1, "page": 1, "pageSize": 1, "next": None}
-                )
-            return _json(200, items)
+            environment = {
+                "key": "w10_x64",
+                "name": "Windows 10 x64",
+                "platform": "windows",
+                "default": True,
+                "active": True,
+                "accessible": True,
+            }
+            return _json(200, _page([environment], 1))
+        if path == "/config/metafields/sandbox":
+            return _json(200, [])
         if path.startswith("/submissions/search/sha256/"):
-            return _json(200, [], {"X-Total-Count": "35"})
+            return _json(200, _page([], 35))
         return _json(404, {"statusCode": 404, "message": "x", "code": "NOT_FOUND"})
 
     return handler, seen
 
 
 class TestListEnvelope:
-    def test_off_by_default(self) -> None:
+    def test_reads_the_envelope_without_a_parameter(self) -> None:
         handler, seen = _envelope_handler()
         with _sync(handler) as client:
-            rows = client.get_tcp_connections(UUID, limit=2)
+            page = client.get_tcp_connections(UUID, page_size=2)
         assert "envelope" not in seen[0].url.params
-        assert rows.total_count == 7
-        assert [row.connect_outcome for row in rows] == ["established", "established"]
+        assert seen[0].url.params.get("pageSize") == "2"
+        assert (page.total, page.page_size) == (7, 2)
+        assert page.next == f"/public-api/submissions/{UUID}/network/tcp?pageSize=2&skip=2"
+        assert [row.connect_outcome for row in page.items] == ["established", "established"]
 
-    def test_opt_in_sends_envelope_and_unwraps(self) -> None:
-        handler, seen = _envelope_handler()
-        with _sync(handler, list_envelope=True) as client:
-            rows = client.get_tcp_connections(UUID, limit=2)
+    def test_row_lists_return_the_rows(self) -> None:
+        handler, _ = _envelope_handler()
+        with _sync(handler) as client:
             environments = client.get_environments()
-        assert [request.url.params.get("envelope") for request in seen] == ["1", "1"]
-        assert rows.total_count == 7
-        assert len(rows) == 2
         assert environments[0].name == "Windows 10 x64"
 
-    def test_envelope_not_sent_to_detail_routes(self) -> None:
-        handler, seen = _envelope_handler()
-        with _sync(handler, list_envelope=True) as client, pytest.raises(NotFoundError):
-            client.get_submission(UUID)
-        assert "envelope" not in seen[0].url.params
+    def test_a_flat_array_raises(self) -> None:
+        handler, _ = _envelope_handler()
+        with (
+            _sync(handler) as client,
+            pytest.raises(ThreatZoneError, match="Expected a list envelope"),
+        ):
+            client.get_metafields("sandbox")
 
-    async def test_async_opt_in(self) -> None:
+    def test_detail_routes_get_no_page_parameters(self) -> None:
         handler, seen = _envelope_handler()
-        async with _async(handler, list_envelope=True) as client:
-            rows = await client.get_tcp_connections(UUID, limit=2)
-        assert seen[0].url.params.get("envelope") == "1"
-        assert rows.total_count == 7
+        with _sync(handler) as client, pytest.raises(NotFoundError):
+            client.get_submission(UUID)
+        assert dict(seen[0].url.params) == {}
+
+    async def test_async_reads_the_envelope(self) -> None:
+        handler, seen = _envelope_handler()
+        async with _async(handler) as client:
+            page = await client.get_tcp_connections(UUID, page_size=2)
+        assert "envelope" not in seen[0].url.params
+        assert page.total == 7
 
     def test_paged_models_read_page_size_and_next(self) -> None:
         body = {
             "items": [],
             "total": 120,
             "page": 1,
-            "limit": 50,
-            "totalPages": 3,
             "pageSize": 50,
-            "next": "/public-api/submissions?page=2&limit=50&envelope=1",
+            "next": "/public-api/submissions?pageSize=50&page=2",
         }
 
         def handler(_: httpx.Request) -> httpx.Response:
             return _json(200, body)
 
-        with _sync(handler, list_envelope=True) as client:
-            page = client.list_submissions(limit=50)
-        assert (page.page_size, page.next) == (
-            50,
-            "/public-api/submissions?page=2&limit=50&envelope=1",
-        )
+        with _sync(handler) as client:
+            page = client.list_submissions(page_size=50)
+        assert (page.page_size, page.next) == (50, "/public-api/submissions?pageSize=50&page=2")
 
     def test_sha256_search_total(self) -> None:
         handler, _ = _envelope_handler()
         with _sync(handler) as client:
             result = client.search_by_sha256("a" * 64)
-        assert result == []
-        assert result.total_count == 35
+        assert result.items == []
+        assert result.total == 35
 
 
 class TestExfilAttribution:
@@ -408,7 +384,7 @@ class TestExfilAttribution:
 
         def handler(request: httpx.Request) -> httpx.Response:
             seen.append(request)
-            return _json(200, [], {"X-Total-Count": "0"})
+            return _json(200, _page([], 0))
 
         with _sync(handler) as client:
             client.get_network_exfil_requests(UUID, attribution=["sample", "sample_child"])
@@ -446,10 +422,17 @@ class TestSubmissionIdempotencyKey:
             client.create_sandbox_submission(b"MZ", idempotency_key="order-42")
         assert seen[0].headers["Idempotency-Key"] == "order-42"
 
-    def test_other_posts_send_no_key(self) -> None:
-        handler, seen = _sequence(_json(200, _CREATED))
+    def test_url_submission_retry_reuses_the_key(self) -> None:
+        handler, seen = _sequence(httpx.ConnectError("refused"), _json(201, _CREATED))
         with _sync(handler) as client:
             client.create_url_submission("https://www.example.org/")
+        assert len(seen) == 2
+        assert seen[0].headers["Idempotency-Key"] == seen[1].headers["Idempotency-Key"]
+
+    def test_other_posts_send_no_key(self) -> None:
+        handler, seen = _sequence(_json(200, {"message": "URL report restart initiated"}))
+        with _sync(handler) as client:
+            client.restart_url_analysis("u1")
         assert "Idempotency-Key" not in seen[0].headers
 
     async def test_async_retry_reuses_the_key(self) -> None:

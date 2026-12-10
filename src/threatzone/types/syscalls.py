@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ListEnvelopeFields
+from .common import CursorEnvelopeFields, ListEnvelopeFields
 
 
 class SyscallsResponse(ListEnvelopeFields):
@@ -17,10 +17,6 @@ class SyscallsResponse(ListEnvelopeFields):
     model_config = ConfigDict(populate_by_name=True)
 
     items: list[str]
-    total: int
-    page: int | None = None
-    limit: int | None = None
-    total_pages: int | None = Field(default=None, alias="totalPages")
     first_line: int | None = Field(default=None, alias="firstLine")
     """1-based line number of ``items[0]``. ``items[i]`` is line ``first_line + i``, the same
     number as ``BehaviourEvent.syscall_line_number``. ``None`` when ``items`` is empty and on
@@ -39,16 +35,17 @@ class SyscallSearchLine(BaseModel):
     full line with ``get_syscalls()``."""
 
 
-class SyscallSearchResult(BaseModel):
-    """One page of syscall search hits and the scan position."""
+class SyscallSearchResult(CursorEnvelopeFields):
+    """One page of syscall search hits and the scan position, in the cursor list envelope.
+
+    ``total`` is always ``None``: the scan does not count the hits. ``next`` carries
+    ``afterLine``, ``page`` and ``pageSize``. It is ``None`` when the scan read the last line.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 
-    lines: list[SyscallSearchLine]
+    items: list[SyscallSearchLine]
     """The hits of this page, in line order."""
-    next_from_line: int | None = Field(default=None, alias="nextFromLine")
-    """Send this value as ``after_line`` to get the next page. ``None`` when the scan read the
-    last line of the log."""
     scanned_to: int = Field(alias="scannedTo")
     """The last line number that the scan read. When ``busy`` is ``True``, the value is
     ``after_line``."""
@@ -58,10 +55,10 @@ class SyscallSearchResult(BaseModel):
     """``True`` when the scan read the last line of the log."""
     truncated: bool
     """``True`` when the line limit or the time limit stopped the scan before it found
-    ``limit`` hits."""
+    ``page_size`` hits."""
     busy: bool
     """``True`` when the server runs too many searches and did not scan. Send the same request
-    again later."""
+    again later; ``next`` repeats it."""
     retry_after_seconds: float | None = Field(default=None, alias="retryAfterSeconds")
     """Seconds to wait before the same request when ``busy`` is ``True``. ``None`` on other
-    responses and on older servers."""
+    responses."""

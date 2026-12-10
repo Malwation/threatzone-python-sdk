@@ -10,31 +10,18 @@
    "author": "system",
    "type": "malicious",
    "value": "redacted",
-   "origin": "yara"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
-  },
-  {
-   "author": "system",
-   "type": "malicious",
-   "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "yara",
+    "dynamic"
+   ]
   },
   {
    "author": "system",
    "type": "suspicious",
    "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "dynamic"
+   ]
   }
  ],
  "reports": [
@@ -42,7 +29,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "malicious",
-   "duration": 223.7,
+   "durationSeconds": 223.7,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -50,50 +37,72 @@
    },
    "score": 100,
    "metafields": {
-    "Private Submission": "True",
-    "Dynamic MIMEType Check": "True",
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Work Path": "Desktop",
-    "HTTPS Inspection": "True",
-    "Internet Connection": "True",
-    "Fast Bootup": "True",
-    "Bypass Sleep Evasion": "False",
-    "Smart Tracing": "True",
-    "Dump Collector": "False",
-    "Trace Profile": "Heavy",
-    "Region": "redacted",
-    "Human Simulation": "False"
-   },
-   "metafieldValues": {
-    "private": true,
-    "dynamic_mimetype_check": true,
-    "ai_report": false,
-    "timeout": 180,
-    "work_path": "desktop",
-    "https_inspection": true,
-    "internet_connection": true,
-    "snapshot": true,
-    "sleep_evasion": false,
-    "smart_tracing": true,
-    "dump_collector": false,
-    "trace_profile": "65f0aa000000000000000031",
-    "region_preset": "",
-    "human_simulation": false
-   },
-   "executionDurationSeconds": 180
+    "private": {
+     "value": true,
+     "label": null
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "True"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "True"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "True"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "True"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "False"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "dump_collector": {
+     "value": false,
+     "label": "False"
+    },
+    "trace_profile": {
+     "value": "heavy",
+     "label": "Heavy"
+    },
+    "region_preset": {
+     "value": "",
+     "label": null
+    },
+    "human_simulation": {
+     "value": false,
+     "label": "False"
+    }
+   }
   },
   {
    "type": "static",
    "status": "completed",
    "level": "malicious",
-   "duration": 0.6,
+   "durationSeconds": 0.6,
    "format": "exe",
-   "operatingSystem": null,
    "score": 100,
-   "metafields": null,
-   "metafieldValues": null,
-   "executionDurationSeconds": null
+   "metafields": null
   }
  ],
  "overview": {
@@ -103,10 +112,9 @@
    "succeeded": 5,
    "failed": 0,
    "skipped": 0,
-   "finished": 5,
-   "completed": 5
+   "finished": 5
   },
-  "duration": 223.7
+  "durationSeconds": 223.7
  },
  "indicators": {
   "levels": {
@@ -125,7 +133,6 @@
  ],
  "createdAt": "2026-11-18T15:09:59.246Z",
  "updatedAt": "2026-11-18T15:15:02.021Z",
- "filename": "redacted",
  "hashes": {
   "md5": "11111111111111111111111111111111",
   "sha1": "2222222222222222222222222222222222222222",
@@ -133,12 +140,11 @@
  },
  "file": {
   "name": "redacted",
-  "size": 3592920,
-  "extension": "exe",
+  "sizeBytes": 3592920,
   "declaredExtension": "exe",
   "realExtension": "exe",
   "isMimetypeMismatched": false,
-  "mimetype": "redacted",
+  "mimeType": "redacted",
   "isMimetypeChecked": true,
   "entrypoint": null,
   "source": {
@@ -153,54 +159,58 @@
     "redacted",
     "redacted"
    ],
-   "lastReceivedAt": 1794957513757
+   "lastReceivedAt": "2026-11-17T23:18:33.757Z"
   }
  },
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Malicious",
+  "level": "Malicious",
   "score": 100,
   "cap": 100,
   "contributors": [
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000002",
     "title": "redacted",
-    "points": 100,
+    "score": 100,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000003",
     "title": "redacted",
-    "points": 83,
+    "score": 83,
     "level": "malicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 100,
+    "score": 100,
     "level": "malicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 100,
+    "score": 100,
     "level": "malicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000004",
     "title": "redacted",
-    "points": 70,
+    "score": 70,
     "level": "malicious"
    }
-  ],
-  "whatWouldChange": [
-   "redacted"
   ]
  },
- "finalized": true
+ "finalized": true,
+ "finalizedAt": "2026-11-18T15:15:02.021Z",
+ "lifecycle": "done",
+ "levelReasons": [],
+ "families": [
+  {
+   "name": "redacted",
+   "source": "yara",
+   "artifacts": [],
+   "rules": []
+  }
+ ],
+ "configExtracted": false,
+ "configCount": 0
 }

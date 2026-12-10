@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import httpx
 
+    from .types.errors import ErrorLimit
+
 
 class ThreatZoneError(Exception):
     """Base exception for all Threat.Zone Python SDK errors.
 
     Attributes:
-        idempotency_key: The ``Idempotency-Key`` that the failed file submission sent, or
+        idempotency_key: The ``Idempotency-Key`` that the failed create request sent, or
             ``None`` for any other call. Pass it as ``idempotency_key=`` to send the same
             submission again: if the first request succeeded, the server returns its
             submission instead of creating a second one.
@@ -68,25 +70,79 @@ class PaymentRequiredError(APIError):
 class PermissionDeniedError(APIError):
     """Raised when access is denied (HTTP 403).
 
-    ``code`` is ``FORBIDDEN`` for a missing plan permission or module,
-    ``PLAN_API_ACCESS_DENIED`` when the plan has no API access (a retry does not help),
-    or ``LICENSE_INVALID``.
+    ``code`` is ``FORBIDDEN`` when the workspace has no access to the module or the caller
+    does not own the submission, ``PLAN_API_ACCESS_DENIED`` when the plan has no API access
+    (a retry does not help), or ``LICENSE_INVALID``. A missing plan permission raises the
+    subclass ``PlanFeatureNotAllowedError`` (``PLAN_FEATURE_NOT_ALLOWED``).
     """
 
 
+class PlanFeatureNotAllowedError(PermissionDeniedError):
+    """Raised when the plan does not include a requested feature (HTTP 403,
+    ``PLAN_FEATURE_NOT_ALLOWED``).
+
+    Attributes:
+        feature: The feature that the plan lacks (``details.feature``), or ``None`` when the
+            server does not send it.
+        field: The request field that asked for the feature (``details.field``), for example
+            ``private`` or ``metafields.timeout``. ``None`` when a plan permission of the route
+            is missing.
+    """
+
+    @property
+    def feature(self) -> str | None:
+        value = _details(self.body).get("feature")
+        return value if isinstance(value, str) else None
+
+    @property
+    def field(self) -> str | None:
+        value = _details(self.body).get("field")
+        return value if isinstance(value, str) else None
+
+
 class NotFoundError(APIError):
-    """Raised when the requested resource is not found (HTTP 404)."""
+    """Raised when the requested resource is not found (HTTP 404).
+
+    Attributes:
+        field: The request field that named the missing resource (``details.field``), for
+            example ``parts`` on ``download_archive()``. ``None`` when the server does not send
+            it.
+        missing: The requested values that do not exist (``details.missing``), for example the
+            archive parts that the run did not store. Empty when the server does not send it.
+    """
+
+    @property
+    def field(self) -> str | None:
+        value = _details(self.body).get("field")
+        return value if isinstance(value, str) else None
+
+    @property
+    def missing(self) -> list[str]:
+        value = _details(self.body).get("missing")
+        if not isinstance(value, list):
+            return []
+        return [item for item in value if isinstance(item, str)]
 
 
 class BadRequestError(APIError):
-    """Raised when the request is invalid (HTTP 400, ``INVALID_QUERY_PARAM``)."""
+    """Raised when the request is invalid (HTTP 400): ``INVALID_QUERY_PARAM`` for a query or
+    path value, ``INVALID_REQUEST_BODY`` for a body value or an upload form part."""
 
     @property
     def field(self) -> str | None:
         """Path of the first field that failed validation (``details.field``), for example
-        ``limit``. A nested field uses dots. ``None`` when the server does not send it."""
+        ``pageSize``. A nested field uses dots. ``None`` when the server does not send it."""
         value = _details(self.body).get("field")
         return value if isinstance(value, str) else None
+
+    @property
+    def allowed(self) -> list[str] | None:
+        """The values that the failed field accepts (``details.allowed``). ``None`` when the
+        server does not send a list of strings."""
+        value = _details(self.body).get("allowed")
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            return list(value)
+        return None
 
 
 class ArtifactNotAnalyzableError(BadRequestError):
@@ -159,10 +215,12 @@ class RateLimitError(APIError):
             ``RATE_LIMIT_EXCEEDED`` for the heavy-route limit and the monthly API request
             limit, ``SUBMISSION_LIMIT_EXCEEDED`` for the daily and concurrent submission
             limits, or ``AI_REPORT_QUOTA_EXCEEDED`` for the daily AI report quota. ``None``
-            when an older server omits the code.
+            when the server omits the code.
         retry_after: Seconds until the rate limit resets. The SDK reads the
-            ``Retry-After`` header, and the ``retryAfter`` body field when the header is
+            ``Retry-After`` header, and ``details.retryAfterSeconds`` when the header is
             absent or is not a number.
+        limit: The limit that the request hit (``details.limit``), for example
+            ``heavy_route`` or ``monthly_api``. ``None`` when the server does not send it.
     """
 
     def __init__(
@@ -177,6 +235,10 @@ class RateLimitError(APIError):
     ) -> None:
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
         self.retry_after = retry_after
+
+    @property
+    def limit(self) -> ErrorLimit | None:
+        return _detail_limit(self.body)
 
     def __str__(self) -> str:
         base = super().__str__()
@@ -241,14 +303,46 @@ class SubmissionInProgressError(ReportUnavailableError):
     """
 
 
-class BehaviourIndexingError(ReportUnavailableError):
-    """Raised when the behaviour index of a submission is not ready.
+class ConflictError(APIError):
+    """Raised for a ``409`` that is not about a missing report.
 
-    The routes that read the behaviour index raise it: ``get_behaviours()`` with an
-    index parameter, ``get_behaviour_summary()``, ``get_behaviour_facets()`` and
-    ``get_behaviour_matches()``. Current servers return ``503 BEHAVIOUR_INDEX_BUILDING``,
-    which raises the subclass ``BehaviourIndexBuildingError``. Older servers return
-    ``409 BEHAVIOUR_INDEXING``. Retry after ``retry_after`` seconds, or call
+    ``code`` tells the cause, for example ``CONFLICT`` (the tag is already on the
+    submission), ``RESTART_IN_PROGRESS``, ``SESSION_NOT_RUNNING``,
+    ``SESSION_EXTENSION_LIMIT_REACHED``, ``AI_REPORT_IN_PROGRESS`` or
+    ``AI_REPORT_NOT_FINALIZED``. A report that is not available raises
+    ``ReportUnavailableError``, and a running ``idempotency_key`` raises
+    ``SubmissionInProgressError``.
+    """
+
+
+class TagLimitReachedError(ConflictError):
+    """Raised when a submission already has the most user tags (HTTP 409).
+
+    The server answers ``409 TAG_LIMIT_REACHED`` when ``add_submission_tag()`` would add a
+    fourth user tag. Remove a user tag with ``remove_submission_tag()`` and add the tag again.
+    """
+
+
+class UnprocessableEntityError(APIError):
+    """Raised when the server cannot process a valid request (HTTP 422)."""
+
+
+class IdempotencyKeyReusedError(UnprocessableEntityError):
+    """Raised when an ``idempotency_key`` is sent again with a different request.
+
+    The server answers ``422 IDEMPOTENCY_KEY_REUSED`` when the stored request of the key has
+    other options or another file. Use a new key for a new submission. ``idempotency_key``
+    holds the key that the call sent.
+    """
+
+
+class BehaviourIndexingError(ReportUnavailableError):
+    """Base class of the errors for a behaviour index that is not ready.
+
+    The routes that read the behaviour index raise ``BehaviourIndexBuildingError``
+    (``503 BEHAVIOUR_INDEX_BUILDING``): ``get_behaviours()`` with an index parameter,
+    ``get_behaviour_summary()``, ``get_behaviour_facets()`` and ``get_behaviour_matches()``.
+    The SDK does not raise this class itself. Retry after ``retry_after`` seconds, or call
     ``get_behaviours()`` without the index parameters.
 
     Attributes:
@@ -259,10 +353,10 @@ class BehaviourIndexingError(ReportUnavailableError):
         self,
         message: str,
         *,
-        status_code: int = 409,
+        status_code: int = 503,
         response: httpx.Response | None = None,
         body: dict[str, Any] | None = None,
-        code: str | None = "BEHAVIOUR_INDEXING",
+        code: str | None = "BEHAVIOUR_INDEX_BUILDING",
         retry_after: float | None = None,
     ) -> None:
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
@@ -369,7 +463,9 @@ class ServiceUnavailableError(InternalServerError):
 
     Attributes:
         retry_after: Seconds to wait before a retry. The SDK reads the ``Retry-After``
-            header, then the ``retryAfter`` body field, then ``details.retryAfterSeconds``.
+            header, then ``details.retryAfterSeconds``.
+        limit: The limit that the request hit (``details.limit``), for example
+            ``url_download_concurrency``. ``None`` when the server does not send it.
     """
 
     def __init__(
@@ -385,6 +481,10 @@ class ServiceUnavailableError(InternalServerError):
         super().__init__(message, status_code=status_code, response=response, body=body, code=code)
         self.retry_after = retry_after
 
+    @property
+    def limit(self) -> ErrorLimit | None:
+        return _detail_limit(self.body)
+
     def __str__(self) -> str:
         base = super().__str__()
         if self.retry_after is not None:
@@ -397,8 +497,7 @@ class BehaviourIndexBuildingError(BehaviourIndexingError, ServiceUnavailableErro
 
     The behaviour index routes ask the platform to build a missing index and answer from a
     direct read of the behaviour file. When that read cannot answer the request, they return
-    this error. Retry after ``retry_after`` seconds. It is a ``BehaviourIndexingError``, so
-    code that handles the older ``409 BEHAVIOUR_INDEXING`` also handles it.
+    this error. Retry after ``retry_after`` seconds. It is a ``BehaviourIndexingError``.
     """
 
     def __init__(
@@ -437,7 +536,7 @@ class QuotaUnavailableError(ServiceUnavailableError):
     Attributes:
         code: The machine-readable error code from the response envelope.
         retry_after: Seconds to wait before a retry. The SDK reads the ``Retry-After``
-            header, and the ``retryAfter`` body field when the header is absent or is
+            header, and ``details.retryAfterSeconds`` when the header is absent or is
             not a number.
     """
 
@@ -515,12 +614,13 @@ def _as_number(value: Any) -> float | None:
     return float(value)
 
 
-def _body_number(body: dict[str, Any] | None, key: str) -> float | None:
-    return _as_number(body.get(key)) if body is not None else None
-
-
 def _detail_number(body: dict[str, Any] | None, key: str) -> float | None:
     return _as_number(_details(body).get(key))
+
+
+def _detail_limit(body: dict[str, Any] | None) -> ErrorLimit | None:
+    value = _details(body).get("limit")
+    return value if isinstance(value, str) else None
 
 
 def _header_seconds(value: str | None) -> float | None:
@@ -533,11 +633,10 @@ def _header_seconds(value: str | None) -> float | None:
 
 
 def retry_after_seconds(response: httpx.Response, body: dict[str, Any] | None) -> float | None:
-    """Seconds to wait from the ``Retry-After`` header, the ``retryAfter`` body field or
-    ``details.retryAfterSeconds``, in that order."""
+    """Seconds to wait from the ``Retry-After`` header or ``details.retryAfterSeconds``, in
+    that order."""
     for seconds in (
         _header_seconds(response.headers.get("retry-after")),
-        _body_number(body, "retryAfter"),
         _detail_number(body, "retryAfterSeconds"),
     ):
         if seconds is not None:
@@ -593,6 +692,10 @@ def raise_for_status(response: httpx.Response) -> None:
         raise AuthenticationError(message, status_code=status_code, response=response, body=body)
     elif status_code == 402:
         raise PaymentRequiredError(message, status_code=status_code, response=response, body=body)
+    elif status_code == 403 and body_code == "PLAN_FEATURE_NOT_ALLOWED":
+        raise PlanFeatureNotAllowedError(
+            message, status_code=status_code, response=response, body=body
+        )
     elif status_code == 403:
         raise PermissionDeniedError(message, status_code=status_code, response=response, body=body)
     elif status_code == 404:
@@ -621,18 +724,17 @@ def raise_for_status(response: httpx.Response) -> None:
                 raw_available = details.get("availableReports")
                 if isinstance(raw_available, list):
                     available_reports = [item for item in raw_available if isinstance(item, str)]
+        if code == "TAG_LIMIT_REACHED":
+            raise TagLimitReachedError(
+                message, status_code=status_code, response=response, body=body, code=code
+            )
         if code == "IDEMPOTENCY_IN_PROGRESS":
             raise SubmissionInProgressError(
                 message, status_code=status_code, response=response, body=body, code=code
             )
-        if code == "BEHAVIOUR_INDEXING":
-            raise BehaviourIndexingError(
-                message,
-                status_code=status_code,
-                response=response,
-                body=body,
-                code=code,
-                retry_after=_detail_number(body, "retryAfterSeconds"),
+        if code is None or not code.endswith("_REPORT_UNAVAILABLE"):
+            raise ConflictError(
+                message, status_code=status_code, response=response, body=body, code=code
             )
         raise ReportUnavailableError(
             message,
@@ -644,6 +746,14 @@ def raise_for_status(response: httpx.Response) -> None:
             required_report=required_report,
             current_status=current_status,
             available_reports=available_reports,
+        )
+    elif status_code == 422 and body_code == "IDEMPOTENCY_KEY_REUSED":
+        raise IdempotencyKeyReusedError(
+            message, status_code=status_code, response=response, body=body
+        )
+    elif status_code == 422:
+        raise UnprocessableEntityError(
+            message, status_code=status_code, response=response, body=body
         )
     elif status_code == 413 and _body_code(body) == "BEHAVIOUR_TOO_LARGE":
         size_bytes = _detail_number(body, "sizeBytes")

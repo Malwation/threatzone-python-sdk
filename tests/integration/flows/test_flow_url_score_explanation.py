@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 import pytest
 
@@ -36,19 +37,23 @@ def _completed_url(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
     return created.uuid
 
 
-def test_report_and_explanation_share_the_job_id(
+def test_explanation_carries_a_revision_and_no_job_id(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _completed_url(fake_api, sync_client)
-    report = sync_client.get_url_analysis(uuid)
     explanation = sync_client.get_url_analysis_indicators(uuid)
     assert isinstance(explanation, UrlAnalysisIndicators)
     assert explanation.state == "available"
     assert explanation.unavailable_reason is None
     assert explanation.snapshot is not None
-    with pytest.warns(DeprecationWarning, match="job_id"):
-        assert report.job_id is not None
-        assert explanation.snapshot.job_id == report.job_id
+    assert explanation.snapshot.revision is not None
+    assert len(explanation.snapshot.revision) == 32
+    raw = fake_api.as_httpx_client()
+    raw.headers["Authorization"] = "Bearer test-key"
+    for path in ("/url-analysis", "/url-analysis/indicators", "/url-analysis/browser/tls"):
+        body = raw.get(f"/submissions/{uuid}{path}")
+        assert body.status_code == 200
+        assert "jobId" not in body.text
     assert explanation.snapshot.verdict == "malicious"
     assert [indicator.id for indicator in explanation.snapshot.indicators] == [
         "domain-age",
@@ -73,7 +78,7 @@ def test_evidence_with_the_snapshot_selector(
     snapshot = sync_client.get_url_analysis_indicators(uuid).snapshot
     assert snapshot is not None
     evidence = sync_client.get_url_analysis_indicator_evidence(
-        uuid, "domain-age", "whois", job_id=snapshot.job_id, scored_at=snapshot.scored_at
+        uuid, "domain-age", "whois", revision=snapshot.revision, scored_at=snapshot.scored_at
     )
     assert isinstance(evidence, UrlAnalysisIndicatorEvidence)
     assert evidence.state == "available"
@@ -100,8 +105,8 @@ def test_evidence_with_an_old_selector_is_unavailable(
         uuid,
         "domain-age",
         "whois",
-        job_id="0123456789abcdef01234567",
-        scored_at="2020-01-01T00:00:00.000Z",
+        revision="0123456789abcdef0123456789abcdef",
+        scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
     )
     assert evidence.state == "unavailable"
     assert evidence.text is None
@@ -124,15 +129,21 @@ def test_evidence_of_an_unknown_reference_is_not_found(
     assert _error_code(exc_info.value) == "URL_SCORE_EVIDENCE_NOT_FOUND"
 
 
-def test_evidence_rejects_a_malformed_job_id(
+def test_evidence_rejects_a_malformed_revision(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     uuid = _completed_url(fake_api, sync_client)
     with pytest.raises(BadRequestError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            uuid, "domain-age", "whois", job_id="not-a-job", scored_at="2020-01-01T00:00:00Z"
+            uuid,
+            "domain-age",
+            "whois",
+            revision="not-a-revision",
+            scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
         )
     assert _error_code(exc_info.value) == "INVALID_QUERY_PARAM"
+    assert isinstance(exc_info.value.body, dict)
+    assert exc_info.value.body["details"] == {"field": "revision"}
 
 
 def test_evidence_without_a_snapshot_lets_the_api_reject_the_request(
@@ -152,9 +163,7 @@ def test_every_approved_browser_section(
     result = sync_client.get_url_analysis_browser_section(uuid, section)
     assert isinstance(result, UrlAnalysisBrowserSection)
     assert result.section == section
-    with pytest.warns(DeprecationWarning, match="job_id"):
-        assert result.job_id == sync_client.get_url_analysis(uuid).job_id
-    assert result.revision
+    assert result.manifest_hash
     assert result.data
 
 
@@ -213,8 +222,8 @@ _PrivateUrlRouteCall = Callable[[ThreatZone, str], object]
                 uuid,
                 "domain-age",
                 "whois",
-                job_id="0123456789abcdef01234567",
-                scored_at="2020-01-01T00:00:00.000Z",
+                revision="0123456789abcdef0123456789abcdef",
+                scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
             ),
             id="indicator-evidence",
         ),
@@ -236,17 +245,18 @@ def test_url_routes_reject_a_private_submission_of_another_workspace(
     assert {"snapshot", "text", "data"}.isdisjoint(exc_info.value.body)
 
 
-def test_session_config_names_the_network_config(
+def test_session_metafields_name_the_network_config(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
     target = scenarios.seed_phishing_url(fake_api)
-    created = sync_client.create_url_submission(
-        target, safe_browsing=True, configurations={"networkConfig": "cfg1"}
-    )
+    created = sync_client.create_url_submission(target, configurations={"networkConfig": "cfg1"})
     session = sync_client.get_url_analysis_session(created.uuid)
-    assert session.session_config is not None
-    assert session.session_config.network_config_source == "submit"
-    assert session.session_config.network_config_name == "Corp Proxy"
+    network_config = session.metafields["network_config"]
+    assert (network_config.value, network_config.label, network_config.source) == (
+        "cfg1",
+        "Corp Proxy",
+        "submit",
+    )
 
 
 async def test_async_url_score_explanation(

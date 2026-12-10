@@ -1,5 +1,5 @@
 {
- "totalCount": 9053,
+ "total": 9053,
  "firstTimestamp": 1795007275.80645,
  "lastTimestamp": 1795007380.193022,
  "byType": [
@@ -40,15 +40,25 @@
  ],
  "byProcess": [
   {
-   "processId": 596,
-   "processName": "redacted",
+   "process": {
+    "pid": 596,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 9052,
    "firstTimestamp": 1795007275.80645,
    "lastTimestamp": 1795007380.193022
   },
   {
-   "processId": 3676,
-   "processName": "redacted",
+   "process": {
+    "pid": 3676,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 1,
    "firstTimestamp": 1795007275.810112,
    "lastTimestamp": 1795007275.810112

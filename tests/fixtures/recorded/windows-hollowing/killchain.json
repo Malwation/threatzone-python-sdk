@@ -1,9 +1,8 @@
 {
- "dumpCollectorActive": false,
+ "dumpCollectorEnabled": false,
  "artifactInventoryCoverage": {
   "sourceStatus": "available",
   "sourceError": null,
-  "counts": [],
   "unretainedRowsOmitted": 0
  },
  "createdProcesses": [
@@ -12,14 +11,13 @@
    "pidGen": 89,
    "origin": "sample",
    "ppid": 0,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007639.021702,
-   "exitTimestamp": 1795007714.14302,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:13:59.021Z",
+   "exitedAt": "2026-11-18T13:15:14.143Z",
    "events": {
     "items": [
      {
@@ -60,14 +58,13 @@
    "pidGen": 90,
    "origin": "sample",
    "ppid": 2736,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007674.654017,
-   "exitTimestamp": null,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:14:34.654Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {
@@ -103,12 +100,14 @@
      {
       "ip": "192.0.2.1",
       "port": 80,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      },
      {
       "ip": "192.0.2.2",
       "port": 443,
-      "protocol": "TCPv4"
+      "protocol": "tcp",
+      "ipVersion": 4
      }
     ],
     "count": 2
@@ -119,14 +118,13 @@
    "pidGen": 91,
    "origin": "sample",
    "ppid": 1624,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007719.272795,
-   "exitTimestamp": 1795007724.581144,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:15:19.272Z",
+   "exitedAt": "2026-11-18T13:15:24.581Z",
    "events": {
     "items": [
      {
@@ -167,14 +165,13 @@
    "pidGen": 92,
    "origin": "sample",
    "ppid": 3300,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007719.357039,
-   "exitTimestamp": 1795007724.586967,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:15:19.357Z",
+   "exitedAt": "2026-11-18T13:15:24.586Z",
    "events": {
     "items": [
      {
@@ -215,14 +212,13 @@
    "pidGen": 93,
    "origin": "sample",
    "ppid": 3300,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
-   "workDir": "redacted",
-   "timestamp": 1795007720.172368,
-   "exitTimestamp": 1795007723.662039,
+   "cwd": "redacted",
+   "startedAt": "2026-11-18T13:15:20.172Z",
+   "exitedAt": "2026-11-18T13:15:23.662Z",
    "events": {
     "items": [
      {
@@ -261,86 +257,69 @@
  ],
  "droppedFiles": [
   {
-   "pid": 1624,
-   "pidGen": 90,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 1624,
+    "pidGen": 90,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
-     "fileSize": 3005,
-     "timestamp": 1795007725.976986,
+     "sizeBytes": 3005,
+     "droppedAt": "2026-11-18T13:15:25.976Z",
      "artifactId": "65f0aa000000000000000003",
      "analysisStatus": "analyzed",
      "analysisReason": null,
-     "rawPath": "redacted",
-     "pathAuthority": "verified_volume_map",
-     "pathAuthorityReason": null,
-     "sourceActorBound": true,
-     "captureClosed": true,
      "retention": "retained",
      "retentionDetail": null,
      "pidGen": 90,
      "eventSeq": 35220,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
-     "fileSize": 2791,
-     "timestamp": 1795007801.452202,
+     "sizeBytes": 2791,
+     "droppedAt": "2026-11-18T13:16:41.452Z",
      "artifactId": "65f0aa000000000000000002",
      "analysisStatus": "analyzed",
      "analysisReason": null,
-     "rawPath": "redacted",
-     "pathAuthority": "verified_volume_map",
-     "pathAuthorityReason": null,
-     "sourceActorBound": true,
-     "captureClosed": true,
      "retention": "retained",
      "retentionDetail": null,
      "pidGen": 90,
      "eventSeq": 56201,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
-     "fileSize": 3005,
-     "timestamp": 1795007729.131896,
+     "sizeBytes": 3005,
+     "droppedAt": "2026-11-18T13:15:29.131Z",
      "artifactId": null,
-     "analysisStatus": null,
+     "analysisStatus": "not_applicable",
      "analysisReason": null,
-     "rawPath": "redacted",
-     "pathAuthority": "verified_volume_map",
-     "pathAuthorityReason": null,
-     "sourceActorBound": true,
-     "captureClosed": true,
      "retention": "observed_only",
      "retentionDetail": "redacted",
      "pidGen": 90,
      "eventSeq": 40174,
-     "guestSize": null
+     "guestSizeBytes": null
     },
     {
      "path": "redacted",
      "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
-     "fileSize": 2791,
-     "timestamp": 1795007803.928418,
+     "sizeBytes": 2791,
+     "droppedAt": "2026-11-18T13:16:43.928Z",
      "artifactId": null,
-     "analysisStatus": null,
+     "analysisStatus": "not_applicable",
      "analysisReason": null,
-     "rawPath": "redacted",
-     "pathAuthority": "verified_volume_map",
-     "pathAuthorityReason": null,
-     "sourceActorBound": true,
-     "captureClosed": true,
      "retention": "observed_only",
      "retentionDetail": "redacted",
      "pidGen": 90,
      "eventSeq": 58565,
-     "guestSize": null
+     "guestSizeBytes": null
     }
    ]
   }

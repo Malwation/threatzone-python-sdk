@@ -18,31 +18,24 @@ def _seed_n(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, n: int) -> Non
         sync_client.create_sandbox_submission(b"x")
 
 
-def test_pagination_total_pages(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    """``total_pages`` reflects ceil(total/limit)."""
+def test_pagination_next_link(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+    """``next`` links the following page and is ``None`` on the last page."""
     _seed_n(fake_api, sync_client, 5)
 
-    response = sync_client.list_submissions(page=1, limit=2)
+    response = sync_client.list_submissions(page=1, page_size=2)
     assert isinstance(response, PaginatedSubmissions)
-    assert response.total == 5
-    assert response.total_pages == 3
+    assert (response.total, response.page_size) == (5, 2)
+    assert response.next is not None and "page=2" in response.next
+    assert sync_client.list_submissions(page=3, page_size=2).next is None
 
 
 def test_iterate_every_page(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     """Walking pages yields every seeded submission exactly once."""
     _seed_n(fake_api, sync_client, 7)
 
-    seen: list[SubmissionListItem] = []
-    page = 1
-    while True:
-        response = sync_client.list_submissions(page=page, limit=3)
-        if not response.items:
-            break
-        seen.extend(response.items)
-        if page >= response.total_pages:
-            break
-        page += 1
+    seen: list[SubmissionListItem] = list(sync_client.iter_submissions(page_size=3))
     assert len(seen) == 7
+    assert fake_api.requests_for("list_submissions") == 3
     assert len({item.uuid for item in seen}) == 7
 
 
@@ -51,13 +44,13 @@ def test_empty_list_when_no_submissions(
 ) -> None:
     """A fresh fake returns an empty page."""
     del fake_api
-    response = sync_client.list_submissions(page=1, limit=10)
+    response = sync_client.list_submissions(page=1, page_size=10)
     assert response.items == []
     assert response.total == 0
 
 
-def test_limit_above_100_rejected(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    """``limit`` must be between 1 and 100."""
+def test_page_size_above_100_rejected(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
+    """``page_size`` must be between 1 and 100."""
     del fake_api
     with pytest.raises(BadRequestError):
-        sync_client.list_submissions(page=1, limit=500)
+        sync_client.list_submissions(page=1, page_size=500)

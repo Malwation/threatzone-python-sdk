@@ -22,12 +22,12 @@ def test_killchain_matches_the_process_list(
     uuid = _submit(fake_api, sync_client)
     killchain = sync_client.get_killchain(uuid)
     assert isinstance(killchain, Killchain)
-    assert killchain.dump_collector_active is True
+    assert killchain.dump_collector_enabled is True
     process = sync_client.get_processes(uuid).items[0]
     [step] = killchain.created_processes
     assert (step.pid, step.pid_gen) == (process.pid, process.pid_gen)
-    assert step.work_dir == process.cwd
-    assert step.process_name == process.name
+    assert step.cwd == process.cwd
+    assert step.name == process.name
 
 
 def test_killchain_artifact_id_is_listed_and_downloadable(
@@ -46,7 +46,7 @@ def test_killchain_artifact_id_is_listed_and_downloadable(
         assert download.read()
     [dump] = killchain.mem_dumps[0].regions[0].dumps
     assert dump.artifact_id is None
-    assert dump.analysis_status is None
+    assert dump.analysis_status == "not_applicable"
 
 
 def test_killchain_needs_a_dynamic_report(

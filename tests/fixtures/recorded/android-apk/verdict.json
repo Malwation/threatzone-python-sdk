@@ -1,26 +1,27 @@
 {
- "format": "android-v2-worker-1",
  "score": 0,
- "tier": "Benign",
+ "level": "benign",
  "summary": "redacted",
  "narrative": {
-  "headline": "redacted",
   "sequence": [
    {
     "seq": 0,
-    "tOffsetS": -0.6,
-    "pid": 6415,
-    "image": "redacted",
+    "tOffsetSeconds": -0.6,
+    "process": {
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    }
   ],
   "decisive": [
    {
-    "source": "redacted",
     "text": "redacted"
    }
   ],
-  "tierReason": "redacted",
   "notObserved": [
    "redacted",
    "redacted",
@@ -30,8 +31,7 @@
   ],
   "wouldRaise": [],
   "wouldLower": [],
-  "coverageNote": null,
-  "text": "redacted"
+  "coverageNote": null
  },
  "story": {
   "summary": [
@@ -41,10 +41,13 @@
   "truncated": false,
   "steps": [
    {
-    "tOffsetS": 0,
+    "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 6415
+     "image": null,
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -52,10 +55,13 @@
     "evidenceSeqs": []
    },
    {
-    "tOffsetS": 1.2,
+    "tOffsetSeconds": 1.2,
     "process": {
-     "image": "redacted",
-     "pid": 6415
+     "image": null,
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "other",
     "text": "redacted",

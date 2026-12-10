@@ -3,7 +3,7 @@
   {
    "id": "65f0aa000000000000000001",
    "filename": "redacted",
-   "size": 3592920,
+   "sizeBytes": 3592920,
    "type": "sample",
    "source": "user_upload",
    "hashes": {
@@ -12,12 +12,14 @@
     "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
    },
    "tags": [],
-   "processAttribution": null,
    "analysisStatus": "analyzed",
    "analysisTrigger": "auto",
    "analysisReason": null,
    "downloadLink": "redacted"
   }
  ],
- "total": 1
+ "total": 1,
+ "page": 1,
+ "pageSize": 1,
+ "next": null
 }

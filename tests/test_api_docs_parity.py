@@ -1,14 +1,15 @@
-"""The models keep every field of the documented v1 response examples of Threat.Zone v3.9.6.
+"""The models keep every field of the documented v1 response examples.
 
 Each file in ``fixtures/api_docs/`` is a verbatim copy of one response example of the Public
-API guide (``apps/public-api-service/docs/api/*.md`` at the ``v3.9.6`` tag). Copy the example
-again when the guide changes.
+API guide (``apps/public-api-service/docs/api/*.md``) of the API release that this SDK models.
+Copy the example again when the guide changes.
 """
 
 from __future__ import annotations
 
 import json
 import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from threatzone.types import (
     ArtifactsResponse,
     DynamicSession,
     IoCsResponse,
+    ListEnvelope,
     MediaFile,
     Metafields,
     NetworkEndpoints,
@@ -37,7 +39,7 @@ DOCUMENTED: dict[str, Any] = {
     "artifacts": ArtifactsResponse,
     "dynamic_session": DynamicSession,
     "iocs": IoCsResponse,
-    "media": list[MediaFile],
+    "media": ListEnvelope[MediaFile],
     "metafields": Metafields,
     "network_endpoints": NetworkEndpoints,
     "network_http_packets": NetworkHttpPackets,
@@ -73,7 +75,7 @@ def test_submission_example_parses_the_run_verdict() -> None:
     submission = Submission.model_validate(_example("submission"))
 
     assert submission.dynamic_verdict is not None
-    assert submission.dynamic_verdict.tier == "Suspicious"
+    assert submission.dynamic_verdict.level == "suspicious"
     assert submission.dynamic_verdict.run_notes[0].code == "sample_exited_early"
     assert submission.reports[0].decline_reason is None
 
@@ -98,18 +100,18 @@ def test_endpoints_example_parses_the_hosts_fields() -> None:
 def test_artifacts_example_parses_the_writer_and_paging() -> None:
     artifacts = ArtifactsResponse.model_validate(_example("artifacts"))
 
-    assert artifacts.total_pages is not None
+    assert (artifacts.page, artifacts.page_size, artifacts.next) == (1, 18, None)
     assert any(item.writer is not None for item in artifacts.items)
 
 
-def test_browser_examples_without_the_deprecated_job_id_parse() -> None:
+def test_browser_examples_parse_without_a_job_id() -> None:
     section = UrlAnalysisBrowserSection.model_validate(_example("url_analysis_browser_section"))
     indicators = UrlAnalysisIndicators.model_validate(_example("url_analysis_indicators"))
 
-    assert section.revision
+    assert section.manifest_hash
     assert indicators.snapshot is not None
     assert indicators.snapshot.browser_snapshot is not None
-    assert "job_id" not in indicators.snapshot.browser_snapshot.model_fields_set
+    assert indicators.snapshot.aggregation.high_score == 20
 
 
 def test_dynamic_session_example_parses_the_live_view() -> None:
@@ -119,4 +121,4 @@ def test_dynamic_session_example_parses_the_live_view() -> None:
     assert session.vnc_available is True
     assert session.link is not None
     assert session.link.startswith("wss://")
-    assert session.expires_at == 1756200600000
+    assert session.expires_at == datetime(2025, 8, 26, 9, 30, tzinfo=timezone.utc)

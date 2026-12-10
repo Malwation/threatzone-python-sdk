@@ -1,7 +1,7 @@
 {
  "submission": "00000000-0000-4000-8000-000000000002",
  "status": "completed",
- "reportFormat": "exe",
+ "format": "exe",
  "level": "malicious",
  "score": 100,
  "fileInfo": {
@@ -9,10 +9,10 @@
   "sha1": "2222222222222222222222222222222222222222",
   "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
   "ssdeep": "redacted",
-  "mime_type": "redacted",
-  "file_type": "redacted",
+  "mimeType": "redacted",
+  "fileType": "redacted",
   "entropy": 8,
-  "filesize": "redacted",
+  "sizeBytes": null,
   "realFilename": null,
   "realSha256": null
  },
@@ -33,8 +33,7 @@
    "version": "5.02"
   }
  ],
- "analysisTime": "redacted",
- "metafields": null,
+ "analysisTimeSeconds": null,
  "peExeInfo": {
   "checksum": false,
   "has_overlay": true,

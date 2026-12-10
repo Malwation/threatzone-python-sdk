@@ -80,7 +80,6 @@ def test_string_facts_return_secrets_in_full(
     assert isinstance(facts, StringFacts)
     [token] = [row for row in facts.observables if row.secret]
     assert token.kind == "bot-token"
-    assert token.value == token.display
     assert "AAFabcdefghijklmnopqrstuvwxyz012345" in token.value
     assert token.value in token.source
     assert {fact.code for fact in facts.facts} == {"anti-debug", "run-key"}
@@ -96,12 +95,12 @@ def test_strings_page_window_and_search(
     assert isinstance(everything, StringsPage)
     assert everything.start == 0
     assert everything.end == 1000
-    assert everything.items_count == len(everything.items) == 5
+    assert everything.total == len(everything.items) == 5
     window = sync_client.get_static_scan_strings_page(created.uuid, start=1, end=3)
     assert [item.value for item in window.items] == ["kernel32.dll", "VirtualAlloc"]
-    assert window.items_count == 5
+    assert window.total == 5
     matched = sync_client.get_static_scan_strings_page(created.uuid, search="  TELEGRAM ")
-    assert matched.items_count == 1
+    assert matched.total == 1
     assert "api.telegram.org" in matched.items[0].value
     assert matched.download_link == (f"/public-api/submissions/{created.uuid}/static-scan/strings")
     reversed_window = sync_client.get_static_scan_strings_page(created.uuid, start=3, end=1)
@@ -134,7 +133,7 @@ def test_strings_page_rejects_bad_parameters(
     body = exc_info.value.body
     assert body is not None
     assert body["code"] == "INVALID_QUERY_PARAM"
-    assert body["details"] == {"param": param}
+    assert body["details"] == {"field": param}
 
 
 def test_string_routes_need_the_static_report(

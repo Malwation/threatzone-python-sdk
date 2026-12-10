@@ -1,4 +1,4 @@
-"""Flow — verdict, run notes, annotations, IoC export and SHA-256 search scope."""
+"""Flow — verdict, run notes, IoC export and SHA-256 search scope."""
 
 from __future__ import annotations
 
@@ -9,14 +9,12 @@ import pytest
 
 from threatzone import (
     AsyncThreatZone,
-    BadRequestError,
-    NotFoundError,
     PermissionDeniedError,
     ReportUnavailableError,
     ThreatZone,
 )
 from threatzone.testing import FakeThreatZoneAPI, scenarios
-from threatzone.types import Annotations, RunNotes, Verdict
+from threatzone.types import RunNotes, Verdict
 
 
 def _submit(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> str:
@@ -30,7 +28,7 @@ def test_verdict_and_run_notes(fake_api: FakeThreatZoneAPI, sync_client: ThreatZ
     uuid = _submit(fake_api, sync_client)
     verdict = sync_client.get_verdict(uuid)
     assert isinstance(verdict, Verdict)
-    assert verdict.tier == "Malicious"
+    assert verdict.level == "malicious"
     assert verdict.story is not None
     assert verdict.story.steps[0].category == "network"
     notes = sync_client.get_run(uuid)
@@ -49,82 +47,6 @@ def test_verdict_needs_a_dynamic_report(
         sync_client.get_verdict(created.uuid)
     with pytest.raises(ReportUnavailableError):
         sync_client.get_run(created.uuid)
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-def test_annotation_lifecycle(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    uuid = _submit(fake_api, sync_client)
-    empty = sync_client.get_annotations(uuid)
-    assert (empty.submission_uuid, empty.pins, empty.note) == (uuid, [], None)
-
-    pinned = sync_client.pin_evidence(
-        uuid, kind="technique", ref="technique:T1055", label="  Process injection  "
-    )
-    [pin] = pinned.pins
-    assert (pin.kind, pin.ref, pin.label) == ("technique", "technique:T1055", "Process injection")
-    again = sync_client.pin_evidence(uuid, kind="technique", ref="technique:T1055", label="Other")
-    assert [p.id for p in again.pins] == [pin.id]
-
-    noted = sync_client.set_note(uuid, "The sample injects into explorer.exe.")
-    assert noted.note is not None
-    assert noted.note.text == "The sample injects into explorer.exe."
-    assert sync_client.set_note(uuid, "   ").note is None
-
-    assert sync_client.unpin_evidence(uuid, pin.id).pins == []
-    with pytest.raises(NotFoundError) as exc_info:
-        sync_client.unpin_evidence(uuid, pin.id)
-    assert exc_info.value.body is not None
-    assert exc_info.value.body["code"] == "ANNOTATION_PIN_NOT_FOUND"
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-def test_pin_rejects_an_unknown_kind(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
-    uuid = _submit(fake_api, sync_client)
-    with pytest.raises(BadRequestError):
-        sync_client.pin_evidence(uuid, kind="screenshot", ref="x", label="x")
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-def test_public_submission_of_another_workspace_can_be_annotated(
-    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
-) -> None:
-    uuid = _submit(fake_api, sync_client)
-    fake_api.mark_private(uuid, owning_workspace="other-workspace")
-    with pytest.raises(NotFoundError):
-        sync_client.get_annotations(uuid)
-    with pytest.raises(NotFoundError):
-        sync_client.set_note(uuid, "note")
-    with pytest.raises(NotFoundError) as pin_error:
-        sync_client.pin_evidence(uuid, kind="process", ref="process:pid-1508", label="x")
-    assert (pin_error.value.body or {}).get("code") == "NOT_FOUND"
-    with pytest.raises(NotFoundError) as unpin_error:
-        sync_client.unpin_evidence(uuid, "0b5e8c1e-6a5f-4c33-9c1e-2f4b8d7e9a10")
-    assert (unpin_error.value.body or {}).get("code") == "NOT_FOUND"
-
-    other_public = fake_api.register_previous_run(uuid, owning_workspace="other-workspace")
-    annotations = sync_client.pin_evidence(
-        other_public, kind="process", ref="process:pid-1508", label="malware.exe"
-    )
-    assert isinstance(annotations, Annotations)
-    assert len(annotations.pins) == 1
-
-
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-def test_unpin_rejects_a_pin_id_that_is_not_uuid_v4(
-    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
-) -> None:
-    uuid = _submit(fake_api, sync_client)
-    with pytest.raises(BadRequestError) as exc_info:
-        sync_client.unpin_evidence(uuid, "6ba7b810-9dad-11d1-80b4-00c04fd430c8")
-    assert (exc_info.value.body or {}).get("code") == "INVALID_QUERY_PARAM"
 
 
 @pytest.mark.parametrize(
@@ -181,25 +103,18 @@ def test_sha256_search_scope(fake_api: FakeThreatZoneAPI, sync_client: ThreatZon
     other_private = fake_api.register_previous_run(
         uuid, private=True, owning_workspace="other-workspace"
     )
-    assert other_private not in {s.uuid for s in sync_client.search_by_sha256(sha)}
+    assert other_private not in {s.uuid for s in sync_client.search_by_sha256(sha).items}
     workspace_rows = sync_client.search_by_sha256(sha, scope="workspace")
-    assert [s.uuid for s in workspace_rows] == [uuid]
+    assert [s.uuid for s in workspace_rows.items] == [uuid]
 
     fake_api.mark_private(uuid, owning_workspace="test-workspace")
-    assert [s.uuid for s in sync_client.search_by_sha256(sha)] == [uuid]
-    assert sync_client.search_by_sha256(sha, scope="public") == []
+    assert [s.uuid for s in sync_client.search_by_sha256(sha).items] == [uuid]
+    assert sync_client.search_by_sha256(sha, scope="public").items == []
 
 
-@pytest.mark.filterwarnings(
-    "ignore:(get_annotations|pin_evidence|unpin_evidence|set_note)\\(\\) is deprecated:DeprecationWarning"
-)
-async def test_async_annotations_and_ioc_export(
+async def test_async_ioc_export(
     fake_api: FakeThreatZoneAPI, sync_client: ThreatZone, async_client: AsyncThreatZone
 ) -> None:
     uuid = _submit(fake_api, sync_client)
-    pinned = await async_client.pin_evidence(uuid, kind="file", ref="file:a", label="dropped.exe")
-    [pin] = pinned.pins
-    assert (await async_client.get_annotations(uuid)).pins[0].id == pin.id
-    assert (await async_client.unpin_evidence(uuid, pin.id)).pins == []
     async with await async_client.download_iocs(uuid, format="text") as download:
         assert (await download.read()).decode().count("\n") == 3

@@ -1,9 +1,8 @@
 {
- "dumpCollectorActive": false,
+ "dumpCollectorEnabled": false,
  "artifactInventoryCoverage": {
   "sourceStatus": "unavailable",
   "sourceError": "redacted",
-  "counts": [],
   "unretainedRowsOmitted": 0
  },
  "createdProcesses": [
@@ -12,14 +11,13 @@
    "pidGen": 1,
    "origin": "sample",
    "ppid": 0,
-   "tid": 0,
-   "processName": "redacted",
+   "name": "redacted",
    "image": "redacted",
    "cmd": "redacted",
    "method": "fork",
-   "workDir": "",
-   "timestamp": 1795014745,
-   "exitTimestamp": null,
+   "cwd": "",
+   "startedAt": "2026-11-18T15:12:25.000Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {

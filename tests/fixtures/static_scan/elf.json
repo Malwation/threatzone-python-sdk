@@ -1,0 +1,119 @@
+{
+  "submission": "00000000-0000-4000-8000-000000000003",
+  "status": "completed",
+  "format": "elf",
+  "level": "malicious",
+  "score": 87,
+  "fileInfo": {
+    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ssdeep": "3:aaaa:aaaa",
+    "mimeType": "application/x-executable",
+    "fileType": "ELF 64-bit LSB executable",
+    "entropy": 6.73,
+    "sizeBytes": 245760,
+    "realFilename": null,
+    "realSha256": null
+  },
+  "strings": {
+    "totalCount": 1423
+  },
+  "dieResults": [
+    {
+      "name": "Linux",
+      "string": "Operation system: Linux",
+      "type": "operation_system",
+      "version": null
+    }
+  ],
+  "analysisTimeSeconds": 0.62,
+  "elfHeader": {
+    "magic": "7f 45 4c 46",
+    "iden_class": "ELF64",
+    "endianness": "little",
+    "version": "1",
+    "os_abi": "UNIX - System V",
+    "abi_version": 0,
+    "file_type": "EXEC",
+    "machine_type": "x86_64",
+    "object_file_version": "0x1",
+    "entry_point": "0x401000",
+    "program_header_offset": "0x40",
+    "section_header_offset": "0x3a8f0",
+    "processor_flags": "0x0",
+    "arch_flags": [
+      "none"
+    ],
+    "header_size": 64,
+    "program_header_size": 56,
+    "section_header_size": 64,
+    "number_of_sections": 2,
+    "string_index": 1
+  },
+  "elfSections": [
+    {
+      "name": ".text",
+      "type": "PROGBITS",
+      "virtual_address": "0x401000",
+      "offset": 4096,
+      "size": 8192,
+      "flags": [
+        "ALLOC",
+        "EXECINSTR"
+      ],
+      "entropy": 6.12,
+      "segments": [
+        "LOAD"
+      ]
+    }
+  ],
+  "dynamicEntries": [
+    {
+      "tag": "NEEDED",
+      "value": "0x1",
+      "info": "libc.so.6"
+    }
+  ],
+  "symbols": {
+    "static": [
+      {
+        "name": "main",
+        "type": "FUNC",
+        "value": "0x401126",
+        "visibility": "DEFAULT",
+        "binding": "GLOBAL",
+        "i_e": null,
+        "version": null
+      }
+    ],
+    "dynamic": [
+      {
+        "name": "connect",
+        "type": "FUNC",
+        "value": "0x0",
+        "visibility": "DEFAULT",
+        "binding": "GLOBAL",
+        "i_e": "import",
+        "version": "GLIBC_2.2.5"
+      }
+    ]
+  },
+  "segments": [
+    {
+      "type": "LOAD",
+      "flags": [
+        "R",
+        "X"
+      ],
+      "file_offset": "0x1000",
+      "virtual_address": "0x401000",
+      "virtual_size": 8192,
+      "physical_size": 8192,
+      "alignment": 4096,
+      "sections": [
+        ".text"
+      ]
+    }
+  ]
+}

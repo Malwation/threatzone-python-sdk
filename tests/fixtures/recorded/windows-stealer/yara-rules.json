@@ -2,35 +2,45 @@
  "items": [
   {
    "rule": "HasOverlay",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "Golang",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "IsPacked",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "BASE64_table",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "CRC32c_poly_Constant",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
@@ -38,6 +48,6 @@
  ],
  "total": 46,
  "page": 1,
- "limit": 20,
- "totalPages": 3
+ "pageSize": 20,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/yara-rules?pageSize=20&page=2"
 }

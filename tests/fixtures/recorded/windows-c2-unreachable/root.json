@@ -10,7 +10,9 @@
    "author": "system",
    "type": "suspicious",
    "value": "redacted",
-   "origin": "dynamic"
+   "origins": [
+    "dynamic"
+   ]
   }
  ],
  "reports": [
@@ -18,7 +20,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "suspicious",
-   "duration": 133.9,
+   "durationSeconds": 133.9,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -26,44 +28,60 @@
    },
    "score": 55,
    "metafields": {
-    "Execution Duration": "redacted",
-    "Work Path": "Desktop",
-    "HTTPS Inspection": "True",
-    "Internet Connection": "True",
-    "Fast Bootup": "True",
-    "Bypass Sleep Evasion": "False",
-    "Smart Tracing": "True",
-    "Dump Collector": "False",
-    "Trace Profile": "Heavy",
-    "Region": "redacted",
-    "Human Simulation": "False"
-   },
-   "metafieldValues": {
-    "timeout": 180,
-    "work_path": "desktop",
-    "https_inspection": true,
-    "internet_connection": true,
-    "snapshot": true,
-    "sleep_evasion": false,
-    "smart_tracing": true,
-    "dump_collector": false,
-    "trace_profile": "65f0aa000000000000000013",
-    "region_preset": "",
-    "human_simulation": false
-   },
-   "executionDurationSeconds": 180
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "True"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "True"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "True"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "False"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "dump_collector": {
+     "value": false,
+     "label": "False"
+    },
+    "trace_profile": {
+     "value": "heavy",
+     "label": "Heavy"
+    },
+    "region_preset": {
+     "value": "",
+     "label": null
+    },
+    "human_simulation": {
+     "value": false,
+     "label": "False"
+    }
+   }
   },
   {
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "duration": 13.2,
+   "durationSeconds": 13.2,
    "format": "exe",
-   "operatingSystem": null,
    "score": 55,
-   "metafields": null,
-   "metafieldValues": null,
-   "executionDurationSeconds": null
+   "metafields": null
   }
  ],
  "overview": {
@@ -73,10 +91,9 @@
    "succeeded": 5,
    "failed": 0,
    "skipped": 0,
-   "finished": 5,
-   "completed": 5
+   "finished": 5
   },
-  "duration": 133.9
+  "durationSeconds": 133.9
  },
  "indicators": {
   "levels": {
@@ -95,7 +112,6 @@
  ],
  "createdAt": "2026-11-18T13:07:28.776Z",
  "updatedAt": "2026-11-18T13:11:01.975Z",
- "filename": "redacted",
  "hashes": {
   "md5": "11111111111111111111111111111111",
   "sha1": "2222222222222222222222222222222222222222",
@@ -103,12 +119,11 @@
  },
  "file": {
   "name": "redacted",
-  "size": 1677312,
-  "extension": "exe",
+  "sizeBytes": 1677312,
   "declaredExtension": "exe",
   "realExtension": "exe",
   "isMimetypeMismatched": false,
-  "mimetype": "redacted",
+  "mimeType": "redacted",
   "isMimetypeChecked": true,
   "entrypoint": null,
   "source": {
@@ -118,53 +133,47 @@
   "history": null
  },
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000014",
     "title": "redacted",
-    "points": 55,
+    "score": 55,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "dynamic_scan",
-    "indicatorId": "65f0aa000000000000000002",
     "title": "redacted",
-    "points": 45,
+    "score": 45,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
- "finalized": true
+ "finalized": true,
+ "finalizedAt": "2026-11-18T13:11:01.975Z",
+ "lifecycle": "done",
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

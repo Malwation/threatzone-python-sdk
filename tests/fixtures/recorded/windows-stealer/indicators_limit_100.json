@@ -5,7 +5,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "stealer"
    ],
@@ -39,57 +38,31 @@
     43870,
     44458
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": true,
    "pidGens": [
     92,
     95
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted",
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 100,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 27244,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 43413,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 43869,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 50297,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -102,8 +75,8 @@
     "kind": "file",
     "value": "redacted"
    },
-   "tOffsetS": 66.9,
-   "spanS": 5.5,
+   "tOffsetSeconds": 66.9,
+   "spanSeconds": 5.5,
    "occurrences": 1
   },
   {
@@ -111,7 +84,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "rat_c2"
    ],
@@ -139,49 +111,26 @@
     20747,
     20751
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted",
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 83,
-   "scoreCap": 100,
    "related": [
     {
      "eventId": 20730,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 20730,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 21340,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -194,8 +143,8 @@
     "kind": "file",
     "value": "redacted"
    },
-   "tOffsetS": 35.2,
-   "spanS": 0.1,
+   "tOffsetSeconds": 35.2,
+   "spanSeconds": 0.1,
    "occurrences": 1
   },
   {
@@ -203,7 +152,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "ransomware"
    ],
@@ -224,17 +172,11 @@
    "syscallLineNumbers": [
     91384
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     93
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
     "redacted",
@@ -242,9 +184,6 @@
    ],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [],
    "actor": {
     "image": "redacted",
@@ -256,8 +195,8 @@
     "kind": "other",
     "value": "redacted"
    },
-   "tOffsetS": 82.1,
-   "spanS": null,
+   "tOffsetSeconds": 82.1,
+   "spanSeconds": null,
    "occurrences": 1
   },
   {
@@ -265,7 +204,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "loader"
    ],
@@ -292,44 +230,24 @@
     21387,
     21392
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     91
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted"
    ],
    "outcome": "observed",
    "scoreNote": "redacted",
-   "scoreFactors": [
-    "redacted",
-    "redacted",
-    "redacted",
-    "redacted"
-   ],
-   "scoreResult": 59,
-   "scoreCap": 69,
    "related": [
     {
      "eventId": 21367,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 23992,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -342,8 +260,8 @@
     "kind": "file",
     "value": "redacted"
    },
-   "tOffsetS": 35.3,
-   "spanS": 0.7,
+   "tOffsetSeconds": 35.3,
+   "spanSeconds": 0.7,
    "occurrences": 1
   },
   {
@@ -351,7 +269,6 @@
    "source": "dynamic_scan",
    "name": "redacted",
    "description": "redacted",
-   "summary": "redacted",
    "category": [
     "evasion"
    ],
@@ -376,17 +293,11 @@
     89955,
     90695
    ],
-   "author": "system",
-   "scoreMaximum": 100,
-   "whyMatched": "redacted",
    "inVerdictChain": false,
    "pidGens": [
     93
    ],
-   "ruleSource": "redacted",
-   "whatHappened": "redacted",
-   "whyItMatters": "redacted",
-   "whyThisTier": "redacted",
+   "whyThisLevel": "redacted",
    "notObserved": [
     "redacted",
     "redacted",
@@ -394,30 +305,18 @@
    ],
    "outcome": "",
    "scoreNote": "redacted",
-   "scoreFactors": [],
-   "scoreResult": null,
-   "scoreCap": null,
    "related": [
     {
      "eventId": 89155,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 89954,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     },
     {
      "eventId": 90694,
-     "signalId": "redacted",
-     "text": "redacted",
-     "tOffsetS": null,
-     "actor": null
+     "text": "redacted"
     }
    ],
    "actor": {
@@ -430,8 +329,8 @@
     "kind": "other",
     "value": "redacted"
    },
-   "tOffsetS": 80.6,
-   "spanS": 1.3,
+   "tOffsetSeconds": 80.6,
+   "spanSeconds": 1.3,
    "occurrences": 4
   },
   {
@@ -448,9 +347,6 @@
    "attackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
-   "author": "system",
-   "scoreMaximum": 100,
-   "findingSource": "yara_scanner",
    "artifacts": [
     "65f0aa000000000000000001"
    ]
@@ -463,6 +359,6 @@
   "benign": 40
  },
  "page": 1,
- "limit": 100,
- "totalPages": 1
+ "pageSize": 100,
+ "next": null
 }

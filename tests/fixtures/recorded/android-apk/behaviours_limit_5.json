@@ -2,10 +2,14 @@
  "items": [
   {
    "type": "process",
-   "pid": 470,
+   "process": {
+    "pid": 470,
+    "pidGen": 0,
+    "name": "",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 0,
-   "pidGen": 0,
-   "processName": "",
    "operation": "spawn",
    "eventId": 0,
    "eventCount": 1,
@@ -13,7 +17,6 @@
    "timestamp": 1795014745,
    "subject": "redacted",
    "details": {
-    "api": "fork",
     "cmdline": "redacted",
     "command": "redacted",
     "envp": [],
@@ -22,18 +25,19 @@
     "new_pid": 6415,
     "cmd": "redacted",
     "childPid": 6415,
-    "childImage": "redacted",
-    "processImage": null,
-    "semanticOperation": "SPAWN",
-    "Method": "fork"
+    "childImage": "redacted"
    }
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 1,
    "eventCount": 1,
@@ -41,28 +45,25 @@
    "timestamp": 1795014746.013,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "tid": 6415,
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 2,
    "eventCount": 1,
@@ -70,28 +71,25 @@
    "timestamp": 1795014746.643,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "tid": 6415,
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3,
    "eventCount": 1,
@@ -99,28 +97,25 @@
    "timestamp": 1795014746.645,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "tid": 6415,
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 4,
    "eventCount": 1,
@@ -128,26 +123,19 @@
    "timestamp": 1795014746.647,
    "subject": "redacted",
    "details": {
-    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
     "name": "redacted",
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "tid": 6415,
-    "via": "reflection",
-    "function": "redacted",
-    "args": "redacted",
-    "processImage": "redacted",
-    "semanticOperation": "API_CALL",
-    "Method": "redacted"
+    "via": "reflection"
    }
   }
  ],
  "total": 90,
  "totalExact": true,
  "page": 1,
- "limit": 5,
- "totalPages": 18
+ "pageSize": 5,
+ "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/behaviours?pageSize=5&page=2"
 }

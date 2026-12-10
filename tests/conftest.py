@@ -8,11 +8,20 @@ expected to receive on the wire.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from typing import Any
+import math
+import types
+import typing
+from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import datetime
+from types import SimpleNamespace
+from typing import Any, Generic, Literal, TypeVar
 
 import httpx
 import pytest
+from pydantic import BaseModel
+
+from threatzone import AsyncThreatZone, ThreatZone
+from threatzone.testing import FakeThreatZoneAPI, _responses, scenarios
 
 # ---------------------------------------------------------------------------
 # Core fixtures
@@ -28,6 +37,55 @@ def _no_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("threatzone._client._sleep", lambda _seconds: None)
     monkeypatch.setattr("threatzone._client._async_sleep", _no_async_sleep)
+
+
+@pytest.fixture
+def fake_api() -> Iterator[FakeThreatZoneAPI]:
+    """Fresh ``FakeThreatZoneAPI`` for each test, reset on teardown."""
+    fake = FakeThreatZoneAPI()
+    yield fake
+    fake.reset()
+
+
+@pytest.fixture
+def pages_of(fake_api: FakeThreatZoneAPI) -> Callable[[str], int]:
+    """Return the number of pages that one ``iter_artifacts(uuid)`` call reads from the fake."""
+
+    def count(uuid: str) -> int:
+        total = _responses.build_artifacts_response(fake_api._states[uuid]).total
+        return max(1, math.ceil(total / 100))
+
+    return count
+
+
+@pytest.fixture
+def sync_client(fake_api: FakeThreatZoneAPI) -> Iterator[ThreatZone]:
+    """Sync ``ThreatZone`` client wired to the fake transport."""
+    client = ThreatZone(
+        api_key="test-key",
+        base_url="https://fake.threat.zone/public-api",
+        http_client=fake_api.as_httpx_client(),
+    )
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+@pytest.fixture
+async def async_client(
+    fake_api: FakeThreatZoneAPI,
+) -> AsyncIterator[AsyncThreatZone]:
+    """Async ``AsyncThreatZone`` client wired to the fake transport."""
+    client = AsyncThreatZone(
+        api_key="test-key",
+        base_url="https://fake.threat.zone/public-api",
+        http_client=fake_api.as_async_httpx_client(),
+    )
+    try:
+        yield client
+    finally:
+        await client.close()
 
 
 @pytest.fixture
@@ -66,6 +124,126 @@ def mock_response() -> ResponseFactory:
     return _create
 
 
+_RECORDER_BASE_URL = "https://test.threat.zone"
+_ClientT = TypeVar("_ClientT", ThreatZone, AsyncThreatZone)
+
+
+class RequestRecorder(Generic[_ClientT]):
+    """A client on ``https://test.threat.zone`` whose ``MockTransport`` records every request
+    and answers with the bodies of the fake API."""
+
+    def __init__(
+        self,
+        fake: FakeThreatZoneAPI,
+        client: _ClientT,
+        requests: list[httpx.Request],
+        answers: list[httpx.Response],
+    ) -> None:
+        self.fake = fake
+        self.client = client
+        self.requests = requests
+        self._answers = answers
+
+    def answer_next(self, status: int, body: dict[str, object]) -> None:
+        """Answer the next request only with this status and JSON body."""
+        self._answers.append(httpx.Response(status, json=body))
+
+    @property
+    def last(self) -> httpx.Request:
+        """The last request that the client sent."""
+        return self.requests[-1]
+
+    @property
+    def uuid(self) -> str:
+        """UUID of a completed file submission of the fake."""
+        return self.fake.default_uuid
+
+    @property
+    def artifact_id(self) -> str:
+        """ID of the first artifact of ``uuid``."""
+        return self.fake._states[self.uuid].artifact_ids[0]
+
+    @property
+    def url_uuid(self) -> str:
+        """UUID of a completed URL submission of the fake."""
+        return self.fake.url_uuid
+
+
+def _recording_transport(
+    fake: FakeThreatZoneAPI,
+) -> tuple[httpx.MockTransport, list[httpx.Request], list[httpx.Response]]:
+    requests: list[httpx.Request] = []
+    answers: list[httpx.Response] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if answers:
+            return answers.pop(0)
+        return fake.as_transport().handle_request(request)
+
+    return httpx.MockTransport(handle), requests, answers
+
+
+@pytest.fixture
+def recorder() -> Iterator[RequestRecorder[ThreatZone]]:
+    """Sync ``RequestRecorder``."""
+    fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
+    transport, requests, answers = _recording_transport(fake)
+    http_client = httpx.Client(transport=transport)
+    client = ThreatZone(api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client)
+    try:
+        yield RequestRecorder(fake, client, requests, answers)
+    finally:
+        client.close()
+        http_client.close()
+
+
+@pytest.fixture
+async def async_recorder() -> AsyncIterator[RequestRecorder[AsyncThreatZone]]:
+    """Async ``RequestRecorder``."""
+    fake = FakeThreatZoneAPI(base_url=_RECORDER_BASE_URL)
+    transport, requests, answers = _recording_transport(fake)
+    http_client = httpx.AsyncClient(transport=transport)
+    client = AsyncThreatZone(
+        api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client
+    )
+    try:
+        yield RequestRecorder(fake, client, requests, answers)
+    finally:
+        await client.close()
+        await http_client.aclose()
+
+
+def _read_timeout(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("The read timed out.", request=request)
+
+
+@pytest.fixture
+def timeout_client() -> Iterator[ThreatZone]:
+    """Sync client whose transport raises ``httpx.ReadTimeout`` on every request."""
+    http_client = httpx.Client(transport=httpx.MockTransport(_read_timeout))
+    client = ThreatZone(api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client)
+    try:
+        yield client
+    finally:
+        client.close()
+        http_client.close()
+
+
+@pytest.fixture
+async def async_timeout_client() -> AsyncIterator[AsyncThreatZone]:
+    """Async client whose transport raises ``httpx.ReadTimeout`` on every request."""
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(_read_timeout))
+    client = AsyncThreatZone(
+        api_key="test-key", base_url=_RECORDER_BASE_URL, http_client=http_client
+    )
+    try:
+        yield client
+    finally:
+        await client.close()
+        await http_client.aclose()
+
+
 # ---------------------------------------------------------------------------
 # /me payload (matches src/threatzone/types/me.py)
 # ---------------------------------------------------------------------------
@@ -93,12 +271,10 @@ def sample_user_info() -> dict[str, Any]:
         },
         "plan": {
             "planName": "Professional",
-            "startTime": "2024-01-01",
-            "endTime": "2024-12-31",
             "subsTime": "yearly",
             "fileLimits": {
                 "extensions": [".exe", ".dll", ".pdf"],
-                "fileSize": "100 MB",
+                "fileSizeBytes": 104857600,
             },
             "submissionLimits": {
                 "apiLimit": 1000,
@@ -117,10 +293,7 @@ def sample_user_info() -> dict[str, Any]:
         },
         "modules": [
             {
-                "moduleId": "mod-1",
                 "moduleName": "cdr",
-                "startTime": "2024-01-01",
-                "endTime": "Unlimited",
             }
         ],
     }
@@ -198,7 +371,7 @@ def sample_metafields() -> dict[str, list[dict[str, Any]]]:
         ],
         "static": [],
         "cdr": [],
-        "url": [],
+        "url_analysis": [],
         "open_in_browser": [
             {
                 "key": "timeout",
@@ -235,7 +408,7 @@ def sample_report_status_completed() -> dict[str, Any]:
         "level": "malicious",
         "score": 95,
         "format": "v2",
-        "duration": 0.2,
+        "durationSeconds": 0.2,
         "operatingSystem": {"name": "Windows 10", "platform": "windows"},
     }
 
@@ -247,7 +420,7 @@ def sample_report_status_in_progress() -> dict[str, Any]:
         "status": "in_progress",
         "level": None,
         "score": None,
-        "duration": None,
+        "durationSeconds": None,
     }
 
 
@@ -282,11 +455,12 @@ def sample_submission_list_item(
         "private": False,
         "tags": [{"type": "malware", "value": "trojan"}],
         "reports": [sample_report_status_completed],
-        "mimetype": "application/octet-stream",
-        "size": 1024,
+        "mimeType": "application/octet-stream",
+        "sizeBytes": 1024,
         "overview": sample_submission_overview,
         "indicators": sample_indicators_rollup,
         "createdAt": "2024-01-15T10:30:00Z",
+        "lifecycle": "done",
     }
 
 
@@ -298,8 +472,8 @@ def sample_paginated_submissions(
         "items": [sample_submission_list_item],
         "total": 1,
         "page": 1,
-        "limit": 20,
-        "totalPages": 1,
+        "pageSize": 20,
+        "next": None,
     }
 
 
@@ -318,7 +492,6 @@ def sample_submission(
     return {
         "uuid": "sub-789",
         "type": "file",
-        "filename": "test.exe",
         "url": None,
         "hashes": {
             "md5": "d41d8cd98f00b204e9800998ecf8427e",
@@ -327,9 +500,8 @@ def sample_submission(
         },
         "file": {
             "name": "test.exe",
-            "size": 1024,
-            "extension": ".exe",
-            "mimetype": "application/octet-stream",
+            "sizeBytes": 1024,
+            "mimeType": "application/octet-stream",
             "isMimetypeChecked": True,
             "entrypoint": None,
             "source": {"type": "upload", "url": None},
@@ -345,34 +517,31 @@ def sample_submission(
         "mitreTechniques": ["T1547.001", "T1071.001"],
         "createdAt": "2024-01-15T10:30:00Z",
         "updatedAt": "2024-01-15T11:00:00Z",
+        "lifecycle": "done",
+        "finalized": True,
+        "finalizedAt": "2024-01-15T11:00:00Z",
     }
 
 
 @pytest.fixture
 def sample_score_breakdown() -> dict[str, Any]:
     return {
-        "decidingLayer": "indicator_mean",
-        "verdict": "Malicious",
+        "level": "malicious",
         "score": 78.5,
         "cap": 95,
         "contributors": [
             {
                 "source": "dynamic_scan",
-                "indicatorId": "ransomware-shadow-copy-delete",
                 "title": "Deletes volume shadow copies",
-                "points": 95,
+                "score": 95,
                 "level": "malicious",
             },
             {
                 "source": "static_scan",
-                "indicatorId": None,
                 "title": "Packed executable",
-                "points": 62.5,
+                "score": 62.5,
                 "level": "suspicious",
             },
-        ],
-        "whatWouldChange": [
-            "One malicious finding removes the benign findings from the mean score.",
         ],
     }
 
@@ -383,7 +552,10 @@ def sample_submission_detail(
     sample_score_breakdown: dict[str, Any],
 ) -> dict[str, Any]:
     reports = [dict(report) for report in sample_submission["reports"]]
-    reports[0]["metafields"] = {"Work Path": "Desktop", "Enable Memory Dumps": "Enabled"}
+    reports[0]["metafields"] = {
+        "work_path": {"value": "desktop", "label": "Desktop"},
+        "dump_collector": {"value": True, "label": "Enabled"},
+    }
     reports[1]["metafields"] = None
     return {
         **sample_submission,
@@ -391,15 +563,15 @@ def sample_submission_detail(
             **sample_submission["file"],
             "history": {
                 "filenames": ["test.exe", "invoice.exe"],
-                "lastReceivedAt": 1718447400000,
+                "lastReceivedAt": "2024-06-15T10:30:00.000Z",
             },
         },
         "tags": [
-            {"type": "malware", "value": "trojan", "origin": "yara", "author": "system"},
-            {"type": "campaign", "value": "q3", "origin": None, "author": "user"},
+            {"type": "malware", "value": "trojan", "origins": ["yara"], "author": "system"},
+            {"type": "campaign", "value": "q3", "origins": [], "author": "user"},
         ],
         "reports": reports,
-        "overview": {**sample_submission["overview"], "duration": 42.7},
+        "overview": {**sample_submission["overview"], "durationSeconds": 42.7},
         "scoreBreakdown": sample_score_breakdown,
     }
 
@@ -427,7 +599,6 @@ def sample_indicator() -> dict[str, Any]:
         "attackCodes": ["T1547.001"],
         "eventIds": [42, 43],
         "syscallLineNumbers": [12, 100],
-        "author": "system",
     }
 
 
@@ -435,33 +606,19 @@ def sample_indicator() -> dict[str, Any]:
 def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
     return {
         **sample_indicator,
-        "summary": "word.exe hollowed svchost.exe and resumed it.",
-        "scoreMaximum": 100,
         "pidGens": [1, 2],
-        "ruleSource": "behavior:process_hollowing",
-        "whatHappened": "word.exe started svchost.exe suspended and replaced its memory.",
-        "whyItMatters": "Malware uses process hollowing to run code in a trusted process.",
-        "whyThisTier": "The write and the resume came from the same process.",
+        "whyThisLevel": "The write and the resume came from the same process.",
         "notObserved": ["No network connection from svchost.exe"],
         "outcome": "svchost.exe ran the injected code.",
         "scoreNote": "Score: base 90 x confidence 1.05 = 95 (cap 95).",
-        "scoreFactors": ["base 90", "confidence 1.05"],
-        "scoreResult": 95,
-        "scoreCap": 95,
         "related": [
             {
                 "eventId": 1024,
-                "signalId": "sig-0012",
                 "text": "word.exe wrote C:\\Users\\analyst\\AppData\\Local\\Temp\\a.dll",
-                "tOffsetS": 4.2,
-                "actor": {"image": "word.exe", "pid": 3448},
             },
             {
                 "eventId": None,
-                "signalId": "sig-0013",
                 "text": "svchost.exe resumed",
-                "tOffsetS": None,
-                "actor": None,
             },
         ],
         "actor": {
@@ -471,8 +628,8 @@ def sample_indicator_v2(sample_indicator: dict[str, Any]) -> dict[str, Any]:
             "lineage": "explorer.exe > word.exe",
         },
         "target": {"kind": "process", "value": "svchost.exe"},
-        "tOffsetS": 4.2,
-        "spanS": 1.5,
+        "tOffsetSeconds": 4.2,
+        "spanSeconds": 1.5,
         "occurrences": 3,
     }
 
@@ -483,7 +640,6 @@ def sample_overview_indicator(sample_indicator: dict[str, Any]) -> dict[str, Any
         **sample_indicator,
         "id": "",
         "category": ["dynamic_scan"],
-        "findingSource": "dynamic_scan",
         "artifacts": ["507f1f77bcf86cd799439015"],
         "dynamicIndicatorId": "507f1f77bcf86cd799439011",
     }
@@ -498,8 +654,8 @@ def sample_indicators_response(
         "items": [sample_indicator],
         "total": 1,
         "page": 1,
-        "limit": 20,
-        "totalPages": 1,
+        "pageSize": 20,
+        "next": None,
         "levels": sample_indicator_levels,
     }
 
@@ -515,29 +671,34 @@ def sample_ioc() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_iocs_response(sample_ioc: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_ioc], "total": 1, "page": 1, "limit": 20, "totalPages": 1}
+    return {"items": [sample_ioc], "total": 1, "page": 1, "pageSize": 20, "next": None}
 
 
 @pytest.fixture
 def sample_yara_rule() -> dict[str, Any]:
     return {
         "rule": "Trojan_Generic",
-        "category": "malicious",
+        "level": "malicious",
+        "tag": "malicious",
+        "family": None,
         "artifacts": ["art-1", "art-2"],
     }
 
 
 @pytest.fixture
 def sample_yara_rules_response(sample_yara_rule: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_yara_rule], "total": 1, "page": 1, "limit": 20, "totalPages": 1}
+    return {"items": [sample_yara_rule], "total": 1, "page": 1, "pageSize": 20, "next": None}
 
 
 @pytest.fixture
 def sample_extracted_config() -> dict[str, Any]:
     return {
         "family": "AgentTesla",
+        "configHash": "b14a0d48c182116e877a7449f81afd6328b23a3832053c554e040c962e31fffb",
         "config": {"c2": "http://evil.com", "version": "1.0"},
-        "c2s": ["http://evil.com"],
+        "c2s": [
+            {"raw": "http://evil.com", "host": "evil.com", "port": None, "url": "http://evil.com"}
+        ],
         "artifacts": ["art-1"],
     }
 
@@ -546,7 +707,7 @@ def sample_extracted_config() -> dict[str, Any]:
 def sample_extracted_configs_response(
     sample_extracted_config: dict[str, Any],
 ) -> dict[str, Any]:
-    return {"items": [sample_extracted_config], "total": 1}
+    return {"items": [sample_extracted_config], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -554,7 +715,7 @@ def sample_artifact() -> dict[str, Any]:
     return {
         "id": "art-1",
         "filename": "dropped.dll",
-        "size": 2048,
+        "sizeBytes": 2048,
         "type": "sample",
         "source": "memory",
         "hashes": {
@@ -568,7 +729,7 @@ def sample_artifact() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_artifacts_response(sample_artifact: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_artifact], "total": 1}
+    return {"items": [sample_artifact], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -577,7 +738,6 @@ def sample_artifact_v2(sample_artifact: dict[str, Any]) -> dict[str, Any]:
         **sample_artifact,
         "id": "507f1f77bcf86cd799439015",
         "source": "dynamic_report",
-        "processAttribution": None,
         "analysisStatus": "skipped",
         "analysisTrigger": "auto",
         "analysisReason": "Artifact exceeds the maximum file size supported for engine analysis.",
@@ -595,7 +755,11 @@ def sample_artifact_jobs_response() -> dict[str, Any]:
             {"engineType": "static_scan", "status": "success", "errorCode": None},
             {"engineType": "ioc_extractor", "status": "failed", "errorCode": "JOB_DEAD_LETTERED"},
             {"engineType": "config_extractor", "status": "skipped", "errorCode": "JOB_SKIPPED"},
-        ]
+        ],
+        "total": 3,
+        "page": 1,
+        "pageSize": 3,
+        "next": None,
     }
 
 
@@ -613,9 +777,8 @@ def all_artifact_types() -> list[str]:
         "unpacked_file",
         "yara_rule",
         "unknown",
-        "dropped_file",
         "downloaded_file",
-        "screenshot",
+        "page_source",
     ]
 
 
@@ -668,9 +831,9 @@ def sample_dns_query() -> dict[str, Any]:
         "id": "dns-1",
         "host": "malware.example.com",
         "type": "A",
-        "status": "NOERROR",
+        "rcode": "NOERROR",
         "records": ["192.168.1.100"],
-        "timeshift": 1.234,
+        "timeshiftSeconds": 1.234,
     }
 
 
@@ -706,7 +869,7 @@ def sample_tcp_connection() -> dict[str, Any]:
         "asn": "AS15169",
         "country": "US",
         "packets": {"sent": 10, "received": 12, "empty": False},
-        "timeshift": 0.5,
+        "timeshiftSeconds": 0.5,
     }
 
 
@@ -726,7 +889,7 @@ def sample_udp_connection() -> dict[str, Any]:
         "asn": "AS15169",
         "country": "US",
         "packets": {"sent": 1, "received": 1, "empty": False},
-        "timeshift": 0.1,
+        "timeshiftSeconds": 0.1,
     }
 
 
@@ -741,12 +904,11 @@ def sample_network_threat() -> dict[str, Any]:
         "signature": "ET MALWARE Trojan Communication",
         "description": "Suricata alert",
         "severity": "high",
-        "protocol": "TCP",
+        "protocol": "tcp",
         "appProto": "TLS",
         "destinationIp": "1.2.3.4",
         "destinationPort": 443,
-        "timeshift": 2.5,
-        "metadata": {"created_at": ["2024-01-15"]},
+        "timeshiftSeconds": 2.5,
         "details": {"sid": 2024001, "rev": 3},
         "tls": {
             "version": "TLS 1.2",
@@ -794,7 +956,7 @@ def sample_network_summary_full(sample_network_summary: dict[str, Any]) -> dict[
                     "sid": 2034567,
                     "signature": "ET MALWARE Cobalt Strike Beacon",
                     "severity": 1,
-                    "protocol": "TCP",
+                    "protocol": "tcp",
                     "sourceIp": "192.0.2.86",
                     "destinationIp": "192.0.2.10",
                 }
@@ -825,7 +987,7 @@ def sample_tcp_connection_full(sample_tcp_connection: dict[str, Any]) -> dict[st
 def sample_network_threat_full(sample_network_threat: dict[str, Any]) -> dict[str, Any]:
     return {
         **sample_network_threat,
-        "severityLevel": 1,
+        "priority": 1,
         "sourceIp": "192.0.2.86",
         "sourcePort": 49712,
     }
@@ -836,7 +998,7 @@ def sample_http_request_packets() -> dict[str, Any]:
     return {
         "items": [
             {
-                "timeshift": 3.21,
+                "timeshiftSeconds": 3.21,
                 "url": "http://malware-c2.example.com/gate.php",
                 "method": "POST",
                 "destinationIp": "192.0.2.10",
@@ -852,7 +1014,7 @@ def sample_http_request_packets() -> dict[str, Any]:
                     "data": "dGVzdA==",
                 },
                 "response": {
-                    "timeshift": 3.42,
+                    "timeshiftSeconds": 3.42,
                     "destinationIp": "192.0.2.86",
                     "destinationPort": 49712,
                     "headers": {"Content-Type": "text/html"},
@@ -863,6 +1025,10 @@ def sample_http_request_packets() -> dict[str, Any]:
         ],
         "truncated": False,
         "sourceScope": None,
+        "total": 1,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
     }
 
 
@@ -890,6 +1056,10 @@ def sample_tcp_connection_packets() -> dict[str, Any]:
         ],
         "truncated": True,
         "sourceScope": "sample_attributed",
+        "total": 2,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
     }
 
 
@@ -904,16 +1074,18 @@ def sample_network_endpoints() -> dict[str, Any]:
                 "ports": [443],
                 "protocols": ["DNS", "TLS"],
                 "source": "sample",
-                "firstTimeshift": 1.25,
-                "lastTimeshift": 12.5,
+                "firstTimeshiftMs": 1.25,
+                "lastTimeshiftMs": 12.5,
                 "requestCount": 14,
                 "alertCount": 1,
-                "maxAlertSeverity": "1",
                 "processIds": [1924],
                 "attributionNote": None,
             }
         ],
         "total": 42,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
         "truncated": False,
     }
 
@@ -921,33 +1093,36 @@ def sample_network_endpoints() -> dict[str, Any]:
 @pytest.fixture
 def sample_network_host_flows() -> dict[str, Any]:
     return {
-        "flows": [
-            {
-                "protocol": "HTTP",
-                "remoteIp": "192.0.2.10",
-                "remotePort": 80,
-                "localPort": None,
-                "count": 3,
-                "bytesSent": None,
-                "bytesReceived": None,
-                "firstTimeshift": 3.21,
-                "lastTimeshift": 9.5,
-                "processIds": [1924],
-                "methods": [{"method": "POST", "count": 3}],
-                "samplePaths": ["http://malware-c2.example.com/gate.php"],
-            }
-        ],
         "totals": {"dnsQueries": 2, "httpRequests": 3, "tcpFlows": 2, "udpFlows": 0},
         "alerts": [
             {
                 "signature": "ET MALWARE Test beacon",
                 "severity": 1,
                 "count": 3,
-                "firstTimeshift": 2.5,
+                "firstTimeshiftMs": 2.5,
             }
         ],
-        "pageInfo": {"endCursor": "aGYxOjI", "hasNextPage": True},
         "truncated": False,
+        "items": [
+            {
+                "protocol": "http",
+                "remoteIp": "192.0.2.10",
+                "remotePort": 80,
+                "localPort": None,
+                "count": 3,
+                "bytesSent": None,
+                "bytesReceived": None,
+                "firstTimeshiftMs": 3.21,
+                "lastTimeshiftMs": 9.5,
+                "processIds": [1924],
+                "methods": [{"method": "POST", "count": 3}],
+                "samplePaths": ["http://malware-c2.example.com/gate.php"],
+            }
+        ],
+        "total": None,
+        "page": 1,
+        "pageSize": 1,
+        "next": "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows?first=1&after=aGYxOjI",
     }
 
 
@@ -961,7 +1136,6 @@ def sample_process() -> dict[str, Any]:
     return {
         "pid": 1234,
         "ppid": 1,
-        "tid": 1234,
         "name": "evil.exe",
         "cmd": "C:\\evil.exe --bad",
         "cwd": "C:\\Users\\victim",
@@ -978,7 +1152,7 @@ def sample_process() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_processes_response(sample_process: dict[str, Any]) -> dict[str, Any]:
-    return {"items": [sample_process], "total": 1}
+    return {"items": [sample_process], "total": 1, "page": 1, "pageSize": 1, "next": None}
 
 
 @pytest.fixture
@@ -988,14 +1162,12 @@ def sample_process_tree_response() -> dict[str, Any]:
             {
                 "pid": 1234,
                 "ppid": 1,
-                "tid": 1234,
                 "name": "evil.exe",
                 "cmd": "C:\\evil.exe",
                 "children": [
                     {
                         "pid": 5678,
                         "ppid": 1234,
-                        "tid": 5678,
                         "name": "child.exe",
                         "cmd": "child.exe arg",
                         "children": [],
@@ -1015,14 +1187,10 @@ def sample_process_tree_response() -> dict[str, Any]:
 def sample_killchain() -> dict[str, Any]:
     """A Windows V2 kill chain, as in the public API docs."""
     return {
-        "dumpCollectorActive": True,
+        "dumpCollectorEnabled": True,
         "artifactInventoryCoverage": {
             "sourceStatus": "available",
             "sourceError": None,
-            "counts": [
-                {"name": "event_file_count", "value": 3},
-                {"name": "sidecar_count", "value": 2},
-            ],
             "unretainedRowsOmitted": 0,
         },
         "createdProcesses": [
@@ -1031,14 +1199,13 @@ def sample_killchain() -> dict[str, Any]:
                 "pidGen": 4,
                 "origin": "sample",
                 "ppid": 800,
-                "tid": 4120,
-                "processName": "payload.exe",
+                "name": "payload.exe",
                 "image": "C:\\Users\\analyst\\Desktop\\payload.exe",
                 "cmd": "payload.exe --install",
                 "method": "NtCreateUserProcess",
-                "workDir": "C:\\Users\\Public",
-                "timestamp": 1790376279.55,
-                "exitTimestamp": 1790376284.1,
+                "cwd": "C:\\Users\\Public",
+                "startedAt": "2026-09-25T22:44:39.550Z",
+                "exitedAt": "2026-09-25T22:44:44.100Z",
                 "events": {
                     "items": [
                         {
@@ -1057,27 +1224,22 @@ def sample_killchain() -> dict[str, Any]:
         ],
         "droppedFiles": [
             {
-                "pid": 1508,
-                "pidGen": 4,
-                "processName": "payload.exe",
-                "executablePath": "C:\\Users\\analyst\\Desktop\\payload.exe",
+                "process": {
+                    "pid": 1508,
+                    "pidGen": 4,
+                    "name": "payload.exe",
+                    "image": "C:\\Users\\analyst\\Desktop\\payload.exe",
+                    "cwd": None,
+                },
                 "files": [
                     {
                         "path": "C:\\Users\\analyst\\AppData\\Local\\Temp\\payload.dll",
                         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-                        "fileSize": 24576,
-                        "timestamp": 1790376280.2,
+                        "sizeBytes": 24576,
+                        "droppedAt": "2026-09-25T22:44:40.200Z",
                         "artifactId": "65f0aa000000000000000001",
                         "analysisStatus": "analyzed",
                         "analysisReason": None,
-                        "rawPath": (
-                            "\\Device\\HarddiskVolume3\\Users\\analyst\\AppData\\Local\\Temp"
-                            "\\payload.dll"
-                        ),
-                        "pathAuthority": "verified_volume_map",
-                        "pathAuthorityReason": None,
-                        "sourceActorBound": True,
-                        "captureClosed": True,
                         "retention": "retained",
                         "retentionDetail": None,
                         "pidGen": 4,
@@ -1088,21 +1250,25 @@ def sample_killchain() -> dict[str, Any]:
         ],
         "memDumps": [
             {
-                "pid": 2244,
-                "processName": "rundll32.exe",
-                "executablePath": "C:\\Windows\\System32\\rundll32.exe",
+                "process": {
+                    "pid": 2244,
+                    "pidGen": None,
+                    "name": "rundll32.exe",
+                    "image": "C:\\Windows\\System32\\rundll32.exe",
+                    "cwd": None,
+                },
                 "regions": [
                     {
                         "offsetStart": "0x400000",
                         "offsetEnd": "0x401000",
                         "dumps": [
                             {
-                                "path": "C:\\dumps\\2244_0x400000.dmp",
+                                "fileName": "C:\\dumps\\2244_0x400000.dmp",
                                 "sha256": (
                                     "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
                                 ),
-                                "fileSize": 4096,
-                                "timestamp": 1790376281,
+                                "sizeBytes": 4096,
+                                "dumpedAt": "2026-09-25T22:44:41.000Z",
                                 "artifactId": "65f0aa000000000000000002",
                                 "analysisStatus": "not_analyzed",
                                 "analysisReason": None,
@@ -1119,7 +1285,7 @@ def sample_killchain() -> dict[str, Any]:
 def sample_killchain_v1() -> dict[str, Any]:
     """A kill chain of an old V1 report: no times, no V2 file fields, no inventory."""
     return {
-        "dumpCollectorActive": False,
+        "dumpCollectorEnabled": False,
         "createdProcesses": [
             {
                 "pid": 1234,
@@ -1130,10 +1296,14 @@ def sample_killchain_v1() -> dict[str, Any]:
         ],
         "droppedFiles": [
             {
-                "pid": 1234,
-                "processName": "evil.exe",
-                "executablePath": "C:\\evil.exe",
-                "files": [{"path": "C:\\evil.dll"}],
+                "process": {
+                    "pid": 1234,
+                    "pidGen": None,
+                    "name": "evil.exe",
+                    "image": "C:\\evil.exe",
+                    "cwd": None,
+                },
+                "files": [{"path": "C:\\evil.dll", "analysisStatus": "not_applicable"}],
             }
         ],
         "memDumps": [],
@@ -1149,9 +1319,8 @@ def sample_killchain_v1() -> dict[str, Any]:
 def sample_behaviour_event() -> dict[str, Any]:
     return {
         "type": "file",
-        "pid": 1234,
+        "process": {"pid": 1234, "pidGen": None, "name": "evil.exe", "image": None, "cwd": None},
         "ppid": 1,
-        "processName": "evil.exe",
         "operation": "create",
         "eventId": 42,
         "eventCount": 1,
@@ -1169,8 +1338,8 @@ def sample_behaviours_response(
         "items": [sample_behaviour_event],
         "total": 1,
         "page": 1,
-        "limit": 100,
-        "totalPages": 1,
+        "pageSize": 100,
+        "next": None,
     }
 
 
@@ -1179,6 +1348,9 @@ def sample_syscalls_response() -> dict[str, Any]:
     return {
         "items": ["00:00:01 NtCreateFile()", "00:00:02 NtWriteFile()"],
         "total": 2,
+        "page": 1,
+        "pageSize": 500,
+        "next": None,
     }
 
 
@@ -1190,8 +1362,8 @@ def sample_windows_v2_process(sample_process: dict[str, Any]) -> dict[str, Any]:
         "origin": "sample",
         "image": "C:\\Users\\victim\\evil.exe",
         "method": "NtCreateUserProcess",
-        "timestamp": 1790376279.55,
-        "exitTimestamp": 1790376284.1,
+        "startedAt": "2026-09-25T22:44:39.550Z",
+        "exitedAt": "2026-09-25T22:44:44.100Z",
     }
 
 
@@ -1203,15 +1375,15 @@ def sample_indexed_behaviours_response(
         "items": [
             {
                 **sample_behaviour_event,
-                "pidGen": 0,
+                "process": {**sample_behaviour_event["process"], "pidGen": 0},
                 "subject": "C:\\evil.dll",
                 "details": {"path": "C:\\evil.dll", "status": "success"},
             }
         ],
         "total": 1,
         "page": 1,
-        "limit": 100,
-        "totalPages": 1,
+        "pageSize": 100,
+        "next": None,
         "sortedBy": "time",
         "manyProcessesMatch": False,
     }
@@ -1220,21 +1392,26 @@ def sample_indexed_behaviours_response(
 @pytest.fixture
 def sample_behaviour_summary_response() -> dict[str, Any]:
     return {
-        "totalCount": 1337,
+        "total": 1337,
         "firstTimestamp": 1712345678.901,
         "lastTimestamp": 1712345790.5,
         "byType": [{"value": "registry", "count": 900}, {"value": "file", "count": 437}],
         "byOperation": [{"value": "RegSetValue", "count": 42}],
         "byProcess": [
             {
-                "processId": 1508,
-                "processName": "payload.exe",
+                "process": {
+                    "pid": 1508,
+                    "pidGen": None,
+                    "name": "payload.exe",
+                    "image": None,
+                    "cwd": None,
+                },
                 "count": 420,
                 "firstTimestamp": 1712345678.901,
                 "lastTimestamp": None,
             }
         ],
-        "exits": [{"processId": 1508, "eventId": 2048, "status": None}],
+        "exits": [{"pid": 1508, "eventId": 2048, "status": None}],
     }
 
 
@@ -1244,25 +1421,33 @@ def sample_behaviour_facets_response() -> dict[str, Any]:
         "items": [{"value": "RegSetValue", "count": 42}, {"value": "WriteFile", "count": 7}],
         "complete": False,
         "scannedRows": 250000,
+        "total": 2,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
     }
 
 
 @pytest.fixture
 def sample_syscall_search_response() -> dict[str, Any]:
     return {
-        "lines": [
+        "scannedTo": 3000,
+        "totalCount": 1500000,
+        "done": False,
+        "truncated": False,
+        "busy": False,
+        "retryAfterSeconds": None,
+        "items": [
             {
                 "line": 3000,
                 "raw": "ntdll!NtCreateFile(FileHandle=0x0, Status=0xC0000034) "
                 "// Process Name:a.exe PID:3568 TID:4100",
             }
         ],
-        "nextFromLine": 3000,
-        "scannedTo": 3000,
-        "totalCount": 1500000,
-        "done": False,
-        "truncated": False,
-        "busy": False,
+        "total": None,
+        "page": 1,
+        "pageSize": 200,
+        "next": "/public-api/submissions/sub-789/syscalls/search?search=NtCreateFile&afterLine=3000&page=2&pageSize=200",
     }
 
 
@@ -1281,13 +1466,12 @@ def sample_cdr_response() -> dict[str, Any]:
         "sanitizedFileInfo": {
             "description": "Sanitized",
             "fileType": "PDF",
-            "fileSize": 1024,
+            "sizeBytes": 1024,
             "sha256": "ab" * 32,
             "name": "doc.pdf",
             "details": [{"name": "macro", "action": "removed", "data": None}],
         },
-        "elapsedTime": "00:00:43",
-        "metafields": None,
+        "elapsedSeconds": 43.0,
     }
 
 
@@ -1296,7 +1480,7 @@ def sample_static_scan_response() -> dict[str, Any]:
     return {
         "submission": "uuid-1",
         "status": "completed",
-        "reportFormat": "exe",
+        "format": "exe",
         "level": "malicious",
         "score": 92.0,
         "fileInfo": {
@@ -1304,16 +1488,25 @@ def sample_static_scan_response() -> dict[str, Any]:
             "sha1": "b" * 40,
             "sha256": "c" * 64,
             "ssdeep": "x",
-            "mime_type": "application/x-dosexec",
-            "file_type": "PE32",
+            "mimeType": "application/x-dosexec",
+            "fileType": "PE32",
             "entropy": 7.1,
-            "filesize": "1.00 MB",
+            "sizeBytes": 1048576,
         },
         "strings": {"totalCount": 1234},
         "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
-        "analysisTime": "00:00:02",
-        "metafields": None,
-        "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
+        "analysisTimeSeconds": 2.0,
+        "imports": {
+            "files": ["kernel32.dll"],
+            "entries": [
+                {
+                    "address": "0x402000",
+                    "name": "VirtualAlloc",
+                    "blacklist": True,
+                    "filename": "kernel32.dll",
+                }
+            ],
+        },
         "peExeSections": [{"name": ".text", "entropy": 6.5}],
     }
 
@@ -1351,7 +1544,7 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
     return {
         "submission": "uuid-1",
         "status": "completed",
-        "reportFormat": "onenote",
+        "format": "onenote",
         "level": "malicious",
         "score": 88.0,
         "fileInfo": {
@@ -1359,21 +1552,20 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
             "sha1": "b" * 40,
             "sha256": "c" * 64,
             "ssdeep": "x",
-            "mime_type": "application/onenote",
-            "file_type": "OneNote",
+            "mimeType": "application/onenote",
+            "fileType": "OneNote",
             "entropy": 5.2,
-            "filesize": "204800",
+            "sizeBytes": 204800,
             "realFilename": "notepad.exe",
             "realSha256": "d" * 64,
         },
         "strings": {"totalCount": 12},
         "dieResults": [],
-        "analysisTime": "00:00:03",
-        "metafields": None,
+        "analysisTimeSeconds": 3.0,
         "oneNoteEmbeddedFiles": [
             {
                 "name": "click_me.exe",
-                "size": 204800,
+                "sizeBytes": 204800,
                 "type": "PE32",
                 "md5": "1" * 32,
                 "sha1": "2" * 40,
@@ -1384,7 +1576,6 @@ def sample_static_scan_onenote_response() -> dict[str, Any]:
                 "mimeType": "application/x-dosexec",
                 "extension": ".exe",
                 "identity": "{3F5A2B10-6C1D-4E7A-9B8C-0D1E2F3A4B5C}",
-                "filesize": "204800",
                 "entropy": 7.42,
                 "lastModifiedTime": "2024-01-01T00:00:00Z",
                 "embeddedFileName": "click_me.exe",
@@ -1408,7 +1599,6 @@ def sample_string_facts() -> dict[str, Any]:
                 "kind": "bot-token",
                 "value": _SAMPLE_BOT_TOKEN_URL,
                 "count": 2,
-                "display": _SAMPLE_BOT_TOKEN_URL,
                 "host": "api.telegram.org",
                 "detail": "Telegram",
                 "source": f'url = "{_SAMPLE_BOT_TOKEN_URL}"',
@@ -1418,7 +1608,6 @@ def sample_string_facts() -> dict[str, Any]:
                 "kind": "ip",
                 "value": "192.0.2.10",
                 "count": 1,
-                "display": "192.0.2.10",
                 "host": "192.0.2.10",
                 "detail": None,
                 "source": "connect 192.0.2.10",
@@ -1446,13 +1635,16 @@ def sample_strings_page() -> dict[str, Any]:
         "items": [
             {
                 "value": "IsDebuggerPresent",
-                "from_source": "ascii",
+                "fromSource": "ascii",
                 "blacklist": True,
                 "hint": "anti-debug",
             },
-            {"value": "kernel32.dll", "from_source": "utf16", "blacklist": False, "hint": None},
+            {"value": "kernel32.dll", "fromSource": "utf16", "blacklist": False, "hint": None},
         ],
-        "itemsCount": 1423,
+        "total": 1423,
+        "page": 1,
+        "pageSize": 2,
+        "next": "/submissions/uuid-1/static-scan/strings/items?start=2&end=4",
         "start": 0,
         "end": 2,
         "downloadLink": "/public-api/submissions/uuid-1/static-scan/strings",
@@ -1464,11 +1656,14 @@ def sample_signature_check_response() -> dict[str, Any]:
     return {
         "items": [
             {
-                "artifact": "art-1",
-                "data": {"signed": True, "signer": "Microsoft Corporation"},
+                "artifactId": "art-1",
+                "data": {"signed": True, "verified": True, "publisher": "Microsoft Corporation"},
             }
         ],
         "total": 1,
+        "page": 1,
+        "pageSize": 1,
+        "next": None,
     }
 
 
@@ -1481,25 +1676,25 @@ def sample_signature_check_response() -> dict[str, Any]:
 def sample_eml_analysis() -> dict[str, Any]:
     return {
         "headers": {
-            "message_id": "<msg@example>",
+            "messageId": "<msg@example>",
             "subject": "Hello",
             "date": "2024-01-15",
-            "from_email": "alice@example.com",
-            "to_emails": ["bob@example.com"],
-            "cc_emails": [],
-            "bcc_emails": [],
+            "fromEmail": "alice@example.com",
+            "toEmails": ["bob@example.com"],
+            "ccEmails": [],
+            "bccEmails": [],
         },
-        "other_headers": {"X-Mailer": "Outlook"},
+        "otherHeaders": {"X-Mailer": "Outlook"},
         "attachments": [
             {
                 "filename": "doc.pdf",
-                "size": 1024,
+                "sizeBytes": 1024,
                 "extension": ".pdf",
-                "mime_type": "application/pdf",
+                "mimeType": "application/pdf",
                 "hash": {"md5": "abcd", "sha1": "efgh", "sha256": "ijkl"},
             }
         ],
-        "qr_results": [{"data": "https://qr.example.com", "filename": "qr.png"}],
+        "qrResults": [{"data": "https://qr.example.com", "filename": "qr.png"}],
         "artifact": "art-1",
     }
 
@@ -1512,23 +1707,40 @@ def sample_eml_analysis_list(sample_eml_analysis: dict[str, Any]) -> list[dict[s
 @pytest.fixture
 def sample_mitre_response() -> dict[str, Any]:
     return {
-        "techniques": ["T1547.001", "T1071.001"],
         "total": 2,
+        "page": 1,
+        "pageSize": 100,
+        "next": None,
+        "items": [
+            {
+                "techniqueId": technique_id,
+                "name": name,
+                "tacticIds": ["TA0003"],
+                "score": 40,
+                "inVerdictChain": False,
+                "indicatorIds": [],
+            }
+            for technique_id, name in (
+                ("T1547.001", "Registry Run Keys / Startup Folder"),
+                ("T1071.001", "Web Protocols"),
+            )
+        ],
     }
 
 
 @pytest.fixture
 def sample_mitre_response_with_items() -> dict[str, Any]:
     return {
-        "techniques": ["T1055", "T1547.001", "T9999"],
         "total": 3,
+        "page": 1,
+        "pageSize": 2,
+        "next": None,
         "items": [
             {
                 "techniqueId": "T1055",
                 "name": "Process Injection",
                 "tacticIds": ["TA0004", "TA0005"],
                 "score": 85,
-                "scoreMaximum": 100,
                 "inVerdictChain": True,
                 "indicatorIds": ["665f1c2e9b1d4a0012ab34cd", "665f1c2e9b1d4a0012ab34ce"],
             },
@@ -1537,7 +1749,6 @@ def sample_mitre_response_with_items() -> dict[str, Any]:
                 "name": "Registry Run Keys / Startup Folder",
                 "tacticIds": ["TA0003", "TA0004"],
                 "score": 40.5,
-                "scoreMaximum": 100,
                 "inVerdictChain": False,
                 "indicatorIds": ["665f1c2e9b1d4a0012ab34cf"],
             },
@@ -1563,11 +1774,6 @@ def sample_url_analysis_response() -> dict[str, Any]:
             "country": "US",
             "isp": "EvilNet",
             "organization": "Evil Inc",
-            "threatStatus": {
-                "verdict": "malicious",
-                "title": "Phishing",
-                "description": "Known phishing host",
-            },
         },
         "dnsRecords": [{"type": "A", "records": ["1.2.3.4"]}],
         "whois": {
@@ -1585,37 +1791,40 @@ def sample_url_analysis_response() -> dict[str, Any]:
         "sslCertificate": {
             "subject": "CN=evil.com",
             "issuer": "Evil CA",
-            "renewedAt": 1700000000,
-            "expiresAt": 1900000000,
+            "validFrom": "2023-11-14T22:13:20.000Z",
+            "validTo": "2030-03-17T17:46:40.000Z",
             "serialNumber": "01:02:03",
             "fingerprint": "ab:cd:ef",
         },
         "responseHeaders": {"Server": "nginx"},
-        "extractedFile": {
-            "uuid": "extracted-1",
-            "threatStatus": {
-                "verdict": "suspicious",
-                "title": "PE",
-                "description": "Suspicious dropper",
-            },
-        },
         "threatAnalysis": {
-            "overview": [
+            "urlResults": [
                 {
-                    "source": "intel-1",
-                    "title": "Phishing kit",
-                    "description": "matched",
-                    "verdict": "malicious",
+                    "id": "3f1a9c0d5e7b2a64",
+                    "parentId": None,
+                    "hop": 0,
+                    "via": "submitted",
+                    "redirectStatus": None,
+                    "url": "https://evil.com/login",
+                    "overview": [
+                        {
+                            "source": "intel-1",
+                            "title": "Phishing kit",
+                            "description": "matched",
+                            "verdict": "malicious",
+                        }
+                    ],
+                    "blacklist": True,
+                    "threatDetails": [{"source": "intel-1", "details": {"family": "EvilKit"}}],
+                    "navigationContext": None,
                 }
             ],
-            "blacklist": True,
-            "threatDetails": [{"source": "intel-1", "details": {"family": "EvilKit"}}],
         },
-        "pages": ["https://evil.com/login"],
+        "sitemapUrls": ["https://evil.com/login"],
         "threatScore": 72,
-        "riskLevel": "High",
+        "riskBand": "high",
         "privacyScore": 35,
-        "privacyRiskLevel": "Medium",
+        "privacyRiskBand": "medium",
         "privacyBreakdown": [
             {
                 "factor": "trackers",
@@ -1624,13 +1833,6 @@ def sample_url_analysis_response() -> dict[str, Any]:
                 "detail": "5 trackers",
             }
         ],
-        "verdictProvenance": {
-            "rawVerdict": "malicious",
-            "quorumApplied": False,
-            "allowlistApplied": False,
-            "collectionState": "ok",
-            "pass": "final",
-        },
         "impersonationTarget": {
             "brandName": "PayPal",
             "canonicalDomain": "paypal.com",
@@ -1647,11 +1849,14 @@ def sample_url_analysis_response() -> dict[str, Any]:
             {
                 "source": "urlhaus",
                 "detectionType": "malware_url",
-                "severity": "high",
+                "level": "malicious",
                 "details": "listed",
             }
         ],
-        "metafields": {"timeout": 240, "record_session": True},
+        "metafields": {
+            "timeout": {"value": 240, "label": "240 Seconds"},
+            "record_session": {"value": True, "label": None},
+        },
         "scoredAt": "2026-08-27T10:00:00.000Z",
     }
 
@@ -1665,19 +1870,16 @@ def url_analysis_session_payload() -> dict[str, Any]:
         "queuePosition": None,
         "vncAvailable": True,
         "reportAvailable": False,
-        "startedAt": 1756288800000,
-        "readyAt": 1756288805000,
-        "expiresAt": 1756288920000,
+        "startedAt": "2025-08-27T10:00:00.000Z",
+        "readyAt": "2025-08-27T10:00:05.000Z",
+        "expiresAt": "2025-08-27T10:02:00.000Z",
         "finishedAt": None,
         "failureCode": None,
         "extensionsUsed": 0,
         "extensionsMax": 3,
-        "sessionConfig": {
-            "deviceProfileId": "iphone-15-pro",
-            "networkConfigId": None,
-            "sessionDurationSeconds": 240,
-            "devicePresetId": "68b0000000000000000000a1",
-            "devicePresetName": "iPhone 15 Pro",
+        "metafields": {
+            "timeout": {"value": 240, "label": "240 Seconds"},
+            "device_preset": {"value": "68b0000000000000000000a1", "label": "iPhone 15 Pro"},
         },
         "link": "wss://gateway.example/?token=abc",
         "expired": False,
@@ -1690,13 +1892,9 @@ def url_analysis_indicators_payload() -> dict[str, Any]:
         "state": "available",
         "unavailableReason": None,
         "snapshot": {
-            "schemaVersion": 1,
-            "scoringVersion": "url-score-v3",
-            "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
-            "pass": "final",
+            "revision": "5399f1191fe095d5a431c9606018bb3d",
             "scoredAt": "2026-10-01T09:30:00.000Z",
             "browserSnapshot": {
-                "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
                 "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
             },
             "threatScore": 20,
@@ -1704,28 +1902,24 @@ def url_analysis_indicators_payload() -> dict[str, Any]:
             "indicators": [
                 {
                     "id": "domain-age",
-                    "ruleId": "whois.domain_age",
                     "source": "whois",
                     "family": "reputation",
                     "title": "Domain registered recently",
                     "reason": "The domain was registered 3 days before the analysis.",
                     "availability": "measured",
                     "confidence": "high",
-                    "originalRuleScore": 2,
-                    "weightedPoints": 20,
                     "disposition": "contributing",
-                    "suppressedBy": None,
                     "evidenceRefs": [{"kind": "report", "id": "whois", "available": True}],
                 }
             ],
             "aggregation": {
-                "highPoints": 20,
-                "heuristicPoints": 0,
+                "highScore": 20,
+                "heuristicScore": 0,
                 "reputationCredits": [
                     {
                         "ruleId": "tranco.top_rank",
                         "eligible": False,
-                        "nominalPoints": 10,
+                        "nominalScore": 10,
                         "reason": "The domain is not in a top-ranked list.",
                     }
                 ],
@@ -1761,9 +1955,8 @@ def url_analysis_evidence_payload() -> dict[str, Any]:
 def url_analysis_browser_section_payload() -> dict[str, Any]:
     return {
         "section": "tls",
-        "jobId": "6710a3f2c1d2e3f4a5b6c7d8",
-        "revision": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
-        "updatedAt": 1760000000000,
+        "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
+        "updatedAt": "2025-10-09T08:53:20.000Z",
         "data": {
             "tls": {"protocol": "TLS 1.3", "issuer": "Example CA", "sanList": ["example.com"]}
         },
@@ -1774,18 +1967,20 @@ def url_analysis_browser_section_payload() -> dict[str, Any]:
 def device_presets_payload() -> list[dict[str, Any]]:
     return [
         {
-            "id": "68b0000000000000000000a2",
+            "value": "68b0000000000000000000a2",
             "name": "Desktop",
             "category": "desktop",
             "baseKey": "desktop-chrome",
             "default": True,
+            "accessible": True,
         },
         {
-            "id": "68b0000000000000000000a1",
+            "value": "68b0000000000000000000a1",
             "name": "iPhone 15 Pro",
             "category": "mobile",
             "baseKey": "iphone-15-pro",
             "default": False,
+            "accessible": True,
         },
     ]
 
@@ -1801,15 +1996,13 @@ def sample_media_files() -> list[dict[str, Any]]:
         {
             "id": "media-1",
             "name": "screenshot_001.png",
-            "contentType": "image/png",
-            "size": 50000,
+            "sizeBytes": 50000,
             "kind": "screenshot",
         },
         {
             "id": "media-2",
             "name": "video.mp4",
-            "contentType": "video/mp4",
-            "size": 5000000,
+            "sizeBytes": 5000000,
             "kind": "video",
         },
     ]
@@ -1845,16 +2038,21 @@ def sample_network_exfil_request() -> dict[str, Any]:
         "method": "POST",
         "apiMethod": "sendDocument",
         "targetId": "123456789",
-        "maskedTarget": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
+        "target": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
         "requestBytes": 1051,
         "replyStatus": None,
         "requestCount": 1,
         "capture": "decrypted_https",
-        "firstSeen": "2026-10-08T15:12:46.875Z",
+        "firstSeenAt": "2026-10-08T15:12:46.875Z",
         "score": 80,
-        "tier": "Malicious",
-        "processId": 1508,
-        "processImage": "C:\\Users\\analyst\\AppData\\Local\\Temp\\sample.exe",
+        "level": "malicious",
+        "process": {
+            "pid": 1508,
+            "pidGen": None,
+            "name": None,
+            "image": "C:\\Users\\analyst\\AppData\\Local\\Temp\\sample.exe",
+            "cwd": None,
+        },
         "text": "A file was uploaded to the Telegram bot 123456789.",
     }
 
@@ -1873,16 +2071,15 @@ def sample_ai_report_evidence() -> dict[str, Any]:
 def sample_ai_report(sample_ai_report_evidence: dict[str, Any]) -> dict[str, Any]:
     evidence = sample_ai_report_evidence
     return {
-        "jobId": None,
         "status": "completed",
-        "verdict": "malicious",
+        "level": "malicious",
         "confidence": "high",
         "agreesWithEngine": True,
         "family": "AgentTesla",
         "familyStatus": "confirmed",
         "report": {
             "summary": {
-                "verdict": "malicious",
+                "level": "malicious",
                 "confidence": "high",
                 "text": "The sample drops a stealer payload and contacts a C2 host.",
                 "engineVerdict": "malicious",
@@ -1986,7 +2183,6 @@ def sample_ai_report(sample_ai_report_evidence: dict[str, Any]) -> dict[str, Any
 @pytest.fixture
 def sample_ai_report_failed() -> dict[str, Any]:
     return {
-        "jobId": None,
         "status": "failed",
         "verdict": None,
         "confidence": None,
@@ -2003,7 +2199,7 @@ def sample_ai_report_failed() -> dict[str, Any]:
 
 @pytest.fixture
 def sample_ai_report_in_progress() -> dict[str, Any]:
-    return {"status": "in_progress", "jobId": None, "stage": "writing"}
+    return {"status": "in_progress", "stage": "writing"}
 
 
 @pytest.fixture
@@ -2015,30 +2211,29 @@ def sample_ai_report_regenerate() -> dict[str, Any]:
 def sample_verdict() -> dict[str, Any]:
     """A Windows V2 schema 2.1 verdict, as in the public API docs."""
     return {
-        "format": "windows-v2-worker-1",
         "score": 45,
-        "tier": "Suspicious",
+        "level": "suspicious",
         "summary": "Suspicious (45/100): the sample read the clipboard.",
         "narrative": {
-            "headline": "Suspicious (45/100): the sample read the clipboard.",
             "sequence": [
                 {
                     "seq": 3,
-                    "tOffsetS": 1.2,
-                    "pid": 1924,
-                    "image": "invoice.exe",
+                    "tOffsetSeconds": 1.2,
+                    "process": {
+                        "pid": 1924,
+                        "pidGen": None,
+                        "name": "invoice.exe",
+                        "image": None,
+                        "cwd": None,
+                    },
                     "text": "Read the clipboard.",
                 }
             ],
-            "decisive": [
-                {"source": "policy:win.collect.clipboard_policy", "text": "Clipboard read."}
-            ],
-            "tierReason": "Owner policy floor. Malicious needs an upload of the data.",
+            "decisive": [{"text": "Clipboard read."}],
             "notObserved": ["no persistence request"],
             "wouldRaise": ["an upload of the clipboard data"],
             "wouldLower": [],
             "coverageNote": None,
-            "text": "Suspicious (45/100): the sample read the clipboard.",
         },
         "story": {
             "summary": ["invoice.exe connected to 203.0.113.7:5552 41 times."],
@@ -2049,8 +2244,14 @@ def sample_verdict() -> dict[str, Any]:
             },
             "steps": [
                 {
-                    "tOffsetS": 1.5,
-                    "process": {"image": "invoice.exe", "pid": 1924},
+                    "tOffsetSeconds": 1.5,
+                    "process": {
+                        "image": None,
+                        "pid": 1924,
+                        "pidGen": None,
+                        "name": "invoice.exe",
+                        "cwd": None,
+                    },
                     "category": "network",
                     "text": "Connected to 203.0.113.7:5552.",
                     "count": 41,
@@ -2071,9 +2272,8 @@ def sample_verdict() -> dict[str, Any]:
 def sample_verdict_legacy() -> dict[str, Any]:
     """The verdict of a legacy report: every field is null."""
     return {
-        "format": None,
         "score": None,
-        "tier": None,
+        "level": None,
         "summary": None,
         "narrative": None,
         "story": None,
@@ -2092,13 +2292,13 @@ def sample_run_notes() -> dict[str, Any]:
                 "Starting loader\nbot token 123456:AAH-secret-value\n"
                 'Exception in thread "main" java.lang.IllegalStateException: no config\n'
             ),
-            "size": 120,
+            "sizeBytes": 120,
             "truncated": False,
         },
         "analysisCutShort": {
             "basis": "unfinished_download",
-            "endedAtS": 540,
-            "requestedWindowS": 540,
+            "endedAtSeconds": 540,
+            "requestedWindowSeconds": 540,
             "text": "The analysis window ended while the sample was still downloading.",
             "transfer": {
                 "url": "cdn.example.com/payload.bin",
@@ -2106,7 +2306,12 @@ def sample_run_notes() -> dict[str, Any]:
                 "declaredBytes": 4194304,
             },
         },
-        "networkNotes": ["The sandbox network refused 3 outgoing mail connections."],
+        "networkNotes": [
+            {
+                "code": "outgoing_mail_refused",
+                "text": "The sandbox network refused 3 outgoing mail connections.",
+            }
+        ],
         "submissionHints": [],
         "runNotes": [
             {
@@ -2114,7 +2319,7 @@ def sample_run_notes() -> dict[str, Any]:
                 "text": "The submitted program exited on its own 1.1 s after it started.",
             }
         ],
-        "isDumpCollectorActivated": True,
+        "dumpCollectorEnabled": True,
     }
 
 
@@ -2127,28 +2332,196 @@ def sample_run_notes_legacy() -> dict[str, Any]:
         "networkNotes": [],
         "submissionHints": [],
         "runNotes": [],
-        "isDumpCollectorActivated": False,
+        "dumpCollectorEnabled": False,
     }
 
 
+def _completed_fake_payload(path: str) -> Any:
+    fake = FakeThreatZoneAPI()
+    sha256 = scenarios.seed_malicious_pe(fake)
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    uuid = client.get(f"/submissions/search/sha256/{sha256}").json()["items"][0]["uuid"]
+    for _ in range(4):
+        client.get(f"/submissions/{uuid}")
+    return client.get(f"/submissions/{uuid}{path}").json()
+
+
+def dynamic_verdict_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``Submission.dynamic_verdict``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")["dynamicVerdict"]
+    return {**payload, **overrides}
+
+
+def verdict_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/verdict``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/verdict")
+    return {**payload, **overrides}
+
+
+def run_notes_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/run``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/run")
+    return {**payload, **overrides}
+
+
+def summary_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/summary``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/summary")
+    return {**payload, **overrides}
+
+
+def ioc_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/iocs`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/iocs")["items"][0]
+    return {**payload, **overrides}
+
+
+def reason_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one IoC reason, read from the fake."""
+    payload: dict[str, Any] = ioc_payload()["reasons"][0]
+    return {**payload, **overrides}
+
+
+def artifact_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/artifacts`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/artifacts")["items"][0]
+    return {**payload, **overrides}
+
+
+def report_row_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``reports[]`` row of ``GET /submissions/{uuid}``, read from the
+    fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")["reports"][0]
+    return {**payload, **overrides}
+
+
+def environment_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /config/environments`` item, read from the fake."""
+    fake = FakeThreatZoneAPI()
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    payload: dict[str, Any] = client.get("/config/environments").json()["items"][0]
+    return {**payload, **overrides}
+
+
+def submission_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}``, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("")
+    return {**payload, **overrides}
+
+
+def exfil_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/exfil-requests`` item, read from
+    the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/exfil-requests")["items"][0]
+    return {**payload, **overrides}
+
+
+def threat_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/threats`` item, read from the
+    fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/threats")["items"][0]
+    return {**payload, **overrides}
+
+
+def dns_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/dns`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/dns")["items"][0]
+    return {**payload, **overrides}
+
+
+def connection_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of one ``GET /submissions/{uuid}/network/tcp`` item, read from the fake."""
+    payload: dict[str, Any] = _completed_fake_payload("/network/tcp")["items"][0]
+    return {**payload, **overrides}
+
+
+def _completed_url_fake_payload(path: str) -> Any:
+    fake = FakeThreatZoneAPI()
+    client = fake.as_httpx_client()
+    client.headers["Authorization"] = "Bearer test-key"
+    return client.get(f"/submissions/{fake.url_uuid}/url-analysis{path}").json()
+
+
+def url_analysis_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/url-analysis``, read from the fake."""
+    payload: dict[str, Any] = _completed_url_fake_payload("")
+    return {**payload, **overrides}
+
+
+def session_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``GET /submissions/{uuid}/url-analysis/session``, read from the fake."""
+    payload: dict[str, Any] = _completed_url_fake_payload("/session")
+    return {**payload, **overrides}
+
+
+def ssl_payload(**overrides: Any) -> dict[str, Any]:
+    """Wire payload of ``UrlAnalysisResponse.sslCertificate``, read from the fake."""
+    payload: dict[str, Any] = url_analysis_payload()["sslCertificate"]
+    return {**payload, **overrides}
+
+
+class FakeClock:
+    """Monotonic clock for the wait loops. A sleep moves the clock forward and returns at once."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    async def async_sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 @pytest.fixture
-def sample_annotations() -> dict[str, Any]:
-    """The annotations view of the caller workspace, as in the public API docs."""
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    """Give the clients a ``FakeClock``. Only the client modules see it; the event loop keeps
+    the real clock."""
+    fake = FakeClock()
+    fake_time = SimpleNamespace(monotonic=fake.monotonic, sleep=fake.sleep)
+    monkeypatch.setattr("threatzone._sync_client.time", fake_time)
+    monkeypatch.setattr("threatzone._async_client.time", fake_time)
+    monkeypatch.setattr("threatzone._async_client.asyncio", SimpleNamespace(sleep=fake.async_sleep))
+    return fake
+
+
+def _minimum_value(annotation: Any) -> Any:
+    origin = typing.get_origin(annotation)
+    if origin is typing.Annotated:
+        return _minimum_value(typing.get_args(annotation)[0])
+    if origin is Literal:
+        return typing.get_args(annotation)[0]
+    if origin in (typing.Union, types.UnionType):
+        arms = [arm for arm in typing.get_args(annotation) if arm is not type(None)]
+        return _minimum_value(arms[0])
+    if origin in (list, set, frozenset, tuple):
+        return []
+    if origin is dict:
+        return {}
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return required_minimum(annotation)
+    scalars: dict[Any, Any] = {
+        str: "x",
+        int: 0,
+        float: 0.0,
+        bool: False,
+        datetime: "2026-01-01T00:00:00Z",
+    }
+    if annotation in scalars:
+        return scalars[annotation]
+    raise TypeError(f"no minimum value for {annotation!r}")
+
+
+def required_minimum(model: type[BaseModel]) -> dict[str, Any]:
+    """Build the smallest wire payload of ``model``: one value for each required field, keyed
+    by its alias."""
     return {
-        "submissionUuid": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
-        "pins": [
-            {
-                "id": "c1c2c3c4-e5f6-4789-abcd-ef1234567892",
-                "kind": "process",
-                "ref": "process:pid-4120",
-                "label": "payload.exe",
-                "createdBy": "64a000000000000000000001",
-                "createdAt": "2026-10-14T08:00:00.000Z",
-            }
-        ],
-        "note": {
-            "text": "The sample drops a second stage.",
-            "updatedBy": "64a000000000000000000001",
-            "updatedAt": "2026-10-14T08:05:00.000Z",
-        },
+        field.alias or name: _minimum_value(field.annotation)
+        for name, field in model.model_fields.items()
+        if field.is_required()
     }

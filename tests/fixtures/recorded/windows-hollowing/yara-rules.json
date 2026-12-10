@@ -2,14 +2,18 @@
  "items": [
   {
    "rule": "ImportTableIsBad",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "pe_no_import_table",
-   "category": "suspicious",
+   "level": "suspicious",
+   "tag": "suspicious",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
@@ -17,6 +21,6 @@
  ],
  "total": 2,
  "page": 1,
- "limit": 20,
- "totalPages": 1
+ "pageSize": 20,
+ "next": null
 }

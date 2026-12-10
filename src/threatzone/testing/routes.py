@@ -2,7 +2,8 @@
 
 Handles only the path component (the host is matched up-front by the
 fake_api.FakeThreatZoneAPI). Each route is a compiled regex against the path
-suffix below ``/public-api``.
+suffix below ``/public-api``. A route with an old path matches the canonical path and
+the old path under one name, as the API keeps the old path as an alias.
 """
 
 from __future__ import annotations
@@ -33,8 +34,9 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ),
     ("get_environments", re.compile(r"^/config/environments$")),
     ("get_device_presets", re.compile(r"^/config/device-presets$")),
-    ("list_network_configs", re.compile(r"^/v1/network-configs$")),
+    ("list_network_configs", re.compile(r"^/(?:v1/)?network-configs$")),
     ("list_submissions", re.compile(r"^/submissions$")),
+    ("get_submission_metrics", re.compile(r"^/submissions/metrics$")),
     (
         "search_by_sha256",
         re.compile(rf"^/submissions/search/sha256/(?P<sha256>{_SHA})$"),
@@ -51,6 +53,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     (
         "get_artifact_jobs",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)/jobs$"),
+    ),
+    (
+        "get_artifact",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)$"),
     ),
     ("get_eml_analysis", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/eml-analysis$")),
     ("get_mitre", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/mitre$")),
@@ -129,6 +135,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/exfil-requests$"),
     ),
     (
+        "get_typed_credentials",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/typed-credentials$"),
+    ),
+    (
         "get_http_request_packets",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/network/http/(?P<row_id>[^/]+)/packets$"),
     ),
@@ -151,7 +161,6 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ("get_ai_report", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/ai-report$")),
     ("get_verdict", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/verdict$")),
     ("get_run", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/run$")),
-    ("get_annotations", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations$")),
     (
         "download_iocs",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/iocs$"),
@@ -159,6 +168,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     (
         "download_pcap",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/pcap$"),
+    ),
+    (
+        "download_archive",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/download/archive$"),
     ),
     (
         "download_https_pcap",
@@ -217,6 +230,10 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis$"),
     ),
     (
+        "get_similar_url_analyses",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/similar$"),
+    ),
+    (
         "get_url_analysis_indicators",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/indicators$"),
     ),
@@ -244,16 +261,72 @@ _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+LIST_ROUTES: frozenset[str] = frozenset(
+    {
+        "get_metafields_by_type",
+        "get_environments",
+        "get_device_presets",
+        "list_network_configs",
+        "list_submissions",
+        "search_by_sha256",
+        "get_indicators",
+        "get_iocs",
+        "get_yara_rules",
+        "get_extracted_configs",
+        "get_artifacts",
+        "get_artifact_jobs",
+        "get_eml_analysis",
+        "get_mitre",
+        "get_signature_check",
+        "get_processes",
+        "get_behaviours",
+        "get_syscalls",
+        "get_behaviour_facets",
+        "get_behaviour_matches",
+        "get_network_dns",
+        "get_network_http",
+        "get_network_tcp",
+        "get_network_udp",
+        "get_network_threats",
+        "get_network_exfil_requests",
+        "get_typed_credentials",
+        "get_http_request_packets",
+        "get_tcp_connection_packets",
+        "get_udp_connection_packets",
+        "get_network_endpoints",
+        "get_network_host_flows",
+        "get_similar_url_analyses",
+        "list_media",
+    }
+)
+"""Names of the GET routes whose body has a ``next`` link. Every one of them except
+``get_network_host_flows`` returns the list envelope ``{items, total, page, pageSize, next}``."""
+
 _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
     ("create_sandbox", re.compile(r"^/submissions/sandbox$")),
     ("create_static", re.compile(r"^/submissions/static$")),
     ("create_cdr", re.compile(r"^/submissions/cdr$")),
-    ("create_url_analysis", re.compile(r"^/submissions/url_analysis$")),
-    ("create_open_in_browser", re.compile(r"^/submissions/open_in_browser$")),
-    ("url_download", re.compile(r"^/submissions/url_download$")),
+    ("create_url_analysis", re.compile(r"^/submissions/(?:url-analysis|url_analysis)$")),
+    (
+        "create_open_in_browser",
+        re.compile(r"^/submissions/(?:open-in-browser|open_in_browser)$"),
+    ),
+    ("url_download", re.compile(r"^/submissions/(?:url-download|url_download)$")),
     (
         "analyze_artifact",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/artifacts/(?P<artifact_id>[^/]+)/analyze$"),
+    ),
+    (
+        "extend_dynamic_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/dynamic/session/extend$"),
+    ),
+    (
+        "stop_dynamic_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/dynamic/session/stop$"),
+    ),
+    (
+        "extend_url_analysis_session",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/url-analysis/session/extend$"),
     ),
     (
         "stop_url_analysis_session",
@@ -269,35 +342,39 @@ _ROUTES_POST: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "restart_url_analysis",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/restart/url_analysis$"),
+        re.compile(
+            rf"^/submissions/(?P<uuid>{_UUID})/(?:url-analysis/restart|restart/url_analysis)$"
+        ),
     ),
     (
         "regenerate_ai_report",
         re.compile(rf"^/submissions/(?P<uuid>{_UUID})/ai-report/regenerate$"),
     ),
-    (
-        "pin_evidence",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/pins$"),
-    ),
+    ("add_submission_tag", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/tags$")),
 ]
 
 
-_ROUTES_PUT: list[tuple[str, re.Pattern[str]]] = [
-    ("set_note", re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/note$")),
+_ROUTES_PUT: list[tuple[str, re.Pattern[str]]] = []
+
+
+_ROUTES_PATCH: list[tuple[str, re.Pattern[str]]] = [
+    ("set_submission_private", re.compile(rf"^/submissions/(?P<uuid>{_UUID})$")),
 ]
 
 
 _ROUTES_DELETE: list[tuple[str, re.Pattern[str]]] = [
     (
-        "unpin_evidence",
-        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/annotations/pins/(?P<pin_id>[^/]+)$"),
+        "remove_submission_tag",
+        re.compile(rf"^/submissions/(?P<uuid>{_UUID})/tags/(?P<value>.+)$"),
     ),
+    ("delete_submission", re.compile(rf"^/submissions/(?P<uuid>{_UUID})$")),
 ]
 
 _ROUTES_BY_METHOD: dict[str, list[tuple[str, re.Pattern[str]]]] = {
     "GET": _ROUTES_GET,
     "POST": _ROUTES_POST,
     "PUT": _ROUTES_PUT,
+    "PATCH": _ROUTES_PATCH,
     "DELETE": _ROUTES_DELETE,
 }
 

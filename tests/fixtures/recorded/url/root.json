@@ -11,35 +11,45 @@
    "type": "url_analysis",
    "status": "completed",
    "level": "benign",
-   "duration": null,
+   "durationSeconds": null,
    "format": "regular",
-   "operatingSystem": null,
    "score": 0,
    "metafields": {
-    "Private Submission": "True",
-    "Dynamic MIMEType Check": "True",
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Session Recording": "True",
-    "Device": "Desktop",
-    "Autonomous Interaction": "True"
-   },
-   "metafieldValues": {
-    "private": true,
-    "dynamic_mimetype_check": true,
-    "ai_report": false,
-    "timeout": 180,
-    "record_session": true,
-    "device_preset": "65f0aa000000000000000011",
-    "autonomous_interaction": true
-   },
-   "executionDurationSeconds": null
+    "private": {
+     "value": true,
+     "label": null
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "True"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "record_session": {
+     "value": true,
+     "label": null
+    },
+    "device_preset": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "autonomous_interaction": {
+     "value": true,
+     "label": "True"
+    }
+   }
   },
   {
    "type": "dynamic",
    "status": "completed",
    "level": "benign",
-   "duration": 270.7,
+   "durationSeconds": 270.7,
    "format": "open_in_browser",
    "operatingSystem": {
     "name": "redacted",
@@ -47,24 +57,35 @@
    },
    "score": 13,
    "metafields": {
-    "Private Submission": "True",
-    "Dynamic MIMEType Check": "True",
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Smart Tracing": "True",
-    "Trace Profile": "Heavy",
-    "Human Simulation": "True"
-   },
-   "metafieldValues": {
-    "private": true,
-    "dynamic_mimetype_check": true,
-    "ai_report": false,
-    "timeout": 180,
-    "smart_tracing": true,
-    "trace_profile": "65f0aa000000000000000012",
-    "human_simulation": true
-   },
-   "executionDurationSeconds": 180
+    "private": {
+     "value": true,
+     "label": null
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "True"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "trace_profile": {
+     "value": "heavy",
+     "label": "Heavy"
+    },
+    "human_simulation": {
+     "value": true,
+     "label": "True"
+    }
+   }
   }
  ],
  "overview": {
@@ -74,10 +95,9 @@
    "succeeded": 200,
    "failed": 0,
    "skipped": 0,
-   "finished": 200,
-   "completed": 200
+   "finished": 200
   },
-  "duration": 270.7
+  "durationSeconds": 270.7
  },
  "indicators": {
   "levels": {
@@ -94,53 +114,47 @@
  "updatedAt": "2026-11-18T15:29:02.026Z",
  "url": "redacted",
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    },
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 30,
+    "score": 30,
     "level": "benign"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
- "finalized": true
+ "finalized": true,
+ "finalizedAt": "2026-11-18T15:29:02.026Z",
+ "lifecycle": "done",
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

@@ -29,7 +29,7 @@ def main(client: ThreatZone, submission_uuid: str, out_dir: Path) -> int:
 
     saved = 0
     for artifact in response.items:
-        target = out_dir / f"{artifact.hashes.sha256}_{artifact.filename}"
+        target = out_dir / f"{artifact.hashes.sha256 or artifact.id}_{artifact.filename}"
         with client.download_artifact(submission_uuid, artifact.id) as download:
             download.save(target)
         print(f"  [{artifact.type:<18}] {artifact.filename} -> {target}")

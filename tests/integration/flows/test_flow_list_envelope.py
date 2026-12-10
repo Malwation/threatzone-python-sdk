@@ -1,27 +1,10 @@
-"""Flow — the opt-in list envelope against the fake API."""
+"""Flow — every list route returns the list envelope from the fake API."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-
-import pytest
-
 from threatzone import ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, scenarios
-
-
-@pytest.fixture
-def envelope_client(fake_api: FakeThreatZoneAPI) -> Iterator[ThreatZone]:
-    client = ThreatZone(
-        api_key="test-key",
-        base_url="https://fake.threat.zone/public-api",
-        http_client=fake_api.as_httpx_client(),
-        list_envelope=True,
-    )
-    try:
-        yield client
-    finally:
-        client.close()
+from threatzone.types import Connection, ListEnvelope, SubmissionListItem
 
 
 def _submit(fake_api: FakeThreatZoneAPI, client: ThreatZone) -> str:
@@ -31,33 +14,37 @@ def _submit(fake_api: FakeThreatZoneAPI, client: ThreatZone) -> str:
     return created.uuid
 
 
-def test_flat_lists_keep_their_types(
-    fake_api: FakeThreatZoneAPI, envelope_client: ThreatZone
+def test_flat_lists_return_the_envelope(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    uuid = _submit(fake_api, envelope_client)
-    first = envelope_client.get_tcp_connections(uuid, limit=2)
-    assert (len(first), first.total_count) == (2, 3)
-    assert envelope_client.get_environments()
-    assert envelope_client.search_by_sha256("b" * 64).total_count == 1
-    sent = [request.url.params.get("envelope") for request in fake_api.request_log]
-    assert "1" in sent
+    uuid = _submit(fake_api, sync_client)
+    first = sync_client.get_tcp_connections(uuid, page_size=2)
+    assert isinstance(first, ListEnvelope)
+    assert all(isinstance(row, Connection) for row in first.items)
+    assert (len(first.items), first.total, first.page_size) == (2, 3, 2)
+    assert first.next is not None and "skip=2" in first.next
+    assert sync_client.get_environments()
+    found = sync_client.search_by_sha256("b" * 64)
+    assert all(isinstance(row, SubmissionListItem) for row in found.items)
+    assert found.total == 1
+    assert all("envelope" not in r.url.params for r in fake_api.request_log)
 
 
-def test_paged_lists_carry_next(fake_api: FakeThreatZoneAPI, envelope_client: ThreatZone) -> None:
+def test_paged_lists_carry_next(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     for i in range(3):
         fake_api.register_sample(sha256=f"{i:064x}", advance_after_polls=1)
-        envelope_client.create_sandbox_submission(b"x")
-    page = envelope_client.list_submissions(limit=1)
+        sync_client.create_sandbox_submission(b"x")
+    page = sync_client.list_submissions(page_size=1)
     assert page.page_size == 1
     assert page.next is not None and "page=2" in page.next
-    last = envelope_client.list_submissions(limit=50)
+    last = sync_client.list_submissions(page_size=50)
     assert last.next is None
 
 
-def test_detail_routes_do_not_get_the_parameter(
-    fake_api: FakeThreatZoneAPI, envelope_client: ThreatZone
+def test_detail_routes_get_no_page_parameters(
+    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
 ) -> None:
-    uuid = _submit(fake_api, envelope_client)
-    envelope_client.get_submission(uuid)
+    uuid = _submit(fake_api, sync_client)
+    sync_client.get_submission(uuid)
     detail = [r for r in fake_api.request_log if r.url.path.endswith(f"/submissions/{uuid}")]
-    assert detail and all("envelope" not in r.url.params for r in detail)
+    assert detail and all("pageSize" not in r.url.params for r in detail)

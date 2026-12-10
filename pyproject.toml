@@ -1,6 +1,6 @@
 [project]
 name = "threatzone"
-version = "1.4.0"
+version = "1.5.0"
 description = "Python SDK for the Threat.Zone malware analysis platform"
 readme = "README.md"
 license = { text = "MIT" }
@@ -50,6 +50,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/threatzone"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["AGENTS.md", "CLAUDE.md"]
 
 [tool.ruff]
 target-version = "py310"

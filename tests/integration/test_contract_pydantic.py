@@ -7,8 +7,8 @@ import pytest
 from threatzone import (
     AsyncThreatZone,
     BadRequestError,
+    ConflictError,
     NotFoundError,
-    ReportUnavailableError,
     ThreatZone,
 )
 from threatzone.testing import FakeThreatZoneAPI, scenarios
@@ -61,24 +61,23 @@ def test_submission_detail_fields_contract(
     pending = sync_client.get_submission(created.uuid)
     assert pending.score is None
     assert pending.score_breakdown is None
-    assert pending.overview.duration is None
+    assert pending.overview.duration_seconds is None
     done = sync_client.wait_for_completion(created.uuid, poll_interval=0.001, timeout=5)
     assert done.score_breakdown is not None
     assert done.score == done.score_breakdown.score
-    assert done.overview.duration is not None
+    assert done.overview.duration_seconds is not None
     assert done.file is not None
     assert done.file.history is not None
     assert done.file.history.filenames == ["malware.exe", "invoice.exe"]
-    assert done.reports[0].metafields == {
-        "Work Path": "Desktop",
-        "Enable Memory Dumps": "Enabled",
+    assert {key: entry.label for key, entry in done.reports[0].metafields.items()} == {
+        "work_path": "Desktop",
+        "dump_collector": "Enabled",
     }
     assert done.tags[0].author == "system"
-    [row] = sync_client.search_by_sha256(target_sha)
-    assert row.score_breakdown is None
-    assert row.overview.duration is None
-    assert row.file is not None
-    assert row.file.history is None
+    [row] = sync_client.search_by_sha256(target_sha).items
+    assert row.overview.duration_seconds is None
+    assert row.hashes is not None and row.hashes.sha256 == target_sha
+    assert not hasattr(row, "score_breakdown") and not hasattr(row, "file")
 
 
 def test_pure_url_submission_has_no_live_score(
@@ -112,21 +111,15 @@ def test_indicator_ioc_artifact_network_contracts(
     assert isinstance(sync_client.get_overview_summary(created.uuid), OverviewSummary)
 
 
-def test_indicator_v2_and_ioc_raw_type_contracts(
-    fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
-) -> None:
+def test_indicator_v2_contracts(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
     indicator = sync_client.get_indicators(created.uuid).items[0]
     assert indicator.pid_gens is not None
     assert len(indicator.pid_gens) == len(indicator.pids)
-    assert indicator.rule_source is not None
     assert indicator.actor is not None
     assert indicator.related is not None
     assert indicator.related[0].event_id in indicator.event_ids
-    for ioc in sync_client.get_iocs(created.uuid).items:
-        assert ioc.raw_type is not None
-        assert ioc.type == ioc.raw_type.lower()
 
 
 def test_ioc_tier_and_finalized_contracts(
@@ -147,13 +140,17 @@ def test_mitre_items_contract(fake_api: FakeThreatZoneAPI, sync_client: ThreatZo
     created = sync_client.create_sandbox_submission(b"PE")
     mitre = sync_client.get_mitre_techniques(created.uuid)
     assert mitre.items is not None
-    assert [item.technique_id for item in mitre.items] == sorted(mitre.techniques)
+    assert [item.technique_id for item in mitre.items] == [
+        "T1055",
+        "T1059.001",
+        "T1112",
+        "T1547.001",
+    ]
     by_id = {item.technique_id: item for item in mitre.items}
     injection = by_id["T1055"]
     assert injection.name == "Process Injection"
     assert injection.tactic_ids == ["TA0004", "TA0005"]
     assert injection.score == 80
-    assert injection.score_maximum == 100
     assert injection.in_verdict_chain is True
     indicator_ids = {indicator.id for indicator in sync_client.get_indicators(created.uuid).items}
     assert set(injection.indicator_ids) <= indicator_ids
@@ -170,9 +167,8 @@ def test_mitre_items_leave_out_codes_outside_the_catalog(
     fake_api.register_sample(sha256="e" * 64, mitre_techniques=["T1055", "T9999"])
     created = sync_client.create_sandbox_submission(b"PE")
     mitre = sync_client.get_mitre_techniques(created.uuid)
-    assert mitre.techniques == ["T1055", "T9999"]
-    assert mitre.items is not None
     assert [item.technique_id for item in mitre.items] == ["T1055"]
+    assert mitre.total == 1
 
 
 def test_artifact_analysis_and_jobs_contract(
@@ -218,10 +214,10 @@ def test_network_exfil_requests_contract(
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
     entries = sync_client.get_network_exfil_requests(created.uuid)
-    assert all(isinstance(entry, NetworkExfilRequest) for entry in entries)
+    assert all(isinstance(entry, NetworkExfilRequest) for entry in entries.items)
     summary = sync_client.get_network_summary(created.uuid)
-    assert summary.exfil_request_count == len(entries)
-    assert sync_client.get_network_exfil_requests(created.uuid, skip=1) == []
+    assert summary.exfil_request_count == entries.total == len(entries.items)
+    assert sync_client.get_network_exfil_requests(created.uuid, skip=1).items == []
 
 
 def test_search_by_sha256_pages_the_results(
@@ -229,8 +225,9 @@ def test_search_by_sha256_pages_the_results(
 ) -> None:
     target_sha = scenarios.seed_malicious_pe(fake_api)
     sync_client.create_sandbox_submission(b"PE")
-    assert len(sync_client.search_by_sha256(target_sha, page=1, limit=1)) == 1
-    assert sync_client.search_by_sha256(target_sha, page=2, limit=1) == []
+    first = sync_client.search_by_sha256(target_sha, page=1, page_size=1)
+    assert (len(first.items), first.total, first.next) == (1, 1, None)
+    assert sync_client.search_by_sha256(target_sha, page=2, page_size=1).items == []
 
 
 def test_ai_report_contract(fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
@@ -250,7 +247,7 @@ def test_ai_report_regenerate_contract(
 ) -> None:
     scenarios.seed_malicious_pe(fake_api)
     created = sync_client.create_sandbox_submission(b"PE")
-    with pytest.raises(ReportUnavailableError) as exc_info:
+    with pytest.raises(ConflictError) as exc_info:
         sync_client.regenerate_ai_report(created.uuid)
     assert exc_info.value.code == "AI_REPORT_NOT_FINALIZED"
     sync_client.wait_for_completion(created.uuid, poll_interval=0.001, timeout=5)

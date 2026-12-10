@@ -53,13 +53,12 @@ def main(client: ThreatZone, url: str) -> UrlAnalysisResponse:
 
     metafields: dict[str, object] = {"timeout": 240}
     if mobile is not None:
-        metafields["device_preset"] = mobile.id
+        metafields["device_preset"] = mobile.value
         print(f"Using device preset {mobile.name}")
 
     created = client.create_url_submission(
         url,
         private=True,
-        safe_browsing=True,
         metafields=metafields,
     )
     print(f"Created URL submission {created.uuid}")
@@ -79,13 +78,15 @@ def main(client: ThreatZone, url: str) -> UrlAnalysisResponse:
     print(f"URL:     {report.general_info.url}")
     print(f"Domain:  {report.general_info.domain}")
     print(f"Verdict: {report.level}")
-    print(f"Score:   {report.threat_score} ({report.risk_level})")
+    print(f"Score:   {report.threat_score} ({report.risk_band})")
     if report.impersonation_target is not None:
         target = report.impersonation_target
         print(f"Brand:   impersonates {target.brand_name} ({target.confidence} confidence)")
     if report.ip_info is not None:
         print(f"IP:      {report.ip_info.ip} ({report.ip_info.country})")
-    if report.threat_analysis is not None and report.threat_analysis.blacklist:
+    if report.threat_analysis is not None and any(
+        node.blacklist for node in report.threat_analysis.url_results
+    ):
         print("URL appears on at least one blacklist.")
     return report
 

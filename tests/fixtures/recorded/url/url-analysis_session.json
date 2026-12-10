@@ -6,24 +6,30 @@
  "queueReason": null,
  "vncAvailable": false,
  "reportAvailable": true,
- "startedAt": 1795015236399,
- "readyAt": 1795015251046,
- "expiresAt": 1795015431046,
- "finishedAt": 1795015440886,
+ "startedAt": "2026-11-18T15:20:36.399Z",
+ "readyAt": "2026-11-18T15:20:51.046Z",
+ "expiresAt": "2026-11-18T15:23:51.046Z",
+ "finishedAt": "2026-11-18T15:24:00.886Z",
  "failureCode": null,
  "extensionsUsed": 0,
  "extensionsMax": 3,
  "stopRequestedAt": null,
- "sessionConfig": {
-  "deviceProfileId": "desktop-chrome",
-  "networkConfigId": "65f0aa000000000000000014",
-  "networkConfigSource": "admin-default",
-  "networkConfigName": "redacted",
-  "sessionDurationSeconds": 180,
-  "devicePresetId": "65f0aa000000000000000011",
-  "devicePresetName": "Desktop"
+ "metafields": {
+  "timeout": {
+   "value": 180,
+   "label": "redacted"
+  },
+  "device_preset": {
+   "value": "65f0aa000000000000000011",
+   "label": "Desktop"
+  },
+  "network_config": {
+   "value": "65f0aa000000000000000014",
+   "label": "redacted",
+   "source": "admin_default"
+  }
  },
- "recordingStartedAt": 1795015251796,
+ "recordingStartedAt": "2026-11-18T15:20:51.796Z",
  "link": null,
  "expired": true
 }

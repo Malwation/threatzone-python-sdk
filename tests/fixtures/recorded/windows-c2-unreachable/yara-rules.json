@@ -2,35 +2,45 @@
  "items": [
   {
    "rule": "FingerprintHardware",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "anti_dbg",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "db_connection",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "SEH_Init",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
   },
   {
    "rule": "SEH_Save",
-   "category": "benign",
+   "level": "benign",
+   "tag": "benign",
+   "family": null,
    "artifacts": [
     "65f0aa000000000000000001"
    ]
@@ -38,6 +48,6 @@
  ],
  "total": 8,
  "page": 1,
- "limit": 20,
- "totalPages": 1
+ "pageSize": 20,
+ "next": null
 }

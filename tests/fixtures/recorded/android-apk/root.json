@@ -11,7 +11,7 @@
    "type": "dynamic",
    "status": "completed",
    "level": "benign",
-   "duration": 235.8,
+   "durationSeconds": 235.8,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
@@ -19,42 +19,56 @@
    },
    "score": 0,
    "metafields": {
-    "AI Report": "False",
-    "Execution Duration": "redacted",
-    "Work Path": "Desktop",
-    "HTTPS Inspection": "True",
-    "Internet Connection": "True",
-    "Fast Bootup": "True",
-    "Bypass Sleep Evasion": "False",
-    "Smart Tracing": "True",
-    "Dump Collector": "False",
-    "Trace Profile": "redacted"
-   },
-   "metafieldValues": {
-    "ai_report": false,
-    "timeout": 180,
-    "work_path": "desktop",
-    "https_inspection": true,
-    "internet_connection": true,
-    "snapshot": true,
-    "sleep_evasion": false,
-    "smart_tracing": true,
-    "dump_collector": false,
-    "trace_profile": "65f0aa000000000000000015"
-   },
-   "executionDurationSeconds": 180
+    "ai_report": {
+     "value": false,
+     "label": "False"
+    },
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "desktop",
+     "label": "Desktop"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "True"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "True"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "True"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "False"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "True"
+    },
+    "dump_collector": {
+     "value": false,
+     "label": "False"
+    },
+    "trace_profile": {
+     "value": "65f0aa000000000000000015",
+     "label": "redacted"
+    }
+   }
   },
   {
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "duration": 8.8,
+   "durationSeconds": 8.8,
    "format": "apk",
-   "operatingSystem": null,
    "score": 55,
-   "metafields": null,
-   "metafieldValues": null,
-   "executionDurationSeconds": null
+   "metafields": null
   }
  ],
  "overview": {
@@ -64,10 +78,9 @@
    "succeeded": 5,
    "failed": 0,
    "skipped": 0,
-   "finished": 5,
-   "completed": 5
+   "finished": 5
   },
-  "duration": 235.8
+  "durationSeconds": 235.8
  },
  "indicators": {
   "levels": {
@@ -80,7 +93,6 @@
  "mitreTechniques": [],
  "createdAt": "2026-11-18T15:10:52.535Z",
  "updatedAt": "2026-11-18T15:17:02.028Z",
- "filename": "redacted",
  "hashes": {
   "md5": "11111111111111111111111111111111",
   "sha1": "2222222222222222222222222222222222222222",
@@ -88,12 +100,11 @@
  },
  "file": {
   "name": "redacted",
-  "size": 11959167,
-  "extension": "apk",
+  "sizeBytes": 11959167,
   "declaredExtension": "apk",
   "realExtension": "apk",
   "isMimetypeMismatched": false,
-  "mimetype": "redacted",
+  "mimeType": "redacted",
   "isMimetypeChecked": true,
   "entrypoint": null,
   "source": {
@@ -103,24 +114,23 @@
   "history": null
  },
  "scoreBreakdown": {
-  "decidingLayer": "indicator_mean",
-  "verdict": "Suspicious",
+  "level": "Suspicious",
   "score": 62,
   "cap": 62,
   "contributors": [
    {
     "source": "yara_scanner",
-    "indicatorId": null,
     "title": "redacted",
-    "points": 62,
+    "score": 62,
     "level": "suspicious"
    }
-  ],
-  "whatWouldChange": [
-   "redacted",
-   "redacted",
-   "redacted"
   ]
  },
- "finalized": true
+ "finalized": true,
+ "finalizedAt": "2026-11-18T15:17:02.028Z",
+ "lifecycle": "done",
+ "levelReasons": [],
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0
 }

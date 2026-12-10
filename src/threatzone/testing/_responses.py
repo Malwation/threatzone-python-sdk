@@ -18,16 +18,19 @@ import hashlib
 import json
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
+from urllib.parse import urlencode
 
 from threatzone.types import (
+    LEVEL_PRIORITY,
     AiReport,
     AiReportPending,
     AiReportRegenerateResult,
-    Annotations,
     ApiVersion,
+    Artifact,
     ArtifactJob,
     ArtifactsResponse,
     BehaviourFacets,
@@ -65,15 +68,19 @@ from threatzone.types import (
     ProcessesResponse,
     ProcessTreeResponse,
     RunNotes,
+    SessionState,
     SignatureCheckResponse,
+    SimilarUrlAnalysis,
     StaticScanResponse,
     StringFacts,
     StringsPage,
     Submission,
     SubmissionCreated,
     SubmissionListItem,
+    SubmissionMetrics,
     SyscallSearchResult,
     SyscallsResponse,
+    TypedCredential,
     UrlAnalysisBrowserSection,
     UrlAnalysisIndicatorEvidence,
     UrlAnalysisIndicators,
@@ -91,6 +98,33 @@ from threatzone.types.network import ThreatAppProto, ThreatSeverity
 from .state import IndicatorSeed, NetworkThreatSeed, SubmissionState
 
 
+def all_rows(items: list[Any], *, total: int | None = None) -> dict[str, Any]:
+    """The envelope fields of a route that returns every row on one page."""
+    return {
+        "items": items,
+        "total": len(items) if total is None else total,
+        "page": 1,
+        "pageSize": len(items),
+        "next": None,
+    }
+
+
+def page_rows(
+    items: list[Any], *, page: int | None, page_size: int | None, default_size: int
+) -> dict[str, Any]:
+    """Cut one page of ``items``. The fake API sets ``next`` from the request URL."""
+    number = page if page is not None else 1
+    size = page_size if page_size is not None else default_size
+    start = (number - 1) * size
+    return {
+        "items": items[start : start + size],
+        "total": len(items),
+        "page": number,
+        "pageSize": size,
+        "next": None,
+    }
+
+
 def _hashes_for(state: SubmissionState) -> dict[str, str]:
     return {
         "md5": "0" * 32,
@@ -103,9 +137,8 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
     extension = state.filename.rsplit(".", 1)[-1] if "." in state.filename else "bin"
     return {
         "name": state.filename,
-        "size": 1024,
-        "extension": extension,
-        "mimetype": "application/octet-stream",
+        "sizeBytes": 1024,
+        "mimeType": "application/octet-stream",
         "isMimetypeChecked": True,
         "declaredExtension": extension,
         "realExtension": extension,
@@ -117,8 +150,23 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
 
 _FAKE_REPORT_DURATION_SECONDS = 42.7
 _TAGS: list[dict[str, Any]] = [
-    {"type": "family", "value": "test", "origin": "config_extractor", "author": "system"}
+    {"type": "family", "value": "test", "origins": ["config_extractor"], "author": "system"}
 ]
+
+
+def build_tags(state: SubmissionState) -> list[dict[str, Any]]:
+    """Engine tags first, then the user tags of the submission."""
+    user_tags: list[dict[str, Any]] = [
+        {"type": "user", "value": value, "origins": [], "author": "user"}
+        for value in state.user_tags
+    ]
+    return [dict(tag) for tag in _TAGS] + user_tags
+
+
+def build_tag_list(state: SubmissionState) -> dict[str, Any]:
+    """The tag list envelope of a submission."""
+    tags = build_tags(state)
+    return {"items": tags, "total": len(tags), "page": 1, "pageSize": len(tags), "next": None}
 
 
 def _report_statuses(state: SubmissionState) -> list[dict[str, Any]]:
@@ -127,17 +175,18 @@ def _report_statuses(state: SubmissionState) -> list[dict[str, Any]]:
         raw_status = state.report_status_for(report_type)
         completed = raw_status == "completed"
         level: str | None = state.level if completed else None
-        statuses.append(
-            {
-                "type": report_type,
-                "status": raw_status,
-                "level": level,
-                "score": None,
-                "duration": _FAKE_REPORT_DURATION_SECONDS if completed else None,
-                "format": None,
-                "operatingSystem": None,
-            }
-        )
+        row: dict[str, Any] = {
+            "type": report_type,
+            "status": raw_status,
+            "level": level,
+            "score": None,
+            "durationSeconds": _FAKE_REPORT_DURATION_SECONDS if completed else None,
+            "format": None,
+        }
+        if report_type == "dynamic":
+            row["operatingSystem"] = None
+            row["region"] = None
+        statuses.append(row)
     return statuses
 
 
@@ -172,17 +221,53 @@ def _submission_overview(state: SubmissionState) -> dict[str, Any]:
     }
 
 
+def _family_fields(state: SubmissionState) -> dict[str, Any]:
+    return {
+        "levelReasons": list(state.level_reasons),
+        "family": state.family,
+        "families": [
+            {
+                "name": family.name,
+                "source": family.source,
+                "artifacts": list(family.artifacts),
+                "rules": list(family.rules),
+            }
+            for family in state.families
+        ],
+        "configExtracted": state.config_count > 0,
+        "configCount": state.config_count,
+    }
+
+
+def _completion_fields(state: SubmissionState) -> dict[str, Any]:
+    finalized = state.finalized()
+    return {
+        "finalized": finalized,
+        "finalizedAt": state.updated_at.isoformat() if finalized else None,
+    }
+
+
+def _lifecycle_fields(state: SubmissionState) -> dict[str, Any]:
+    return {"lifecycle": state.lifecycle(), **_completion_fields(state)}
+
+
+def _live_score(state: SubmissionState) -> float | None:
+    breakdown = _live_score_breakdown(state)
+    return breakdown["score"] if breakdown is not None else None
+
+
 def _submission_payload(state: SubmissionState) -> dict[str, Any]:
     return {
+        **_family_fields(state),
+        **_lifecycle_fields(state),
         "uuid": state.uuid,
         "type": state.type,
-        "filename": state.filename if state.type == "file" else None,
         "url": state.url if state.type == "url" else None,
         "hashes": _hashes_for(state) if state.type == "file" else None,
         "file": _file_info_for(state) if state.type == "file" else None,
         "level": state.level,
         "private": state.private,
-        "tags": [dict(tag) for tag in _TAGS],
+        "tags": build_tags(state),
         "reports": _report_statuses(state),
         "overview": _submission_overview(state),
         "indicators": _indicator_rollup(state),
@@ -197,7 +282,7 @@ def _file_history(state: SubmissionState) -> dict[str, Any] | None:
         return None
     return {
         "filenames": list(state.filename_history),
-        "lastReceivedAt": int(state.created_at.timestamp() * 1000),
+        "lastReceivedAt": state.created_at.isoformat(),
     }
 
 
@@ -212,14 +297,12 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     reports: list[dict[str, Any]] = payload["reports"]
     for report in reports:
         report["metafields"] = state.report_metafields.get(report["type"])
-    durations = [r["duration"] for r in reports if r["duration"] is not None]
-    payload["overview"]["duration"] = max(durations) if durations else None
+    durations = [r["durationSeconds"] for r in reports if r["durationSeconds"] is not None]
+    payload["overview"]["durationSeconds"] = max(durations) if durations else None
     if payload["file"] is not None:
         payload["file"]["history"] = _file_history(state)
-    breakdown = _live_score_breakdown(state)
-    payload["scoreBreakdown"] = breakdown
-    payload["score"] = breakdown["score"] if breakdown is not None else None
-    payload["finalized"] = all(r["status"] in ("completed", "error") for r in reports)
+    payload["scoreBreakdown"] = _live_score_breakdown(state)
+    payload["score"] = _live_score(state)
     payload["dynamicVerdict"] = _dynamic_verdict_brief(state)
     return payload
 
@@ -227,22 +310,18 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
 def _dynamic_verdict_brief(state: SubmissionState) -> dict[str, Any] | None:
     if not state.has_dynamic_report or state.report_status_for("dynamic") != "completed":
         return None
-    tier = _TIER_BY_LEVEL[state.level]
-    score = _SCORE_BY_LEVEL[state.level]
-    headline = f"{tier} ({score}/100): the sample connected to a remote host."
+    level = state.level
+    score = _SCORE_BY_LEVEL[level]
     return {
-        "tier": tier,
+        "level": level,
         "score": score,
-        "summary": headline,
-        "headline": headline,
-        "tierReason": "Owner policy floor.",
+        "summary": _verdict_summary(level, score),
         "runNotes": [
             {
                 "code": "sample_exited_early",
                 "text": "The submitted program exited on its own 1.1 s after it started.",
             }
         ],
-        "comparison": None,
     }
 
 
@@ -251,29 +330,30 @@ def build_submission(state: SubmissionState) -> Submission:
     return Submission.model_validate(_submission_detail_payload(state))
 
 
-def build_submission_search_row(state: SubmissionState) -> Submission:
-    """Build one ``GET /submissions/search/sha256/{sha256}`` row.
-
-    The real API sends the detail-only fields (``scoreBreakdown``,
-    ``file.history``, ``reports[].metafields``, ``overview.duration``) only on
-    the detail route.
-    """
-    return Submission.model_validate(_submission_payload(state))
+def build_submission_search_row(state: SubmissionState) -> SubmissionListItem:
+    """Build one ``GET /submissions/search/sha256/{sha256}`` row, the same row as the list."""
+    return SubmissionListItem.model_validate(_submission_list_item_payload(state))
 
 
 def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
     return {
+        **_family_fields(state),
+        **_lifecycle_fields(state),
         "uuid": state.uuid,
+        "score": _live_score(state),
+        "hashes": _hashes_for(state) if state.type == "file" else None,
+        "aiReport": None,
+        "updatedAt": state.updated_at.isoformat(),
         "filename": state.filename if state.type == "file" else None,
         "sha256": state.sha256 if state.type == "file" else None,
         "url": state.url if state.type == "url" else None,
         "level": state.level,
         "type": state.type,
         "private": state.private,
-        "tags": [dict(tag) for tag in _TAGS],
+        "tags": build_tags(state),
         "reports": _report_statuses(state),
-        "mimetype": "application/octet-stream" if state.type == "file" else None,
-        "size": 1024 if state.type == "file" else None,
+        "mimeType": "application/octet-stream" if state.type == "file" else None,
+        "sizeBytes": 1024 if state.type == "file" else None,
         "overview": _submission_overview(state),
         "indicators": _indicator_rollup(state),
         "createdAt": state.created_at.isoformat(),
@@ -289,22 +369,24 @@ def build_paginated_submissions(
     items: list[SubmissionState],
     *,
     page: int,
-    limit: int,
+    page_size: int,
 ) -> PaginatedSubmissions:
     """Build a ``PaginatedSubmissions`` envelope from a list of states."""
-    total = len(items)
-    start = (page - 1) * limit
-    end = start + limit
-    sliced = items[start:end]
-    total_pages = (total + limit - 1) // limit if limit > 0 else 0
-    payload: dict[str, Any] = {
-        "items": [_submission_list_item_payload(s) for s in sliced],
-        "total": total,
-        "page": page,
-        "limit": limit,
-        "totalPages": total_pages,
-    }
+    payload = page_rows(
+        [_submission_list_item_payload(s) for s in items],
+        page=page,
+        page_size=page_size,
+        default_size=20,
+    )
     return PaginatedSubmissions.model_validate(payload)
+
+
+def build_submission_metrics(items: list[SubmissionState]) -> SubmissionMetrics:
+    """Count the submissions of ``items`` for each level."""
+    levels = dict.fromkeys(LEVEL_PRIORITY, 0)
+    for state in items:
+        levels[state.level] = levels.get(state.level, 0) + 1
+    return SubmissionMetrics.model_validate({"total": len(items), "levels": levels})
 
 
 def build_submission_created(state: SubmissionState) -> SubmissionCreated:
@@ -324,7 +406,7 @@ FAKE_URL_DOWNLOAD_BYTES = b"FAKE-URL-DOWNLOAD-BYTES"
 def build_url_download_submission(
     state: SubmissionState, *, final_url: str, mimetype: str
 ) -> UrlDownloadSubmission:
-    """Build the ``mode: "submit"`` response of ``POST /submissions/url_download``."""
+    """Build the ``mode: "submit"`` response of ``POST /submissions/url-download``."""
     return UrlDownloadSubmission.model_validate(
         {
             "uuid": state.uuid,
@@ -332,8 +414,8 @@ def build_url_download_submission(
             "sha256": state.sha256,
             "filename": state.filename,
             "detectedType": state.filename.rsplit(".", 1)[-1] if "." in state.filename else None,
-            "mimetype": mimetype,
-            "size": len(FAKE_URL_DOWNLOAD_BYTES),
+            "mimeType": mimetype,
+            "sizeBytes": len(FAKE_URL_DOWNLOAD_BYTES),
             "finalUrl": final_url,
             "tlsError": None,
         }
@@ -350,8 +432,13 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
             "tcpCount": 3,
             "udpCount": 1,
             "threatCount": len(state.network_threats),
+            "typedCredentialCount": len(build_typed_credentials(state)),
         }
     payload: dict[str, Any] = {
+        **_family_fields(state),
+        **_completion_fields(state),
+        "score": _live_score(state),
+        "level": state.level,
         "indicators": {
             "total": len(state.indicators),
             "levels": _indicator_level_counts(state.indicators),
@@ -360,7 +447,6 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
         "syscallCount": len(state.indicators) * 8,
         "iocCount": len(state.iocs),
         "yaraRuleCount": len(state.yara_rules),
-        "configCount": 0,
         "artifactCount": len(state.artifact_ids),
         "mitreTechniqueCount": len(state.mitre_techniques),
         "network": network,
@@ -377,7 +463,7 @@ def build_indicators_response(
     pid: int | None,
     attack_code: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
     in_verdict_chain: bool | None = None,
     compact: bool = False,
 ) -> IndicatorsResponse | CompactIndicatorsResponse:
@@ -407,20 +493,14 @@ def build_indicators_response(
                 "attackCodes": [seed.attack_code],
                 "eventIds": [100 + idx],
                 "syscallLineNumbers": [200 + idx],
-                "author": "system",
-                "whyMatched": f"The sample used MITRE technique {seed.attack_code}.",
                 "inVerdictChain": seed.level == "malicious",
                 "pidGens": [1 for _ in seed.pids],
-                "ruleSource": f"behavior:{seed.attack_code}",
-                "tOffsetS": 1.5 + idx,
+                "tOffsetSeconds": 1.5 + idx,
                 "occurrences": 1,
                 "related": [
                     {
                         "eventId": 100 + idx,
-                        "signalId": f"sig-{idx:04d}",
                         "text": f"Process {seed.pids[0]} used {seed.attack_code}",
-                        "tOffsetS": 1.5 + idx,
-                        "actor": {"image": "malware.exe", "pid": seed.pids[0]},
                     }
                 ]
                 if seed.pids
@@ -435,26 +515,15 @@ def build_indicators_response(
                 else None,
             }
         )
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
-    counts = _indicator_level_counts(state.indicators)
+    payload = page_rows(items, page=page, page_size=page_size, default_size=20)
     model: type[IndicatorsResponse] | type[CompactIndicatorsResponse] = IndicatorsResponse
     if compact:
         model = CompactIndicatorsResponse
-        items = [{key: item.get(key) for key in COMPACT_INDICATOR_FIELDS} for item in items]
-    return model.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-            "levels": counts,
-        }
-    )
+        payload["items"] = [
+            {key: item.get(key) for key in COMPACT_INDICATOR_FIELDS} for item in payload["items"]
+        ]
+    payload["levels"] = _indicator_level_counts(state.indicators)
+    return model.model_validate(payload)
 
 
 COMPACT_INDICATOR_FIELDS: tuple[str, ...] = (
@@ -468,7 +537,7 @@ COMPACT_INDICATOR_FIELDS: tuple[str, ...] = (
     "inVerdictChain",
     "actor",
     "target",
-    "tOffsetS",
+    "tOffsetSeconds",
     "eventIds",
     "artifacts",
 )
@@ -507,7 +576,7 @@ _GRADE_ORDER: dict[str | None, int] = {"high": 0, "medium": 1, "low": 2, None: 3
 class IocQuery:
     """The ``/iocs`` filters that the fake API applies."""
 
-    type: str | None = None
+    types: list[str] | None = None
     tier: str | None = None
     source: list[str] | None = None
     grade: list[str] | None = None
@@ -515,6 +584,9 @@ class IocQuery:
     labelled: str | None = None
     group: str | None = None
     sort: str | None = None
+    artifacts: list[str] | None = None
+    pid: int | None = None
+    search: str | None = None
 
 
 def ioc_row_id(ioc_type: str, value: str) -> str:
@@ -540,13 +612,14 @@ def _ioc_row(state: SubmissionState, ioc_type: str, value: str) -> dict[str, Any
                 "code": "contacted" if network else "static_string",
                 "text": "Contacted by the sample." if network else "Found in a file.",
                 "effect": "raises",
+                "ref": None,
             }
         ],
         "label": None,
         "labelDetail": None,
         "exported": True,
         "notExportedReason": None,
-        "firstSeen": 1.0 if network else None,
+        "firstSeenSeconds": 1.0 if network else None,
         "process": {"pid": 1508, "image": "malware.exe", "role": "sample"} if network else None,
         "foundIn": (
             [{"kind": "process", "name": "malware.exe", "pid": 1508}]
@@ -558,6 +631,7 @@ def _ioc_row(state: SubmissionState, ioc_type: str, value: str) -> dict[str, Any
         "file": None,
         "resolvedIps": [],
         "family": None,
+        "networkRefs": [],
     }
 
 
@@ -568,7 +642,6 @@ def _ioc_file_item(state: SubmissionState, hash_values: dict[str, str]) -> dict[
         {
             "type": "file",
             "value": sha256,
-            "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             "tier": "ioc",
             "source": "file",
             "sources": ["file"],
@@ -582,7 +655,7 @@ def _ioc_file_item(state: SubmissionState, hash_values: dict[str, str]) -> dict[
                 "sha512": hash_values.get("sha512"),
                 "names": [state.filename],
                 "writtenTo": [],
-                "size": 1024,
+                "sizeBytes": 1024,
                 "class": "submitted",
                 "artifactId": state.artifact_ids[0] if state.artifact_ids else None,
             },
@@ -596,7 +669,7 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
     hash_values: dict[str, str] = {}
     for seed in state.iocs:
         ioc_type = seed.type.lower()
-        if group == "file" and ioc_type in _HASH_IOC_TYPES:
+        if group in (None, "file") and ioc_type in _HASH_IOC_TYPES:
             hash_values.setdefault(ioc_type, seed.value)
             continue
         item = _ioc_row(state, ioc_type, seed.value)
@@ -604,8 +677,6 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
             {
                 "type": ioc_type,
                 "value": seed.value,
-                "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
-                "rawType": seed.type,
                 "tier": "ioc",
             }
         )
@@ -615,13 +686,12 @@ def _ioc_items(state: SubmissionState, group: str | None) -> list[dict[str, Any]
     return items
 
 
-def _ioc_matches(item: dict[str, Any], query: IocQuery) -> bool:
+def _ioc_matches(state: SubmissionState, item: dict[str, Any], query: IocQuery) -> bool:
     item_type = item["type"]
-    if query.type == "file":
-        if item_type != "file" and item_type not in _HASH_IOC_TYPES:
+    if query.types is not None:
+        file_types = _HASH_IOC_TYPES | {"file"} if "file" in query.types else set()
+        if item_type not in set(query.types) | file_types:
             return False
-    elif query.type and item_type != query.type:
-        return False
     if query.tier == "strings":
         return False
     if query.source is not None and not set(query.source) & set(item["sources"]):
@@ -629,6 +699,16 @@ def _ioc_matches(item: dict[str, Any], query: IocQuery) -> bool:
     if query.grade is not None and (item["grade"] or "none") not in query.grade:
         return False
     if query.exported is not None and item["exported"] != query.exported:
+        return False
+    if query.artifacts is not None and not (
+        state.artifact_ids and state.artifact_ids[0] in query.artifacts
+    ):
+        return False
+    if query.pid is not None and not any(
+        entry.get("pid") == query.pid for entry in [item["process"] or {}, *item["foundIn"]]
+    ):
+        return False
+    if query.search is not None and query.search.lower() not in item["value"].lower():
         return False
     return query.labelled != "only"
 
@@ -638,65 +718,46 @@ def build_iocs_response(
     *,
     type_filter: str | None = None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
     tier_filter: str | None = None,
     query: IocQuery | None = None,
 ) -> IoCsResponse:
     """Build the paginated IoC list response. Every seeded IoC is in the ``ioc`` tier, has an
     IoC row and is exported; no seeded IoC is labelled."""
     if query is None:
-        query = IocQuery(type=type_filter, tier=tier_filter)
-    items = [item for item in _ioc_items(state, query.group) if _ioc_matches(item, query)]
+        query = IocQuery(types=[type_filter] if type_filter else None, tier=tier_filter)
+    all_items = _ioc_items(state, query.group)
+    items = [item for item in all_items if _ioc_matches(state, item, query)]
     if query.sort == "grade":
         items.sort(key=lambda item: _GRADE_ORDER.get(item["grade"], 3))
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
-    return IoCsResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-        }
-    )
+    envelope = page_rows(items, page=page, page_size=page_size, default_size=20)
+    envelope["labelledCount"] = sum(1 for item in all_items if item["label"] is not None)
+    return IoCsResponse.model_validate(envelope)
 
 
 def build_yara_rules_response(
     state: SubmissionState,
     *,
-    category: str | None,
+    level: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> YaraRulesResponse:
-    """Build the paginated YARA rules response."""
+    """Build the paginated YARA rules response, applying the ``level`` filter."""
     items: list[dict[str, Any]] = []
     for seed in state.yara_rules:
-        if category and seed.category != category:
+        if level and seed.level != level:
             continue
         items.append(
             {
                 "rule": seed.rule,
-                "category": seed.category,
+                "level": seed.level,
+                "tag": None,
+                "family": None,
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
-    total = len(items)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 20
-    start = (page_number - 1) * page_limit
-    items = items[start : start + page_limit]
     return YaraRulesResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit if page_limit > 0 else 0,
-        }
+        page_rows(items, page=page, page_size=page_size, default_size=20)
     )
 
 
@@ -704,15 +765,26 @@ def build_extracted_configs_response(state: SubmissionState) -> ExtractedConfigs
     """Build the extracted configurations response."""
     items: list[dict[str, Any]] = []
     if state.level == "malicious":
+        config = {"campaign": "fake", "version": "1.0"}
         items.append(
             {
                 "family": "TestFamily",
-                "config": {"campaign": "fake", "version": "1.0"},
-                "c2s": ["malware-c2.example.com"],
+                "configHash": hashlib.sha256(
+                    json.dumps(config, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest(),
+                "config": config,
+                "c2s": [
+                    {
+                        "raw": "malware-c2.example.com:443",
+                        "host": "malware-c2.example.com",
+                        "port": 443,
+                        "url": None,
+                    }
+                ],
                 "artifacts": [state.artifact_ids[0]] if state.artifact_ids else [],
             }
         )
-    return ExtractedConfigsResponse.model_validate({"items": items, "total": len(items)})
+    return ExtractedConfigsResponse.model_validate(all_rows(items))
 
 
 ARTIFACT_SOURCES: frozenset[str] = frozenset(
@@ -729,64 +801,73 @@ ARTIFACT_SOURCES: frozenset[str] = frozenset(
 )
 
 
+def _artifact_item(state: SubmissionState, idx: int, artifact_id: str) -> dict[str, Any]:
+    return {
+        "id": artifact_id,
+        "filename": f"artifact-{idx}.bin",
+        "sizeBytes": 2048,
+        "type": "file_dump",
+        "source": "dynamic_report",
+        "hashes": {
+            "md5": "1" * 32,
+            "sha1": "1" * 40,
+            "sha256": f"{idx:064x}",
+        },
+        "tags": ["test"],
+        "analysisStatus": "analyzed",
+        "analysisTrigger": "auto",
+        "analysisReason": None,
+        "downloadLink": f"/public-api/submissions/{state.uuid}/download/artifact/{artifact_id}",
+        "writer": {
+            "guestPath": f"C:\\Users\\test\\AppData\\Local\\Temp\\artifact-{idx}.bin",
+            "process": {
+                "pid": 1508,
+                "pidGen": None,
+                "name": "malware.exe",
+                "image": None,
+                "cwd": None,
+            },
+        },
+        "dumpOrigins": [],
+    }
+
+
+def build_artifact(state: SubmissionState, artifact_id: str) -> Artifact | None:
+    """Build one artifact of the submission, or ``None`` when the submission has no artifact
+    with this ID."""
+    if artifact_id not in state.artifact_ids:
+        return None
+    return Artifact.model_validate(
+        _artifact_item(state, state.artifact_ids.index(artifact_id), artifact_id)
+    )
+
+
 def build_artifacts_response(
     state: SubmissionState,
     *,
     source: str | None = None,
+    types: set[str] | None = None,
+    analysis_statuses: set[str] | None = None,
     page: int | None = None,
-    limit: int | None = None,
+    page_size: int | None = None,
 ) -> ArtifactsResponse:
-    """Build the artifacts response, applying the ``source`` filter. Without ``page`` and
-    ``limit`` it holds every artifact, as the API does."""
+    """Build the artifacts response, applying the ``source``, ``type`` and
+    ``analysisStatus`` filters. Without ``page`` and ``page_size`` it holds every artifact,
+    as the API does."""
     items: list[dict[str, Any]] = []
     for idx, artifact_id in enumerate(state.artifact_ids):
-        if source is not None and source != "dynamic_report":
+        item = _artifact_item(state, idx, artifact_id)
+        if source is not None and source != item["source"]:
             continue
-        items.append(
-            {
-                "id": artifact_id,
-                "filename": f"artifact-{idx}.bin",
-                "size": 2048,
-                "type": "dropped_file",
-                "source": "dynamic_report",
-                "hashes": {
-                    "md5": "1" * 32,
-                    "sha1": "1" * 40,
-                    "sha256": f"{idx:064x}",
-                },
-                "tags": ["test"],
-                "processAttribution": None,
-                "analysisStatus": "analyzed",
-                "analysisTrigger": "auto",
-                "analysisReason": None,
-                "downloadLink": (
-                    f"/public-api/submissions/{state.uuid}/download/artifact/{artifact_id}"
-                ),
-                "writer": {
-                    "guestPath": f"C:\\Users\\test\\AppData\\Local\\Temp\\artifact-{idx}.bin",
-                    "pid": 1508,
-                    "processName": "malware.exe",
-                },
-            }
-        )
-    total = len(items)
-    if page is None and limit is None:
-        page_number, page_limit = 1, total
-        total_pages = 1 if total else 0
-    else:
-        page_number = page if page is not None else 1
-        page_limit = limit if limit is not None else 20
-        total_pages = (total + page_limit - 1) // page_limit
-        start = (page_number - 1) * page_limit
-        items = items[start : start + page_limit]
+        if types is not None and item["type"] not in types:
+            continue
+        if analysis_statuses is not None and item["analysisStatus"] not in analysis_statuses:
+            continue
+        items.append(item)
+    if page is None and page_size is None:
+        return ArtifactsResponse.model_validate(all_rows(items))
     return ArtifactsResponse.model_validate(
-        {
-            "items": items,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": total_pages,
-        }
+        page_rows(items, page=page, page_size=page_size, default_size=20)
     )
 
 
@@ -808,21 +889,56 @@ def build_eml_analysis(state: SubmissionState) -> list[EmlAnalysis]:
         return []
     payload: dict[str, Any] = {
         "headers": {
-            "message_id": "<test@example.com>",
+            "messageId": "<test@example.com>",
             "subject": "Test phishing",
             "date": "2024-01-01T00:00:00Z",
-            "from_email": "attacker@example.com",
-            "to_emails": ["victim@example.com"],
-            "cc_emails": [],
-            "bcc_emails": [],
+            "fromEmail": "attacker@example.com",
+            "toEmails": ["victim@example.com"],
+            "ccEmails": [],
+            "bccEmails": [],
         },
-        "other_headers": {},
+        "otherHeaders": {},
         "attachments": [],
-        "qr_results": [],
+        "qrResults": [],
         "artifact": state.artifact_ids[0] if state.artifact_ids else "artifact-0",
+        "authentication": {
+            "spf": {
+                "result": "fail",
+                "detail": "sender not allowed",
+                "smtpMailfrom": "example.com",
+                "clientIp": "192.0.2.25",
+            },
+            "dkim": {
+                "result": "none",
+                "detail": "no signature",
+                "selector": None,
+                "domain": None,
+                "algorithm": None,
+                "signatureExpired": None,
+                "expiryDate": None,
+            },
+            "dmarc": {
+                "result": "fail",
+                "detail": "no aligned pass",
+                "fromDomain": "example.com",
+                "policy": "reject",
+                "spfAligned": False,
+                "dkimAligned": False,
+            },
+        },
+        "links": [{"url": "https://example.com/login", "text": "Verify your account"}],
+        "senderDomain": "example.com",
     }
     return [EmlAnalysis.model_validate(payload)]
 
+
+_MITRE_TACTIC_NAMES: dict[str, str] = {
+    "TA0002": "Execution",
+    "TA0003": "Persistence",
+    "TA0004": "Privilege Escalation",
+    "TA0005": "Defense Evasion",
+    "TA0011": "Command and Control",
+}
 
 _MITRE_CATALOG: dict[str, tuple[str, list[str]]] = {
     "T1055": ("Process Injection", ["TA0004", "TA0005"]),
@@ -855,8 +971,8 @@ def _mitre_items(state: SubmissionState) -> list[dict[str, Any]]:
                 "techniqueId": technique_id,
                 "name": name,
                 "tacticIds": tactic_ids,
+                "tacticNames": [_MITRE_TACTIC_NAMES.get(tactic_id) for tactic_id in tactic_ids],
                 "score": max((_indicator_score(seed) for _, seed in carriers), default=0),
-                "scoreMaximum": 100,
                 "inVerdictChain": any(seed.level == "malicious" for _, seed in carriers),
                 "attempted": False,
                 "indicatorIds": [f"ind-{idx}" for idx, _ in carriers],
@@ -870,11 +986,9 @@ def build_mitre_response(state: SubmissionState) -> MitreResponse:
     the small catalog of the fake, as a server leaves out codes that are not in its catalog."""
     return MitreResponse.model_validate(
         {
-            "techniques": list(state.mitre_techniques),
-            "total": len(state.mitre_techniques),
+            **all_rows(_mitre_items(state)),
             "attackVersion": "20.0",
             "domain": "enterprise",
-            "items": _mitre_items(state),
         }
     )
 
@@ -885,7 +999,7 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
         {
             "submission": state.uuid,
             "status": "completed",
-            "reportFormat": "exe",
+            "format": "exe",
             "level": state.level,
             "score": 92.0,
             "fileInfo": {
@@ -893,18 +1007,27 @@ def build_static_scan_response(state: SubmissionState) -> StaticScanResponse:
                 "sha1": "0" * 40,
                 "sha256": state.sha256,
                 "ssdeep": "3:aaaa:aaaa",
-                "mime_type": "application/x-dosexec",
-                "file_type": "PE32",
+                "mimeType": "application/x-dosexec",
+                "fileType": "PE32",
                 "entropy": 7.1,
-                "filesize": "1.00 MB",
+                "sizeBytes": 1048576,
                 "realFilename": None,
                 "realSha256": None,
             },
             "strings": {"totalCount": 1234},
             "dieResults": [{"name": "PE", "string": "PE32", "type": "exe", "version": None}],
-            "analysisTime": "00:00:02",
-            "metafields": None,
-            "imports": [{"library": "kernel32.dll", "functions": ["VirtualAlloc"]}],
+            "analysisTimeSeconds": 2.0,
+            "imports": {
+                "files": ["kernel32.dll"],
+                "entries": [
+                    {
+                        "address": "0x402000",
+                        "name": "VirtualAlloc",
+                        "blacklist": True,
+                        "filename": "kernel32.dll",
+                    }
+                ],
+            },
             "peExeSections": [{"name": ".text", "entropy": 6.5}],
         }
     )
@@ -924,18 +1047,18 @@ _FAKE_BOT_TOKEN_URL = (
 )
 
 _FAKE_STRING_ITEMS: tuple[dict[str, Any], ...] = (
-    {"value": "IsDebuggerPresent", "from_source": "ascii", "blacklist": True, "hint": "anti-debug"},
-    {"value": "kernel32.dll", "from_source": "ascii", "blacklist": False, "hint": None},
-    {"value": "VirtualAlloc", "from_source": "ascii", "blacklist": False, "hint": None},
+    {"value": "IsDebuggerPresent", "fromSource": "ascii", "blacklist": True, "hint": "anti-debug"},
+    {"value": "kernel32.dll", "fromSource": "ascii", "blacklist": False, "hint": None},
+    {"value": "VirtualAlloc", "fromSource": "ascii", "blacklist": False, "hint": None},
     {
         "value": f'url = "{_FAKE_BOT_TOKEN_URL}"',
-        "from_source": "utf16",
+        "fromSource": "utf16",
         "blacklist": False,
         "hint": None,
     },
     {
         "value": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
-        "from_source": "ascii",
+        "fromSource": "ascii",
         "blacklist": True,
         "hint": "persistence",
     },
@@ -955,21 +1078,23 @@ def build_static_scan_string_facts(state: SubmissionState) -> StringFacts:
                     "kind": "bot-token",
                     "value": _FAKE_BOT_TOKEN_URL,
                     "count": 1,
-                    "display": _FAKE_BOT_TOKEN_URL,
                     "host": "api.telegram.org",
                     "detail": "Telegram",
                     "source": _FAKE_STRING_ITEMS[3]["value"],
                     "secret": True,
+                    "artifactId": None,
+                    "offset": 4096,
                 },
                 {
                     "kind": "registry",
                     "value": _FAKE_STRING_ITEMS[4]["value"],
                     "count": 1,
-                    "display": _FAKE_STRING_ITEMS[4]["value"],
                     "host": None,
                     "detail": None,
                     "source": _FAKE_STRING_ITEMS[4]["value"],
                     "secret": False,
+                    "artifactId": None,
+                    "offset": None,
                 },
             ],
             "facts": [
@@ -1009,10 +1134,19 @@ def build_static_scan_strings_page(
     window_start = start if start is not None else 0
     window_limit = window_start + STRINGS_WINDOW_MAX_SPAN
     window_end = max(window_start, min(end if end is not None else window_limit, window_limit))
+    span = window_end - window_start
+    page_size = max(span, 1)
+    next_query = {**({"search": search} if search else {}), "start": window_end}
+    next_query["end"] = window_end + page_size
     return StringsPage.model_validate(
         {
             "items": matched[window_start:window_end],
-            "itemsCount": len(matched),
+            "total": len(matched),
+            "page": window_start // page_size + 1,
+            "pageSize": page_size,
+            "next": f"/submissions/{state.uuid}/static-scan/strings/items?{urlencode(next_query)}"
+            if span > 0 and window_end < len(matched)
+            else None,
             "start": window_start,
             "end": window_end,
             "downloadLink": f"/public-api/submissions/{state.uuid}/static-scan/strings",
@@ -1031,9 +1165,12 @@ def build_cdr_response(state: SubmissionState) -> CdrResponse:
             "sanitizedFileInfo": {
                 "description": "Sanitized",
                 "fileType": "PDF",
-                "fileSize": 1024,
+                "sizeBytes": 1024,
+                "md5": "0" * 32,
+                "sha1": "0" * 40,
                 "sha256": "ab" * 32,
                 "name": "doc.pdf",
+                "downloadLink": f"/public-api/submissions/{state.uuid}/download/cdr",
                 "details": [
                     {
                         "name": "Macros",
@@ -1068,8 +1205,7 @@ def build_cdr_response(state: SubmissionState) -> CdrResponse:
                     },
                 ],
             },
-            "elapsedTime": "00:00:43",
-            "metafields": None,
+            "elapsedSeconds": 43.0,
         }
     )
 
@@ -1079,11 +1215,16 @@ def build_signature_check_response(state: SubmissionState) -> SignatureCheckResp
     artifact = state.artifact_ids[0] if state.artifact_ids else "artifact-0"
     items: list[dict[str, Any]] = [
         {
-            "artifact": artifact,
-            "data": {"signed": False, "verdict": "unsigned"},
+            "artifactId": artifact,
+            "data": {
+                "signed": False,
+                "verified": False,
+                "verificationStatus": "unsigned",
+                "tags": ["unsigned"],
+            },
         }
     ]
-    return SignatureCheckResponse.model_validate({"items": items, "total": len(items)})
+    return SignatureCheckResponse.model_validate(all_rows(items))
 
 
 def build_processes_response(state: SubmissionState) -> ProcessesResponse:
@@ -1096,16 +1237,15 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 "ppid": 1,
                 "pidGen": 0,
                 "origin": "sample",
-                "tid": 1508,
                 "name": "malware.exe",
                 "cmd": "C:\\Users\\test\\malware.exe",
                 "cwd": "C:\\Users\\test",
                 "image": "C:\\Users\\test\\malware.exe",
-                "method": "NtCreateUserProcess",
-                "timestamp": 1700000000.25,
-                "exitTimestamp": None,
+                "method": "spawn",
+                "startedAt": "2023-11-14T22:13:20.250Z",
+                "exitedAt": None,
                 "network": {
-                    "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp"}],
+                    "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp", "ipVersion": 4}],
                     "count": 1,
                 },
                 "events": {
@@ -1120,7 +1260,7 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 },
             }
         )
-    return ProcessesResponse.model_validate({"items": items, "total": len(items)})
+    return ProcessesResponse.model_validate(all_rows(items))
 
 
 def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
@@ -1133,7 +1273,6 @@ def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
                 "ppid": 1,
                 "pidGen": 0,
                 "origin": "sample",
-                "tid": 1508,
                 "name": "malware.exe",
                 "cmd": "C:\\Users\\test\\malware.exe",
                 "cwd": "C:\\Users\\test",
@@ -1141,6 +1280,15 @@ def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
             }
         )
     return ProcessTreeResponse.model_validate({"nodes": nodes})
+
+
+_MALWARE_PROCESS: dict[str, Any] = {
+    "pid": 1508,
+    "pidGen": 0,
+    "name": "malware.exe",
+    "image": "C:\\Users\\test\\malware.exe",
+    "cwd": None,
+}
 
 
 def build_killchain_response(state: SubmissionState) -> Killchain:
@@ -1152,14 +1300,10 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
     artifact_id = state.artifact_ids[0] if state.artifact_ids else None
     return Killchain.model_validate(
         {
-            "dumpCollectorActive": True,
+            "dumpCollectorEnabled": True,
             "artifactInventoryCoverage": {
                 "sourceStatus": "available",
                 "sourceError": None,
-                "counts": [
-                    {"name": "event_file_count", "value": 1},
-                    {"name": "sidecar_count", "value": 1},
-                ],
                 "unretainedRowsOmitted": 0,
             },
             "createdProcesses": [
@@ -1168,14 +1312,13 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                     "pidGen": 0,
                     "origin": "sample",
                     "ppid": 1,
-                    "tid": 1508,
-                    "processName": "malware.exe",
+                    "name": "malware.exe",
                     "image": "C:\\Users\\test\\malware.exe",
                     "cmd": "C:\\Users\\test\\malware.exe",
-                    "method": "NtCreateUserProcess",
-                    "workDir": "C:\\Users\\test",
-                    "timestamp": 1700000000.25,
-                    "exitTimestamp": None,
+                    "method": "spawn",
+                    "cwd": "C:\\Users\\test",
+                    "startedAt": "2023-11-14T22:13:20.250Z",
+                    "exitedAt": None,
                     "events": {
                         "items": [
                             {
@@ -1187,31 +1330,25 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                         "count": 1,
                     },
                     "network": {
-                        "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp"}],
+                        "items": [
+                            {"ip": "192.0.2.10", "port": 443, "protocol": "tcp", "ipVersion": 4}
+                        ],
                         "count": 1,
                     },
                 }
             ],
             "droppedFiles": [
                 {
-                    "pid": 1508,
-                    "pidGen": 0,
-                    "processName": "malware.exe",
-                    "executablePath": "C:\\Users\\test\\malware.exe",
+                    "process": _MALWARE_PROCESS,
                     "files": [
                         {
                             "path": "C:\\Users\\test\\dropped.exe",
                             "sha256": f"{0:064x}",
-                            "fileSize": 2048,
-                            "timestamp": 1700000001.5,
+                            "sizeBytes": 2048,
+                            "droppedAt": "2023-11-14T22:13:21.500Z",
                             "artifactId": artifact_id,
-                            "analysisStatus": "analyzed" if artifact_id else None,
+                            "analysisStatus": "analyzed" if artifact_id else "not_applicable",
                             "analysisReason": None,
-                            "rawPath": "\\Device\\HarddiskVolume3\\Users\\test\\dropped.exe",
-                            "pathAuthority": "verified_volume_map",
-                            "pathAuthorityReason": None,
-                            "sourceActorBound": True,
-                            "captureClosed": True,
                             "retention": "retained",
                             "retentionDetail": None,
                             "pidGen": 0,
@@ -1222,21 +1359,21 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
             ],
             "memDumps": [
                 {
-                    "pid": 1508,
-                    "processName": "malware.exe",
-                    "executablePath": "C:\\Users\\test\\malware.exe",
+                    "process": _MALWARE_PROCESS,
                     "regions": [
                         {
                             "offsetStart": "0x400000",
                             "offsetEnd": "0x401000",
+                            "protection": "PAGE_EXECUTE_READWRITE",
+                            "regionDetail": None,
                             "dumps": [
                                 {
-                                    "path": "C:\\dumps\\1508_0x400000.dmp",
+                                    "fileName": "1508_malware.exe_0x400000-0x401000.bin",
                                     "sha256": None,
-                                    "fileSize": 4096,
-                                    "timestamp": 1700000002.0,
+                                    "sizeBytes": 4096,
+                                    "dumpedAt": "2023-11-14T22:13:22.000Z",
                                     "artifactId": None,
-                                    "analysisStatus": None,
+                                    "analysisStatus": "not_applicable",
                                     "analysisReason": None,
                                 }
                             ],
@@ -1275,14 +1412,15 @@ class BehaviourFilter:
         details: dict[str, Any] = event["details"]
         timestamp = float(event["timestamp"])
         line = event["syscallLineNumber"]
-        process_name = str(event["processName"]).lower()
+        process = event["process"]
+        process_name = str(process["name"]).lower()
         checks = [
             self.event_type is None or event["type"] == self.event_type,
-            self.pid is None or event["pid"] == self.pid,
+            self.pid is None or process["pid"] == self.pid,
             self.operation is None or event["operation"] == self.operation,
-            self.process_name is None or event["processName"] == self.process_name,
+            self.process_name is None or process["name"] == self.process_name,
             self.event_ids is None or event["eventId"] in self.event_ids,
-            self.pids is None or event["pid"] in self.pids,
+            self.pids is None or process["pid"] in self.pids,
             self.parent_pids is None or event["ppid"] in self.parent_pids,
             self.types is None or event["type"] in self.types,
             self.operations is None
@@ -1305,8 +1443,8 @@ class BehaviourFilter:
 
 def _behaviour_search_text(event: dict[str, Any]) -> str:
     parts = [
-        str(event["processName"]),
-        str(event["pid"]),
+        str(event["process"]["name"]),
+        str(event["process"]["pid"]),
         str(event["ppid"]),
         str(event["operation"]),
         str(event["timestamp"]),
@@ -1318,16 +1456,18 @@ def _behaviour_search_text(event: dict[str, Any]) -> str:
 _RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 
 
+def _behaviour_process(pid: int, name: str) -> dict[str, Any]:
+    return {"pid": pid, "pidGen": 0, "name": name, "image": None, "cwd": None}
+
+
 def _behaviour_events(state: SubmissionState) -> list[dict[str, Any]]:
     if not state.has_dynamic_report:
         return []
     return [
         {
             "type": "file",
-            "pid": 1508,
+            "process": _behaviour_process(1508, "malware.exe"),
             "ppid": 1,
-            "pidGen": 0,
-            "processName": "malware.exe",
             "operation": "write",
             "eventId": 1,
             "eventCount": 1,
@@ -1338,10 +1478,8 @@ def _behaviour_events(state: SubmissionState) -> list[dict[str, Any]]:
         },
         {
             "type": "registry",
-            "pid": 2044,
+            "process": _behaviour_process(2044, "cmd.exe"),
             "ppid": 1508,
-            "pidGen": 0,
-            "processName": "cmd.exe",
             "operation": "RegSetValue",
             "eventId": 2,
             "eventCount": 1,
@@ -1360,24 +1498,13 @@ def build_behaviours_response(
     uses_index: bool,
     sort: str | None,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> BehavioursResponse:
     """Build the paginated behaviour events response."""
     events = [event for event in _behaviour_events(state) if behaviour_filter.matches(event)]
     if sort == "time":
         events.sort(key=lambda event: float(event["timestamp"]))
-    total = len(events)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 100
-    start = (page_number - 1) * page_limit
-    events = events[start : start + page_limit]
-    payload: dict[str, Any] = {
-        "items": events,
-        "total": total,
-        "page": page_number,
-        "limit": page_limit,
-        "totalPages": (total + page_limit - 1) // page_limit,
-    }
+    payload = page_rows(events, page=page, page_size=page_size, default_size=100)
     if uses_index:
         payload["sortedBy"] = "time" if sort == "time" else "eventId"
         payload["manyProcessesMatch"] = False
@@ -1399,10 +1526,9 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
     by_process: dict[int, dict[str, Any]] = {}
     for event in events:
         row = by_process.setdefault(
-            event["pid"],
+            event["process"]["pid"],
             {
-                "processId": event["pid"],
-                "processName": event["processName"],
+                "process": event["process"],
                 "count": 0,
                 "firstTimestamp": float(event["timestamp"]),
                 "lastTimestamp": float(event["timestamp"]),
@@ -1412,7 +1538,7 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
         row["lastTimestamp"] = float(event["timestamp"])
     return BehaviourSummary.model_validate(
         {
-            "totalCount": len(events),
+            "total": len(events),
             "firstTimestamp": min(timestamps) if timestamps else None,
             "lastTimestamp": max(timestamps) if timestamps else None,
             "byType": _value_counts([event["type"] for event in events]),
@@ -1421,6 +1547,14 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
             "exits": [],
         }
     )
+
+
+def _behaviour_facet_value(event: dict[str, Any], facet_field: str) -> object:
+    if facet_field == "function":
+        return event["details"].get("function")
+    if facet_field == "processName":
+        return event["process"]["name"]
+    return event.get(facet_field)
 
 
 def build_behaviour_facets(
@@ -1435,16 +1569,12 @@ def build_behaviour_facets(
     events = [event for event in _behaviour_events(state) if behaviour_filter.matches(event)]
     values: list[str] = []
     for event in events:
-        value = (
-            event["details"].get("function")
-            if facet_field == "function"
-            else event.get(facet_field)
-        )
+        value = _behaviour_facet_value(event, facet_field)
         if isinstance(value, str) and (contains is None or contains.lower() in value.lower()):
             values.append(value)
     counts = _value_counts(values)[: first if first is not None else 200]
     return BehaviourFacets.model_validate(
-        {"items": counts, "complete": True, "scannedRows": len(events)}
+        {**all_rows(counts), "complete": True, "scannedRows": len(events)}
     )
 
 
@@ -1464,7 +1594,7 @@ def build_behaviour_matches(state: SubmissionState, texts: list[str]) -> Behavio
     one entry; texts that differ only in case get the same counts."""
     events = _behaviour_events(state)
     if not events:
-        return BehaviourMatches.model_validate({"items": []})
+        return BehaviourMatches.model_validate(all_rows([]))
     items: list[dict[str, Any]] = []
     for text in dict.fromkeys(texts):
         needle = text.lower()
@@ -1483,7 +1613,7 @@ def build_behaviour_matches(state: SubmissionState, texts: list[str]) -> Behavio
                 "scannedRows": len(events),
             }
         )
-    return BehaviourMatches.model_validate({"items": items})
+    return BehaviourMatches.model_validate(all_rows(items))
 
 
 def build_artifact_yara_rule(state: SubmissionState, artifact_id: str) -> bytes:
@@ -1501,30 +1631,30 @@ def build_syscalls_response(
     state: SubmissionState,
     *,
     page: int | None,
-    limit: int | None,
+    page_size: int | None,
 ) -> SyscallsResponse:
     """Build the raw syscall log lines response."""
-    lines = _syscall_lines(state)
-    total = len(lines)
-    page_number = page if page is not None else 1
-    page_limit = limit if limit is not None else 500
-    start = (page_number - 1) * page_limit
-    lines = lines[start : start + page_limit]
-    return SyscallsResponse.model_validate(
-        {
-            "items": lines,
-            "total": total,
-            "page": page_number,
-            "limit": page_limit,
-            "totalPages": (total + page_limit - 1) // page_limit,
-            "firstLine": start + 1 if lines else None,
-        }
-    )
+    payload = page_rows(_syscall_lines(state), page=page, page_size=page_size, default_size=500)
+    first_line = (payload["page"] - 1) * payload["pageSize"] + 1
+    payload["firstLine"] = first_line if payload["items"] else None
+    return SyscallsResponse.model_validate(payload)
 
 
 def build_raw_behaviour_file(state: SubmissionState) -> bytes:
-    """Build the raw ``behaviour.json`` file of the fake run."""
-    return json.dumps(_behaviour_events(state)).encode("utf-8")
+    """Build the raw ``behaviour.json`` file of the fake run. The raw file keeps the flat
+    ``pid``, ``pidGen`` and ``processName`` keys of the stored events."""
+    stored = [
+        {
+            "type": event["type"],
+            "pid": event["process"]["pid"],
+            "ppid": event["ppid"],
+            "pidGen": event["process"]["pidGen"],
+            "processName": event["process"]["name"],
+            **{k: v for k, v in event.items() if k not in {"type", "process", "ppid"}},
+        }
+        for event in _behaviour_events(state)
+    ]
+    return json.dumps(stored).encode("utf-8")
 
 
 def build_raw_syscall_log(state: SubmissionState) -> bytes:
@@ -1570,9 +1700,12 @@ def build_syscall_search_result(
     failed_only: bool,
     apis: list[str] | None,
     after_line: int,
-    limit: int,
+    page: int,
+    page_size: int,
+    next_link: Callable[[int], str],
 ) -> SyscallSearchResult:
-    """Build one page of syscall search hits. The fake never reaches a scan limit."""
+    """Build one page of syscall search hits. The fake never reaches a scan limit.
+    ``next_link`` makes the ``next`` link from the ``afterLine`` of the next page."""
     lines = _syscall_lines(state)
     total = len(lines)
     hits: list[dict[str, Any]] = []
@@ -1581,19 +1714,23 @@ def build_syscall_search_result(
         raw = lines[number - 1]
         if _syscall_line_matches(raw, query=query, pids=pids, failed_only=failed_only, apis=apis):
             hits.append({"line": number, "raw": raw})
-            if len(hits) >= limit:
+            if len(hits) >= page_size:
                 last_line = number
                 break
     done = last_line >= total
     return SyscallSearchResult.model_validate(
         {
-            "lines": hits,
-            "nextFromLine": None if done else max(last_line, after_line),
             "scannedTo": last_line,
             "totalCount": total,
             "done": done,
             "truncated": False,
             "busy": False,
+            "retryAfterSeconds": None,
+            "items": hits,
+            "total": None,
+            "page": page,
+            "pageSize": page_size,
+            "next": None if done else next_link(max(last_line, after_line)),
         }
     )
 
@@ -1613,6 +1750,7 @@ def build_network_summary(state: SubmissionState) -> NetworkSummary:
             "threatCount": len(state.network_threats),
             "pcapAvailable": state.has_dynamic_report,
             "exfilRequestCount": len(_exfil_request_payloads(state)),
+            "typedCredentialCount": len(build_typed_credentials(state)),
             "httpsPcapAvailable": state.has_dynamic_report and state.https_pcap_available,
             "hasHttpsInspection": state.https_pcap_available,
             "unattributedPcapAvailable": False,
@@ -1638,19 +1776,21 @@ def build_dns_queries(state: SubmissionState) -> list[DnsQuery]:
             "id": "dns-1",
             "host": "malware-c2.example.com",
             "type": "A",
-            "status": "NOERROR",
+            "rcode": "NOERROR",
             "records": ["192.0.2.10"],
             "answered": True,
-            "timeshift": 0.5,
+            "timeshiftMs": 500,
+            "timeshiftSeconds": 0.5,
         },
         {
             "id": "dns-2",
             "host": "benign.example.com",
             "type": "A",
-            "status": "NOERROR",
+            "rcode": "NOERROR",
             "records": ["198.51.100.1"],
             "answered": True,
-            "timeshift": 1.0,
+            "timeshiftMs": 1000,
+            "timeshiftSeconds": 1.0,
         },
     ]
     return [DnsQuery.model_validate(item) for item in items]
@@ -1667,9 +1807,53 @@ def build_http_requests(state: SubmissionState) -> list[HttpRequest]:
             "ip": "192.0.2.10",
             "port": 443,
             "country": "US",
+            "answered": True,
+            "method": None,
+            "path": None,
+            "apis": [],
+            "requestsSent": None,
         }
     ]
     return [HttpRequest.model_validate(item) for item in items]
+
+
+def build_typed_credentials(state: SubmissionState) -> list[TypedCredential]:
+    """Build the sends of the fake Human Simulation identity to another site."""
+    if not state.has_dynamic_report:
+        return []
+    rows: list[dict[str, Any]] = [
+        {
+            "pageOrigin": "https://login.example.com",
+            "sentTo": _C2_HOST,
+            "channel": "https",
+            "method": "POST",
+            "target": "/gate.php",
+            "fields": ["email", "password"],
+            "passwordSent": True,
+            "serverIp": _C2_IP,
+            "serverPort": 443,
+            "firstSeenAt": state.created_at + timedelta(seconds=12),
+            "score": 80,
+            "level": "malicious",
+            "text": "The sample sent the typed password to malware-c2.example.com.",
+        },
+        {
+            "pageOrigin": "window:stealer.exe",
+            "sentTo": _C2_HOST,
+            "channel": "dns",
+            "method": None,
+            "target": "jane.malware-c2.example.com",
+            "fields": ["email"],
+            "passwordSent": False,
+            "serverIp": None,
+            "serverPort": None,
+            "firstSeenAt": None,
+            "score": 80,
+            "level": "malicious",
+            "text": "The sample sent the typed email address in a DNS name.",
+        },
+    ]
+    return [TypedCredential.model_validate(row) for row in rows]
 
 
 _LOCAL_IP = "10.0.2.15"
@@ -1682,6 +1866,7 @@ def _build_connection_payload(proto: str, identifier: str, ip: str, port: int) -
     return {
         "id": identifier,
         "protocol": proto,
+        "ipVersion": 4,
         "sourceIp": _LOCAL_IP,
         "sourcePort": 49712,
         "destinationIp": ip,
@@ -1700,7 +1885,8 @@ def _build_connection_payload(proto: str, identifier: str, ip: str, port: int) -
         "packetsTotal": 30,
         "packetsOmitted": 0,
         "connectOutcome": "established",
-        "timeshift": 0.5,
+        "timeshiftMs": 500,
+        "timeshiftSeconds": 0.5,
     }
 
 
@@ -1732,28 +1918,29 @@ def build_network_threats(state: SubmissionState) -> list[NetworkThreat]:
     ]
 
 
-_THREAT_SEVERITY_LEVELS: dict[str, int] = {"high": 1, "low": 2}
+_THREAT_PRIORITIES: dict[str, int] = {"high": 1, "medium": 2, "low": 3, "info": 4}
 
 
 def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
     severity: ThreatSeverity = seed.severity
-    app_proto: ThreatAppProto = seed.app_proto
+    app_proto: ThreatAppProto = seed.app_proto.upper()
     return {
         "signature": seed.signature,
         "description": seed.signature,
         "severity": severity,
-        "severityLevel": _THREAT_SEVERITY_LEVELS[seed.severity],
-        "protocol": "TCP",
+        "priority": _THREAT_PRIORITIES[seed.severity],
+        "protocol": "tcp",
+        "ipVersion": 4,
         "appProto": app_proto,
         "sourceIp": _LOCAL_IP,
         "sourcePort": 49712,
         "destinationIp": _C2_IP,
         "destinationPort": 443,
-        "timeshift": 0.5,
-        "metadata": {"category": ["test"]},
+        "timeshiftMs": 500,
+        "timeshiftSeconds": 0.5,
         "details": {"sid": 1},
         "tls": None,
-        "capture": "decrypted_https" if app_proto == "TLS" else None,
+        "capture": "decrypted_https" if seed.app_proto == "tls" else None,
     }
 
 
@@ -1768,16 +1955,15 @@ def _exfil_request_payloads(state: SubmissionState) -> list[dict[str, Any]]:
             "method": "POST",
             "apiMethod": "sendDocument",
             "targetId": "123456789",
-            "maskedTarget": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
+            "target": "/bot123456789:FAKE-TOKEN-FOR-TESTS/sendDocument",
             "requestBytes": 1051,
             "replyStatus": None,
             "requestCount": 1,
             "capture": "decrypted_https",
-            "firstSeen": "2026-10-08T15:12:46.875Z",
+            "firstSeenAt": "2026-10-08T15:12:46.875Z",
             "score": 80,
-            "tier": "Malicious",
-            "processId": None,
-            "processImage": None,
+            "level": "malicious",
+            "process": None,
             "text": "A file was uploaded to the Telegram bot 123456789.",
         }
     ]
@@ -1786,13 +1972,13 @@ def _exfil_request_payloads(state: SubmissionState) -> list[dict[str, Any]]:
 def build_network_exfil_requests(
     state: SubmissionState,
     *,
-    limit: int | None,
+    page_size: int | None,
     skip: int | None,
 ) -> list[NetworkExfilRequest]:
     """Build the chat bot and webhook requests response."""
     payloads = _exfil_request_payloads(state)[skip or 0 :]
-    if limit is not None:
-        payloads = payloads[:limit]
+    if page_size is not None:
+        payloads = payloads[:page_size]
     return [NetworkExfilRequest.model_validate(item) for item in payloads]
 
 
@@ -1813,33 +1999,30 @@ def build_http_request_packets(
     """Build the request and response pairs of one HTTP row, or ``None`` for an unknown ID."""
     if request_id not in {row.id for row in build_http_requests(state)}:
         return None
-    return NetworkHttpPackets.model_validate(
+    pairs: list[dict[str, Any]] = [
         {
-            "items": [
-                {
-                    "timeshift": 750,
-                    "timeshiftSeconds": 0.75,
-                    "url": f"http://{_C2_HOST}/gate.php",
-                    "method": "POST",
-                    "destinationIp": _C2_IP,
-                    "destinationPort": 443,
-                    "portKnown": True,
-                    "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
-                    "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
-                    "response": {
-                        "timeshift": 900,
-                        "timeshiftSeconds": 0.9,
-                        "destinationIp": _LOCAL_IP,
-                        "destinationPort": 49712,
-                        "headers": {"Content-Type": "text/html"},
-                        "statusCode": 200,
-                        "body": None,
-                    },
-                }
-            ],
-            "truncated": False,
-            "sourceScope": None,
+            "timeshiftMs": 750,
+            "timeshiftSeconds": 0.75,
+            "url": f"http://{_C2_HOST}/gate.php",
+            "method": "POST",
+            "destinationIp": _C2_IP,
+            "destinationPort": 443,
+            "portKnown": True,
+            "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
+            "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
+            "response": {
+                "timeshiftMs": 900,
+                "timeshiftSeconds": 0.9,
+                "destinationIp": _LOCAL_IP,
+                "destinationPort": 49712,
+                "headers": {"Content-Type": "text/html"},
+                "statusCode": 200,
+                "body": None,
+            },
         }
+    ]
+    return NetworkHttpPackets.model_validate(
+        {**all_rows(pairs), "truncated": False, "sourceScope": None}
     )
 
 
@@ -1858,10 +2041,12 @@ def build_connection_packets(
             "sourcePort": row.source_port,
             "destinationIp": row.destination_ip,
             "destinationPort": row.destination_port,
-            "items": [
-                {"type": "send", "data": _packet_data(b"\x16\x03\x01\x00\x01")},
-                {"type": "receive", "data": None},
-            ],
+            **all_rows(
+                [
+                    {"type": "send", "data": _packet_data(b"\x16\x03\x01\x00\x01")},
+                    {"type": "receive", "data": None},
+                ]
+            ),
             "truncated": False,
             "sourceScope": None,
         }
@@ -1890,11 +2075,10 @@ def _endpoint_row(
         "ports": ports,
         "protocols": protocols,
         "source": "sample",
-        "firstTimeshift": timeshift,
-        "lastTimeshift": timeshift,
+        "firstTimeshiftMs": timeshift,
+        "lastTimeshiftMs": timeshift,
         "requestCount": request_count,
         "alertCount": alert_count,
-        "maxAlertSeverity": max_alert_severity,
         "maxAlertSeverityLevel": int(max_alert_severity) if max_alert_severity else None,
         "processIds": [],
         "attributionNote": None,
@@ -1925,14 +2109,14 @@ NETWORK_HOST_GROUPS: frozenset[str] = frozenset({"sample", "shared", "background
 def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
     if not state.has_dynamic_report:
         return []
-    severities = sorted(_THREAT_SEVERITY_LEVELS[seed.severity] for seed in state.network_threats)
+    severities = sorted(_THREAT_PRIORITIES[seed.severity] for seed in state.network_threats)
     rows = [
         _endpoint_row(
             _C2_HOST,
             ips=[_C2_IP],
             ports=[443],
             protocols=["DNS", "HTTP", "TCP"],
-            timeshift=0.5,
+            timeshift=500,
             request_count=3,
             alert_count=len(severities),
             max_alert_severity=str(severities[0]) if severities else None,
@@ -1943,7 +2127,7 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
             ips=["198.51.100.1"],
             ports=[],
             protocols=["DNS"],
-            timeshift=1.0,
+            timeshift=1000,
             group="shared",
         ),
     ]
@@ -1955,10 +2139,10 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
                     ips=[connection.destination_ip],
                     ports=[connection.destination_port],
                     protocols=[connection.protocol.upper()],
-                    timeshift=connection.timeshift,
+                    timeshift=round((connection.timeshift_seconds or 0.0) * 1000),
                 )
             )
-    priority = sorted(rows, key=lambda row: (row["group"] == "shared", row["firstTimeshift"]))
+    priority = sorted(rows, key=lambda row: (row["group"] == "shared", row["firstTimeshiftMs"]))
     for rank, row in enumerate(priority):
         row["rank"] = rank
     return rows
@@ -1982,26 +2166,26 @@ def _host_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def build_network_endpoints(
     state: SubmissionState,
     *,
-    limit: int,
+    page_size: int,
+    page: int | None = None,
     sort: str | None = None,
     groups: list[str] | None = None,
 ) -> NetworkEndpoints:
-    """Build the endpoints of the network map. Without ``sort`` they are in the Hosts order
-    (``priority``), as on Threat.Zone v3.9.0."""
-    all_rows = _endpoint_rows(state)
-    rows = [row for row in all_rows if groups is None or row["group"] in groups]
+    """Build one page of the endpoints of the network map. Without ``sort`` they are in the
+    Hosts order (``priority``), as on Threat.Zone v3.9.0. The fake API sets ``next``."""
+    every_row = _endpoint_rows(state)
+    rows = [row for row in every_row if groups is None or row["group"] in groups]
     if sort in (None, "priority"):
         rows.sort(key=lambda row: row["rank"])
     elif sort == "first_contact":
-        rows.sort(key=lambda row: row["firstTimeshift"])
+        rows.sort(key=lambda row: row["firstTimeshiftMs"])
     elif sort == "last_contact":
-        rows.sort(key=lambda row: row["lastTimeshift"], reverse=True)
+        rows.sort(key=lambda row: row["lastTimeshiftMs"], reverse=True)
     return NetworkEndpoints.model_validate(
         {
-            "items": rows[:limit],
-            "total": len(rows),
-            "truncated": len(rows) > limit,
-            "summary": _host_summary(all_rows),
+            **page_rows(rows, page=page, page_size=page_size, default_size=page_size),
+            "truncated": len(rows) > page_size,
+            "summary": _host_summary(every_row),
         }
     )
 
@@ -2012,42 +2196,45 @@ def _host_flow_payloads(state: SubmissionState, host: str) -> list[dict[str, Any
     if key == _C2_HOST:
         return [
             {
-                "protocol": "TCP",
+                "protocol": "tcp",
+                "ipVersion": 4,
                 "remoteIp": _C2_IP,
                 "remotePort": 443,
                 "localPort": 49712,
                 "count": 1,
                 "bytesSent": 1832,
                 "bytesReceived": 6120,
-                "firstTimeshift": 0.5,
-                "lastTimeshift": 0.5,
+                "firstTimeshiftMs": 500,
+                "lastTimeshiftMs": 500,
                 "processIds": [],
                 **empty_http,
             },
             {
-                "protocol": "HTTP",
+                "protocol": "http",
+                "ipVersion": 4,
                 "remoteIp": _C2_IP,
                 "remotePort": 443,
                 "localPort": None,
                 "count": 1,
                 "bytesSent": None,
                 "bytesReceived": None,
-                "firstTimeshift": 0.75,
-                "lastTimeshift": 0.75,
+                "firstTimeshiftMs": 750,
+                "lastTimeshiftMs": 750,
                 "processIds": [],
                 "methods": [{"method": "POST", "count": 1}],
                 "samplePaths": [f"http://{_C2_HOST}/gate.php"],
             },
             {
-                "protocol": "DNS",
+                "protocol": "dns",
+                "ipVersion": None,
                 "remoteIp": None,
                 "remotePort": None,
                 "localPort": None,
                 "count": 1,
                 "bytesSent": None,
                 "bytesReceived": None,
-                "firstTimeshift": 0.5,
-                "lastTimeshift": 0.5,
+                "firstTimeshiftMs": 500,
+                "lastTimeshiftMs": 500,
                 "processIds": [],
                 **empty_http,
             },
@@ -2055,19 +2242,20 @@ def _host_flow_payloads(state: SubmissionState, host: str) -> list[dict[str, Any
     endpoint = next((row for row in _endpoint_rows(state) if row["key"] == key), None)
     if endpoint is None:
         return []
-    protocol = endpoint["protocols"][0]
-    is_flow = protocol in ("TCP", "UDP")
+    protocol = endpoint["protocols"][0].lower()
+    is_flow = protocol in ("tcp", "udp")
     return [
         {
             "protocol": protocol,
-            "remoteIp": endpoint["ips"][0] if protocol != "DNS" else None,
+            "ipVersion": 4 if protocol != "dns" else None,
+            "remoteIp": endpoint["ips"][0] if protocol != "dns" else None,
             "remotePort": endpoint["ports"][0] if endpoint["ports"] else None,
             "localPort": 49712 if is_flow else None,
             "count": 1,
             "bytesSent": 1832 if is_flow else None,
             "bytesReceived": 6120 if is_flow else None,
-            "firstTimeshift": endpoint["firstTimeshift"],
-            "lastTimeshift": endpoint["lastTimeshift"],
+            "firstTimeshiftMs": endpoint["firstTimeshiftMs"],
+            "lastTimeshiftMs": endpoint["lastTimeshiftMs"],
             "processIds": [],
             **empty_http,
         }
@@ -2079,36 +2267,47 @@ def _host_alert_payloads(state: SubmissionState, host: str) -> list[dict[str, An
         return []
     groups: dict[tuple[str, int], int] = {}
     for seed in state.network_threats:
-        group = (seed.signature, _THREAT_SEVERITY_LEVELS[seed.severity])
+        group = (seed.signature, _THREAT_PRIORITIES[seed.severity])
         groups[group] = groups.get(group, 0) + 1
     ordered = sorted(groups.items(), key=lambda item: item[0][1])
     return [
-        {"signature": signature, "severity": severity, "count": count, "firstTimeshift": 0.5}
+        {
+            "signature": signature,
+            "severity": severity,
+            "count": count,
+            "firstTimeshiftMs": 500,
+        }
         for (signature, severity), count in ordered
     ]
 
 
 def build_network_host_flows(
-    state: SubmissionState, host: str, *, first: int, offset: int
+    state: SubmissionState,
+    host: str,
+    *,
+    first: int,
+    offset: int,
+    next_link: Callable[[str], str],
 ) -> NetworkHostFlows:
-    """Build one page of the flows of one endpoint. ``offset`` is the decoded cursor."""
+    """Build one page of the flows of one endpoint. ``offset`` is the decoded cursor.
+    ``next_link`` makes the ``next`` link from the cursor of the next page."""
     flows = _host_flow_payloads(state, host)
     page = flows[offset : offset + first]
     end = offset + len(page)
     totals = {"dnsQueries": 0, "httpRequests": 0, "tcpFlows": 0, "udpFlows": 0}
-    total_keys = {"DNS": "dnsQueries", "HTTP": "httpRequests", "TCP": "tcpFlows", "UDP": "udpFlows"}
+    total_keys = {"dns": "dnsQueries", "http": "httpRequests", "tcp": "tcpFlows", "udp": "udpFlows"}
     for flow in flows:
         totals[total_keys[flow["protocol"]]] += flow["count"]
     return NetworkHostFlows.model_validate(
         {
-            "flows": page,
             "totals": totals,
             "alerts": _host_alert_payloads(state, host),
-            "pageInfo": {
-                "endCursor": encode_host_flow_cursor(end) if page else None,
-                "hasNextPage": end < len(flows),
-            },
             "truncated": False,
+            "items": page,
+            "total": None,
+            "page": offset // first + 1,
+            "pageSize": first,
+            "next": next_link(encode_host_flow_cursor(end)) if end < len(flows) else None,
         }
     )
 
@@ -2144,12 +2343,9 @@ def build_pdf_report_status(state: SubmissionState) -> PdfReportStatus:
     return PdfReportStatus.model_validate({"status": "ready"})
 
 
-_AI_VERDICTS: dict[str, str] = {
-    "malicious": "malicious",
-    "suspicious": "suspicious",
-    "benign": "benign",
-    "unknown": "inconclusive",
-}
+def _ai_level(submission_level: str) -> str:
+    """The AI analyst level: the server sends an AI ``benign`` verdict as ``informative``."""
+    return "informative" if submission_level == "benign" else submission_level
 
 
 def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
@@ -2163,20 +2359,19 @@ def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
     if state.ai_report_queued:
         state.ai_report_queued = False
         return AiReportPending.model_validate({"status": "queued"})
-    verdict = _AI_VERDICTS[state.level]
     evidence = {"source": "submission", "ref": state.uuid, "label": "Submission"}
+    ai_level = _ai_level(state.level)
     return AiReport.model_validate(
         {
-            "jobId": None,
             "status": "completed",
-            "verdict": verdict,
+            "level": ai_level,
             "confidence": "high",
             "agreesWithEngine": True,
             "family": None,
             "familyStatus": "none",
             "report": {
                 "summary": {
-                    "verdict": verdict,
+                    "level": ai_level,
                     "confidence": "high",
                     "text": f"The fake AI report for {state.filename}.",
                     "engineVerdict": state.level,
@@ -2261,7 +2456,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
     payload: dict[str, Any] = {
         "level": state.level,
         "status": state.current_status(),
-        "jobId": url_analysis_job_id(state),
         "generalInfo": {
             "url": target_url,
             "domain": _domain_from_url(target_url),
@@ -2275,11 +2469,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
             "country": "US",
             "isp": "Test ISP",
             "organization": "Test Org",
-            "threatStatus": {
-                "verdict": state.level,
-                "title": "IP verdict",
-                "description": state.threat_analysis_summary or "Test verdict",
-            },
         },
         "dnsRecords": [{"type": "A", "records": ["192.0.2.20"]}],
         "whois": {
@@ -2294,21 +2483,18 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
             "email": None,
             "phone": None,
         },
-        "sslCertificate": None,
+        "sslCertificate": {
+            "subject": f"CN={_domain_from_url(target_url)}",
+            "issuer": "CN=Fake CA",
+            "validFrom": "2026-01-01T00:00:00.000Z",
+            "validTo": "2027-01-01T00:00:00.000Z",
+            "serialNumber": "0fae1234567890abcdef1234567890ab",
+            "fingerprint": "aa:bb:cc:dd:ee:ff:00:11",
+        },
         "responseHeaders": {"server": "fake"},
-        "extractedFile": None,
         "downloadedFiles": _url_downloaded_files(state, target_url),
         "threatAnalysis": {
-            "overview": [
-                {
-                    "source": "fake",
-                    "title": "Fake source",
-                    "description": state.threat_analysis_summary or "Test verdict",
-                    "verdict": state.level,
-                }
-            ],
             "blacklist": state.level == "malicious",
-            "threatDetails": [],
             "urlResults": [
                 {
                     "id": hashlib.sha256(target_url.encode("utf-8")).hexdigest()[:16],
@@ -2317,19 +2503,27 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                     "via": "submitted",
                     "redirectStatus": None,
                     "url": target_url,
-                    "overview": [],
+                    "overview": [
+                        {
+                            "source": "fake_feed",
+                            "sourceLabel": "Fake Feed",
+                            "title": "Fake source",
+                            "description": state.threat_analysis_summary or "Test verdict",
+                            "verdict": state.level,
+                        }
+                    ],
                     "blacklist": state.level == "malicious",
                     "threatDetails": [],
                     "navigationContext": None,
                 }
             ],
         },
-        "pages": [state.final_url] if state.final_url else [target_url],
+        "sitemapUrls": [state.final_url] if state.final_url else [target_url],
         "threatScore": _THREAT_SCORE_BY_LEVEL[state.level],
         "scoreState": "scored",
-        "riskLevel": _RISK_LEVEL_BY_LEVEL[state.level],
+        "riskBand": _RISK_BAND_BY_LEVEL[state.level],
         "privacyScore": 35,
-        "privacyRiskLevel": "Medium",
+        "privacyRiskBand": "medium",
         "privacyBreakdown": [
             {
                 "factor": "trackers",
@@ -2338,13 +2532,6 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                 "detail": "5 trackers",
             }
         ],
-        "verdictProvenance": {
-            "rawVerdict": state.level,
-            "quorumApplied": False,
-            "allowlistApplied": False,
-            "collectionState": "ok",
-            "pass": "final" if state.current_status() == "completed" else "provisional",
-        },
         "impersonationTarget": (
             {
                 "brandName": "PayPal",
@@ -2367,17 +2554,39 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
                 {
                     "source": "urlhaus",
                     "detectionType": "malware_url",
-                    "severity": "high",
+                    "level": "malicious",
                     "details": state.threat_analysis_summary or "listed",
                 }
             ]
             if state.level == "malicious"
             else []
         ),
-        "metafields": dict(state.metafields) or None,
+        "metafields": url_metafields(state),
         "scoredAt": state.updated_at.isoformat(),
     }
     return UrlAnalysisResponse.model_validate(payload)
+
+
+def url_metafields(state: SubmissionState) -> dict[str, dict[str, Any]]:
+    """Build the metafield map of a URL run from the options of the create request."""
+    entries: dict[str, dict[str, Any]] = {
+        key: {"value": value, "label": None} for key, value in state.metafields.items()
+    }
+    duration = state.session_duration_seconds
+    if duration is not None:
+        entries["timeout"] = {"value": duration, "label": f"{duration} Seconds"}
+    if state.session_device_preset_id is not None:
+        entries["device_preset"] = {
+            "value": state.session_device_preset_id,
+            "label": state.session_device_preset_name,
+        }
+    if state.session_network_config_id is not None:
+        entries["network_config"] = {
+            "value": state.session_network_config_id,
+            "label": _network_config_name(state.session_network_config_id),
+            "source": "submit",
+        }
+    return entries
 
 
 def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[str, Any]]:
@@ -2389,7 +2598,7 @@ def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[
             "filename": f"download-{index + 1}.exe",
             "detectedType": "exe",
             "mimeType": "application/vnd.microsoft.portable-executable",
-            "size": len(b"FAKE-ARTIFACT-BYTES"),
+            "sizeBytes": len(b"FAKE-ARTIFACT-BYTES"),
             "receivedBytes": None,
             "sha256": hashlib.sha256(artifact_id.encode("utf-8")).hexdigest(),
             "sourceUrl": f"{target_url.rstrip('/')}/download-{index + 1}.exe",
@@ -2397,6 +2606,10 @@ def _url_downloaded_files(state: SubmissionState, target_url: str) -> list[dict[
             "state": "completed",
             "limitReason": None,
             "capturedAt": state.created_at.isoformat(),
+            "suggestedFilename": f"download-{index + 1}.exe",
+            "frameUrl": target_url,
+            "capturedBy": "browser",
+            "childSubmissionUuid": None,
         }
         for index, artifact_id in enumerate(state.artifact_ids)
     ]
@@ -2409,15 +2622,17 @@ _THREAT_SCORE_BY_LEVEL: dict[str, int] = {
     "malicious": 88,
 }
 
-_RISK_LEVEL_BY_LEVEL: dict[str, str] = {
-    "unknown": "Unknown",
-    "benign": "Low",
-    "suspicious": "Medium",
-    "malicious": "Critical",
+_RISK_BAND_BY_LEVEL: dict[str, str] = {
+    "unknown": "minimal",
+    "benign": "minimal",
+    "suspicious": "medium",
+    "malicious": "high",
 }
 
 
 FAKE_ANALYSIS_SECONDS = 300
+FAKE_EXTENSION_SECONDS = 300
+FAKE_EXTENSIONS_MAX = 3
 
 
 def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -> DynamicSession:
@@ -2427,13 +2642,13 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
     API. The link token is derived from the submission UUID and never equals it. The real API
     makes a random token for each run.
     """
-    running = state.has_dynamic_report and state.report_status_for("dynamic") == "in_progress"
-    if not running:
+    if not dynamic_session_running(state):
         return DynamicSession.model_validate(
             {"state": "unavailable", "vncAvailable": False, "link": None, "expiresAt": None}
         )
     token = uuid.uuid5(uuid.NAMESPACE_URL, f"fake-vnc-token:{state.uuid}")
-    started_at = int(state.created_at.timestamp() * 1000)
+    expires_at = _dynamic_session_expires_at(state)
+    remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
     return DynamicSession.model_validate(
         {
             "state": "running",
@@ -2441,9 +2656,71 @@ def build_dynamic_session(state: SubmissionState, *, can_open_live_view: bool) -
             "link": f"wss://fake.threat.zone/cloudvnc?token={token}"
             if can_open_live_view
             else None,
-            "expiresAt": started_at + FAKE_ANALYSIS_SECONDS * 1000,
+            "expiresAt": expires_at,
+            "remainingSeconds": max(0, int(remaining)),
+            "extensionsUsed": state.dynamic_extensions_used,
+            "extensionsMax": FAKE_EXTENSIONS_MAX,
         }
     )
+
+
+def dynamic_report_in_progress(state: SubmissionState) -> bool:
+    """True while the dynamic report is ``in_progress``."""
+    return state.has_dynamic_report and state.report_status_for("dynamic") == "in_progress"
+
+
+def dynamic_session_running(state: SubmissionState) -> bool:
+    """True while the dynamic report is ``in_progress`` and the VM was not stopped."""
+    return dynamic_report_in_progress(state) and state.dynamic_session_stopped_at is None
+
+
+def _dynamic_session_expires_at(state: SubmissionState) -> datetime:
+    return state.created_at + timedelta(
+        seconds=FAKE_ANALYSIS_SECONDS + state.dynamic_extensions_used * FAKE_EXTENSION_SECONDS
+    )
+
+
+def _session_state(*, state_value: str, expires_at: datetime, extensions_used: int) -> SessionState:
+    seconds = (
+        0
+        if state_value == "stopped"
+        else max(0, int((expires_at - datetime.now(timezone.utc)).total_seconds()))
+    )
+    return SessionState.model_validate(
+        {
+            "state": state_value,
+            "expiresAt": expires_at,
+            "remainingSeconds": seconds,
+            "extensionsUsed": extensions_used,
+            "extensionsMax": FAKE_EXTENSIONS_MAX,
+        }
+    )
+
+
+def build_dynamic_session_state(state: SubmissionState) -> SessionState:
+    """Build the body that the dynamic session extend and stop routes answer."""
+    stopped_at = state.dynamic_session_stopped_at
+    return _session_state(
+        state_value="running" if stopped_at is None else "stopped",
+        expires_at=stopped_at if stopped_at is not None else _dynamic_session_expires_at(state),
+        extensions_used=state.dynamic_extensions_used,
+    )
+
+
+def build_url_session_state(state: SubmissionState) -> SessionState:
+    """Build the body that the URL session extend route answers."""
+    return _session_state(
+        state_value="running",
+        expires_at=_url_session_expires_at(state),
+        extensions_used=state.session_extensions_used,
+    )
+
+
+def _url_session_expires_at(state: SubmissionState) -> datetime:
+    duration = (state.session_duration_seconds or 120) + (
+        state.session_extensions_used * FAKE_EXTENSION_SECONDS
+    )
+    return state.created_at + timedelta(seconds=duration)
 
 
 def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
@@ -2451,9 +2728,8 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
     active = state.session_active()
     stopped_at = state.session_stop_requested_at
     live = active and stopped_at is None
-    started_at = int(state.created_at.timestamp() * 1000)
-    duration = state.session_duration_seconds or 120
-    expires_at = stopped_at if stopped_at is not None else started_at + duration * 1000
+    started_at = state.created_at
+    expires_at = stopped_at if stopped_at is not None else _url_session_expires_at(state)
     payload: dict[str, Any] = {
         "state": ("running" if live else "finished") if active else "unavailable",
         "collectionStatus": ("collecting" if live else "completed") if active else "unavailable",
@@ -2463,36 +2739,45 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         "vncAvailable": live,
         "reportAvailable": state.current_status() == "completed",
         "startedAt": started_at if active else None,
-        "readyAt": started_at + 4000 if active else None,
+        "readyAt": started_at + timedelta(seconds=4) if active else None,
         "expiresAt": expires_at if active else None,
         "finishedAt": stopped_at if active else None,
         "failureCode": None,
-        "extensionsUsed": 0,
-        "extensionsMax": 3,
+        "extensionsUsed": state.session_extensions_used,
+        "extensionsMax": FAKE_EXTENSIONS_MAX,
         "stopRequestedAt": stopped_at if active else None,
-        "sessionConfig": (
-            {
-                "deviceProfileId": device_preset_base_key_for(state.session_device_preset_id),
-                "networkConfigId": state.session_network_config_id,
-                "networkConfigSource": "submit" if state.session_network_config_id else None,
-                "networkConfigName": _network_config_name(state.session_network_config_id),
-                "sessionDurationSeconds": state.session_duration_seconds,
-                "devicePresetId": state.session_device_preset_id,
-                "devicePresetName": state.session_device_preset_name,
-            }
-            if active
-            else None
-        ),
+        "metafields": url_metafields(state),
         "link": (f"wss://fake.threat.zone/vnc/{state.uuid}?token=fake-session-token")
         if live
         else None,
         "expired": not live,
+        "navigations": [{"url": state.url or "https://example.com", "committedAt": started_at}]
+        if active
+        else [],
+        "analystActions": [],
     }
     return UrlAnalysisSession.model_validate(payload)
 
 
+def build_similar_url_analyses(state: SubmissionState) -> list[SimilarUrlAnalysis]:
+    """Build the pages of other URL analyses with the same page fingerprints."""
+    host = _domain_from_url(state.url or "https://example.com")
+    return [
+        SimilarUrlAnalysis.model_validate(
+            {
+                "submissionUuid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"similar:{state.uuid}:{n}")),
+                "host": host,
+                "level": state.level,
+                "scoredAt": state.created_at - timedelta(days=n + 1),
+                "matchedDimensions": ["dom", "favicon"] if n == 0 else ["title"],
+            }
+        )
+        for n in range(2)
+    ]
+
+
 def build_url_analysis_session_stop(
-    *, expires_at: int, already_ending: bool
+    *, expires_at: datetime, already_ending: bool
 ) -> UrlAnalysisSessionStop:
     """Build the result of a stop request for the interactive browser session."""
     message = (
@@ -2532,6 +2817,13 @@ def url_analysis_scored_at(state: SubmissionState) -> str:
     return state.updated_at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def url_score_revision(state: SubmissionState) -> str:
+    """Return the revision of the current score explanation: 32 hex characters of a hash of
+    the run and its scoring time."""
+    seed = f"{url_analysis_job_id(state)}:{url_analysis_scored_at(state)}"
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
+
+
 def _browser_manifest_hash(state: SubmissionState) -> str:
     return _deterministic_hex(f"url-browser::{url_analysis_job_id(state)}")
 
@@ -2553,7 +2845,7 @@ def _url_score_evidence_values(state: SubmissionState) -> dict[tuple[str, str], 
         values[("intel-hit", "intel-urlhaus")] = {
             "source": "urlhaus",
             "detectionType": "malware_url",
-            "severity": "high",
+            "level": "malicious",
         }
     return values
 
@@ -2562,17 +2854,13 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
     indicators: list[dict[str, Any]] = [
         {
             "id": "domain-age",
-            "ruleId": "whois.domain_age",
             "source": "whois",
             "family": "reputation",
             "title": "Domain age",
             "reason": "The domain was registered before the analysis.",
             "availability": "measured",
             "confidence": "high",
-            "originalRuleScore": 1,
-            "weightedPoints": 5,
             "disposition": "contributing",
-            "suppressedBy": None,
             "evidenceRefs": [
                 {"kind": "report", "id": "whois", "available": True, "label": "WHOIS record"}
             ],
@@ -2596,17 +2884,13 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
         indicators.append(
             {
                 "id": "intel-hit",
-                "ruleId": "intel.urlhaus",
                 "source": "intel",
                 "family": "intel",
                 "title": "Threat intelligence hit",
                 "reason": "URLhaus lists the URL.",
                 "availability": "measured",
                 "confidence": "high",
-                "originalRuleScore": 8,
-                "weightedPoints": 83,
                 "disposition": "contributing",
-                "suppressedBy": None,
                 "evidenceRefs": [
                     {"kind": "intel", "id": "intel-urlhaus", "available": True},
                     {"kind": "network", "id": "net-0", "available": False},
@@ -2636,30 +2920,42 @@ def _url_score_indicators(state: SubmissionState) -> list[dict[str, Any]]:
     return indicators
 
 
-def build_url_analysis_indicators(state: SubmissionState) -> UrlAnalysisIndicators:
-    """Build the URL score explanation. A run that is not complete reports ``pending``."""
+def build_url_analysis_indicators(
+    state: SubmissionState, dispositions: frozenset[str] | None = None
+) -> UrlAnalysisIndicators:
+    """Build the URL score explanation. A run that is not complete reports ``pending``.
+    ``dispositions`` keeps only the indicators with these dispositions."""
+    return UrlAnalysisIndicators.model_validate(
+        url_analysis_indicators_payload(state, dispositions)
+    )
+
+
+def url_analysis_indicators_payload(
+    state: SubmissionState, dispositions: frozenset[str] | None = None
+) -> dict[str, Any]:
+    """The JSON body of the URL score explanation. ``scoredAt`` is the stored text, so the
+    evidence route can compare it character by character."""
     if state.current_status() != "completed":
-        return UrlAnalysisIndicators.model_validate(
-            {"state": "pending", "unavailableReason": None, "snapshot": None}
-        )
+        return {"state": "pending", "unavailableReason": None, "snapshot": None}
     score = _THREAT_SCORE_BY_LEVEL[state.level]
-    job_id = url_analysis_job_id(state)
+    indicators = [
+        indicator
+        for indicator in _url_score_indicators(state)
+        if dispositions is None or indicator["disposition"] in dispositions
+    ]
     payload: dict[str, Any] = {
         "state": "available",
         "unavailableReason": None,
         "snapshot": {
-            "schemaVersion": 1,
-            "scoringVersion": "url-score-v3",
-            "jobId": job_id,
-            "pass": "final",
+            "revision": url_score_revision(state),
             "scoredAt": url_analysis_scored_at(state),
-            "browserSnapshot": {"jobId": job_id, "manifestHash": _browser_manifest_hash(state)},
+            "browserSnapshot": {"manifestHash": _browser_manifest_hash(state)},
             "threatScore": score,
             "verdict": state.level,
-            "indicators": _url_score_indicators(state),
+            "indicators": indicators,
             "aggregation": {
-                "highPoints": score,
-                "heuristicPoints": 0,
+                "highScore": score,
+                "heuristicScore": 0,
                 "reputationCredits": [],
                 "creditScope": "heuristic",
                 "effectiveCredit": 0,
@@ -2671,7 +2967,7 @@ def build_url_analysis_indicators(state: SubmissionState) -> UrlAnalysisIndicato
             "verdictAdjustments": [],
         },
     }
-    return UrlAnalysisIndicators.model_validate(payload)
+    return payload
 
 
 def url_score_evidence_ref_available(
@@ -2773,9 +3069,8 @@ def build_url_analysis_browser_section(
     return UrlAnalysisBrowserSection.model_validate(
         {
             "section": section,
-            "jobId": url_analysis_job_id(state),
-            "revision": _browser_manifest_hash(state),
-            "updatedAt": int(state.updated_at.timestamp() * 1000),
+            "manifestHash": _browser_manifest_hash(state),
+            "updatedAt": state.updated_at,
             "data": data,
         }
     )
@@ -2788,18 +3083,20 @@ def build_message(text: str) -> Message:
 
 DEVICE_PRESETS: list[dict[str, Any]] = [
     {
-        "id": "68b0000000000000000000a2",
+        "value": "68b0000000000000000000a2",
         "name": "Desktop",
         "category": "desktop",
         "baseKey": "desktop-chrome",
         "default": True,
+        "accessible": True,
     },
     {
-        "id": "68b0000000000000000000a1",
+        "value": "68b0000000000000000000a1",
         "name": "iPhone 15 Pro",
         "category": "mobile",
         "baseKey": "iphone-15-pro",
         "default": False,
+        "accessible": True,
     },
 ]
 
@@ -2814,16 +3111,11 @@ def device_preset_name_for(preset_id: str | None) -> str | None:
     return _device_preset_field(preset_id, "name")
 
 
-def device_preset_base_key_for(preset_id: str | None) -> str | None:
-    """Resolve a device-preset id to the base browser profile it derives from."""
-    return _device_preset_field(preset_id, "baseKey")
-
-
 def _device_preset_field(preset_id: str | None, key: str) -> str | None:
     if preset_id is None:
         return None
     for item in DEVICE_PRESETS:
-        if item["id"] == preset_id:
+        if item["value"] == preset_id:
             return str(item[key])
     return None
 
@@ -2841,13 +3133,14 @@ def build_media_files(state: SubmissionState, source: str | None = None) -> list
             {
                 "id": mid,
                 "name": f"{mid}.png",
-                "contentType": "image/png",
-                "size": 68,
+                "sizeBytes": 68,
                 "kind": "screenshot",
                 "downloadLink": f"/public-api/submissions/{state.uuid}/media/{mid}{query}",
+                "url": state.url if state.type == "url" else None,
+                "ordinal": index + 1 if state.type == "url" else None,
             }
         )
-        for mid in state.media_ids
+        for index, mid in enumerate(state.media_ids)
     ]
 
 
@@ -2873,14 +3166,11 @@ def build_user_info() -> UserInfo:
         },
         "plan": {
             "planName": "Enterprise",
-            "startTime": "1 January 2024",
-            "endTime": "1 January 2099",
             "startsAt": "2024-01-01T00:00:00.000Z",
             "endsAt": "2099-01-01T00:00:00.000Z",
             "subsTime": "monthly",
             "fileLimits": {
                 "extensions": ["exe", "dll", "pdf"],
-                "fileSize": "100.00 MB",
                 "fileSizeBytes": 104857600,
             },
             "submissionLimits": {
@@ -2901,10 +3191,7 @@ def build_user_info() -> UserInfo:
         },
         "modules": [
             {
-                "moduleId": "dynamic",
-                "moduleName": "Dynamic Analysis",
-                "startTime": "1 January 2024",
-                "endTime": "1 January 2099",
+                "moduleName": "csi",
                 "startsAt": "2024-01-01T00:00:00.000Z",
                 "endsAt": "2099-01-01T00:00:00.000Z",
             }
@@ -2956,7 +3243,7 @@ def build_metafields() -> Metafields:
             "sandbox": sandbox_options,
             "static": static_options,
             "cdr": [],
-            "url": [],
+            "url_analysis": [],
             "open_in_browser": [],
         }
     )
@@ -2969,7 +3256,7 @@ def build_metafields_for(scan_type: str) -> list[MetafieldOption]:
         "sandbox": metafields.sandbox,
         "static": metafields.static,
         "cdr": metafields.cdr,
-        "url": metafields.url,
+        "url_analysis": metafields.url_analysis,
         "open_in_browser": metafields.open_in_browser,
     }
     return mapping.get(scan_type, [])
@@ -2985,6 +3272,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": True,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": ["dynamic"],
         },
         {
             "key": "w11_64",
@@ -2993,6 +3283,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": False,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": [],
         },
         {
             "key": "ub22",
@@ -3001,6 +3294,9 @@ def build_environments() -> list[EnvironmentOption]:
             "default": False,
             "active": True,
             "accessible": True,
+            "formats": ["dynamic"],
+            "architecture": "x64",
+            "defaultFor": [],
         },
     ]
     return [EnvironmentOption.model_validate(item) for item in items]
@@ -3009,8 +3305,8 @@ def build_environments() -> list[EnvironmentOption]:
 def build_network_configs() -> NetworkConfigListResponse:
     """Build the workspace's available network configurations."""
     return NetworkConfigListResponse.model_validate(
-        {
-            "items": [
+        all_rows(
+            [
                 {
                     "id": "cfg1",
                     "name": "Corp Proxy",
@@ -3024,38 +3320,38 @@ def build_network_configs() -> NetworkConfigListResponse:
                     "updatedAt": "2026-06-01T00:00:00.000Z",
                 }
             ]
-        }
+        )
     )
 
 
-_TIER_BY_LEVEL: dict[str, str] = {
-    "malicious": "Malicious",
-    "suspicious": "Suspicious",
-    "benign": "Benign",
-    "unknown": "Unknown",
-}
 _SCORE_BY_LEVEL: dict[str, int] = {"malicious": 92, "suspicious": 45, "benign": 5, "unknown": 0}
+
+
+def _verdict_summary(level: str, score: int) -> str:
+    return f"Rated {level} ({score}/100): the sample connected to a remote host."
 
 
 def build_verdict(state: SubmissionState) -> Verdict:
     """Build the Windows V2 verdict narrative and story of a dynamic report."""
-    tier = _TIER_BY_LEVEL[state.level]
-    score = _SCORE_BY_LEVEL[state.level]
-    headline = f"{tier} ({score}/100): the sample connected to a remote host."
+    level = state.level
+    score = _SCORE_BY_LEVEL[level]
     return Verdict.model_validate(
         {
-            "format": "windows-v2-worker-1",
             "score": score,
-            "tier": tier,
-            "summary": headline,
+            "level": level,
+            "summary": _verdict_summary(level, score),
             "narrative": {
-                "headline": headline,
                 "sequence": [
                     {
                         "seq": 3,
-                        "tOffsetS": 1.2,
-                        "pid": 1508,
-                        "image": "malware.exe",
+                        "tOffsetSeconds": 1.2,
+                        "process": {
+                            "pid": 1508,
+                            "pidGen": None,
+                            "name": "malware.exe",
+                            "image": None,
+                            "cwd": None,
+                        },
                         "text": "Connected to 192.0.2.10:443.",
                     }
                 ],
@@ -3066,12 +3362,10 @@ def build_verdict(state: SubmissionState) -> Verdict:
                         "text": "Remote connection.",
                     }
                 ],
-                "tierReason": "Owner policy floor.",
                 "notObserved": ["no persistence request"],
                 "wouldRaise": ["an upload of collected data"],
                 "wouldLower": [],
                 "coverageNote": None,
-                "text": headline,
             },
             "story": {
                 "summary": ["malware.exe connected to 192.0.2.10:443."],
@@ -3082,8 +3376,14 @@ def build_verdict(state: SubmissionState) -> Verdict:
                 },
                 "steps": [
                     {
-                        "tOffsetS": 1.5,
-                        "process": {"image": "malware.exe", "pid": 1508},
+                        "tOffsetSeconds": 1.5,
+                        "process": {
+                            "pid": 1508,
+                            "pidGen": None,
+                            "name": "malware.exe",
+                            "image": None,
+                            "cwd": None,
+                        },
                         "category": "network",
                         "text": "Connected to 192.0.2.10:443.",
                         "count": 3,
@@ -3113,13 +3413,13 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                     "Starting loader\nbot token 123456:ABCDEF\n"
                     'Exception in thread "main" java.lang.IllegalStateException: no config\n'
                 ),
-                "size": 96,
+                "sizeBytes": 96,
                 "truncated": False,
             },
             "analysisCutShort": {
                 "basis": "unfinished_download",
-                "endedAtS": 540,
-                "requestedWindowS": 540,
+                "endedAtSeconds": 540,
+                "requestedWindowSeconds": 540,
                 "text": "The analysis window ended while the sample was still downloading.",
                 "transfer": {
                     "url": "cdn.example.com/payload.bin",
@@ -3127,26 +3427,41 @@ def build_run_notes(state: SubmissionState) -> RunNotes:
                     "declaredBytes": 4194304,
                 },
             },
-            "networkNotes": ["The sandbox network refused 3 outgoing mail connections."],
+            "networkNotes": [
+                {
+                    "code": "outgoing_mail_refused",
+                    "text": "The sandbox network refused 3 outgoing mail connections.",
+                }
+            ],
             "submissionHints": [],
             "runNotes": [
                 {
                     "code": "sample_exited_early",
                     "text": "The submitted program exited on its own 1.1 s after it started.",
+                    "atSeconds": 0.0,
+                    "untilSeconds": 1.1,
                 }
             ],
-            "isDumpCollectorActivated": bool(state.metafields.get("dump_collector", False)),
-        }
-    )
-
-
-def build_annotations(state: SubmissionState) -> Annotations:
-    """Build the annotations view of the caller workspace."""
-    return Annotations.model_validate(
-        {
-            "submissionUuid": state.uuid,
-            "pins": [dict(pin) for pin in state.annotation_pins],
-            "note": dict(state.annotation_note) if state.annotation_note is not None else None,
+            "dumpCollectorEnabled": bool(state.metafields.get("dump_collector", False)),
+            "humanSimulation": {
+                "on": True,
+                "identity": {
+                    "name": "Jane Doe",
+                    "email": "jane.doe@example.com",
+                    "password": "Summer2025!",
+                    "culture": "en-US",
+                },
+                "extensionSeconds": 60,
+                "loginDetection": "https+local",
+                "pointerMoves": 18,
+                "actions": [
+                    {
+                        "code": "login_form_filled",
+                        "text": "Human Simulation typed the identity into a login page.",
+                        "atSeconds": 11.2,
+                    }
+                ],
+            },
         }
     )
 

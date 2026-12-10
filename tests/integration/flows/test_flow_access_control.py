@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -93,7 +94,7 @@ _SYNC_REPORT_ROUTES = [
         id="behaviour-match",
     ),
     pytest.param(
-        lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile"),
+        lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile"),
         id="syscall-search",
     ),
     pytest.param(lambda client, uuid: client.download_behaviour(uuid), id="download-behaviour"),
@@ -128,7 +129,7 @@ _ASYNC_REPORT_ROUTES = [
         id="behaviour-match",
     ),
     pytest.param(
-        lambda client, uuid: client.search_syscalls(uuid, query="NtCreateFile"),
+        lambda client, uuid: client.search_syscalls(uuid, search="NtCreateFile"),
         id="syscall-search",
     ),
     pytest.param(lambda client, uuid: client.download_behaviour(uuid), id="download-behaviour"),
@@ -159,7 +160,11 @@ def test_url_evidence_checks_the_access_before_the_parameters(
     uuid = _private_submission(fake_api, sync_client)
     with pytest.raises(NotFoundError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            uuid, "indicator", "reference", job_id="not-an-id", scored_at="not-a-date"
+            uuid,
+            "indicator",
+            "reference",
+            revision="not-a-revision",
+            scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
         )
     _assert_not_found(exc_info.value)
 
@@ -171,7 +176,11 @@ def test_url_evidence_checks_the_report_before_the_parameters(
     created = sync_client.create_sandbox_submission(b"PE")
     with pytest.raises(ReportUnavailableError) as exc_info:
         sync_client.get_url_analysis_indicator_evidence(
-            created.uuid, "indicator", "reference", job_id="not-an-id", scored_at="not-a-date"
+            created.uuid,
+            "indicator",
+            "reference",
+            revision="not-a-revision",
+            scored_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
         )
     assert exc_info.value.code == "URL_ANALYSIS_REPORT_UNAVAILABLE"
 

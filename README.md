@@ -6,14 +6,7 @@ models for every endpoint, and exposes both synchronous (`ThreatZone`) and async
 (`AsyncThreatZone`) clients with identical method surfaces. Requires **Python 3.10+**.
 
 > [!WARNING]
-> ## ⚠️ Version Compatibility Notice
->
-> **This SDK requires Threat.Zone v3.2.0 or later.**
->
-> This SDK targets the Public API shipped with **Threat.Zone v3.2.0**. It will **not** function correctly against earlier versions of the platform.
->
->
-> Running an older Threat.Zone version? Pin to a pre-v3.2.0 release of this SDK, or coordinate with your admin to upgrade the platform first.
+> SDK 1.5.0 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
 
 ## Install
 
@@ -43,8 +36,19 @@ client = ThreatZone(
 )
 ```
 
-The `base_url` **must** include the `/public-api` suffix. For self-signed certs, leave
-`verify_ssl=False` (the default).
+The `base_url` **must** include the `/public-api` suffix.
+
+### TLS
+
+The client verifies TLS certificates by default (`verify_ssl=True`). For an on-premise
+server with a private CA, pass the path of the CA bundle:
+
+```python
+client = ThreatZone(api_key="<your-api-key>", verify_ssl="/path/to/ca-bundle.pem")
+```
+
+`verify_ssl=False` turns verification off. Use it only on a network you trust, because
+anyone on the path can then read and change your traffic and your API key.
 
 ### Retries
 
@@ -61,14 +65,20 @@ The `base_url` **must** include the `/public-api` suffix. For self-signed certs,
 
 `max_retries=0` turns retries off.
 
-`create_sandbox_submission()`, `create_static_submission()` and `create_cdr_submission()` send an
-`Idempotency-Key` header: a new UUID4 per call, or the `idempotency_key=` you pass (1 to 128
-characters). An SDK error raised by these calls carries the key as `idempotency_key`. Pass that
-key to send the submission again after a timeout or a server error. If the first request
-succeeded, the server returns its submission instead of creating a second one. While the first
-request still runs, the call raises `SubmissionInProgressError`. If the first request failed, the
-server runs the new one. The server matches the key alone, so a key sent again with a different
-file also returns the first submission.
+### Idempotency
+
+Every call that creates a submission sends an `Idempotency-Key` header:
+`create_sandbox_submission()`, `create_static_submission()`, `create_cdr_submission()`,
+`create_url_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and
+`create_url_download_submission()`. The key is a new UUID4 per call, or the `idempotency_key=`
+you pass (1 to 128 characters). An SDK error raised by these calls carries the key as
+`idempotency_key`. Pass that key to send the submission again after a timeout or a server error.
+If the first request succeeded, the server returns its submission instead of creating a second
+one. While the first request still runs, the call raises `SubmissionInProgressError`. If the
+first request failed, the server runs the new one. A key sent again with a different request
+(another file, URL or option) raises `IdempotencyKeyReusedError` (`422 IDEMPOTENCY_KEY_REUSED`).
+`download_url()` creates no submission and sends no key. The write actions (tags, private flag,
+delete, session extend and stop) send no key.
 
 ```python
 from threatzone import ConnectionError, InternalServerError, TimeoutError
@@ -81,14 +91,33 @@ except (TimeoutError, ConnectionError, InternalServerError) as error:
     )
 ```
 
-### List envelope
+### Pagination
 
-`ThreatZone(list_envelope=True)` sends `envelope=1` to every list route. The routes then
-return `{items, total, page, pageSize, next}`. The methods return the same types:
-`total_count` of the flat lists comes from `total`, and the list models (for example
-`PaginatedSubmissions`) add `page_size` and `next`. The flat array form of the API is
-deprecated. Servers before the 2026-10-19 Public API reject `envelope` with `400`, so the
-default is `False`.
+Every list route returns the envelope `{items, total, page, pageSize, next}`. The list models
+(for example `PaginatedSubmissions` and `IndicatorsResponse`) and `ListEnvelope[Row]` hold the
+rows in `items`, and `total`, `page`, `page_size` and `next`. `next` is the path and query of
+the next page, or `None` on the last page. Set the page size with `page_size=`. A response
+that is not an envelope raises `ThreatZoneError`.
+
+Each paged list has an `iter_*` method that follows `next` and yields every row. Each request
+asks for `page_size=100` unless you pass another value. On `AsyncThreatZone` the `iter_*`
+methods are async generators:
+
+```python
+for indicator in client.iter_indicators(uuid, level="malicious", page_size=100):
+    print(indicator.name)
+
+async for row in async_client.iter_dns_queries(uuid):
+    print(row.host)
+```
+
+The iterators are `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`,
+`iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`,
+`iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`,
+`iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`,
+`iter_network_endpoints`, `iter_network_host_flows`, `iter_network_configs` and
+`iter_typed_credentials`. An iterator
+raises `ThreatZoneError` when the server sends the same `next` twice.
 
 ## Quick usage
 
@@ -104,8 +133,32 @@ print(f"Verdict: {completed.level}")
 print(f"MITRE techniques: {completed.mitre_techniques}")
 ```
 
-- Since Threat.Zone v3.9.5 the server routes the sample to a Windows / Linux / macOS / Android environment based on its detected type by default. Pass `auto_select_environment=False` to always start from the plan's default OS, or `True` to ask for it on an older server. See [recipe 14](./docs/RECIPES.md#14-auto-select-sandbox-environment).
+- The server routes the sample to a Windows, Linux, macOS or Android environment by its detected type. Pass `auto_select_environment=False` to always start from the default OS of the plan. See [recipe 14](./docs/RECIPES.md#14-auto-select-sandbox-environment).
 - When no environment of the plan can run the sample, the submission runs static analysis only and `created.dynamic_skipped` says why (`reason`, `platform`, `architecture`).
+
+### Waiting for results
+
+`wait_for_completion(uuid)` polls `get_submission()` until the result is final. The result is
+final when `finalized` is `True`, or `lifecycle` is `done` or `failed`. A `failed` submission is
+returned, not raised: read `lifecycle` on the result.
+
+```python
+from threatzone import AnalysisTimeoutError
+
+try:
+    final = client.wait_for_completion(submission.uuid)
+except AnalysisTimeoutError as error:
+    print(f"Still running after {error.elapsed:.0f} s: {error}")
+else:
+    print(final.lifecycle, final.level, final.score)
+```
+
+- The default `timeout` is the requested analysis time of the dynamic report (`timeout` option,
+  in seconds) plus 600 seconds. A submission without a dynamic report waits 600 seconds. Pass
+  `timeout=` to set your own deadline in seconds.
+- `poll_interval` sets the seconds between two checks (default 5).
+- A `lifecycle` value that the SDK does not know is not final until `finalized` is `True`.
+- `AnalysisTimeoutError` has `uuid` and `elapsed`. Its message has the last `lifecycle`.
 
 ### Score explanation
 
@@ -116,31 +169,35 @@ print(f"MITRE techniques: {completed.mitre_techniques}")
 detail = client.get_submission(submission.uuid)
 print(detail.score)  # 78.5
 print(detail.finalized)  # False while later analysis jobs can still change the score
+print(detail.lifecycle)  # queued, running, finalizing, done or failed
 if detail.score_breakdown is not None:
     for contributor in detail.score_breakdown.contributors:
-        print(contributor.points, contributor.indicator_id, contributor.title)
+        print(contributor.score, contributor.level, contributor.title)
 ```
 
+- `score: 0` with `level: unknown` means "not measured", not "clean". The levels are `unknown`,
+  `informative`, `benign`, `suspicious` and `malicious`, from the lowest to the highest priority.
 - A pure URL submission has `score=None` and `score_breakdown=None` until the final URL
   verdict.
-- `contributors[].title` and `what_would_change` are display text. The text can change
-  between releases. Match on `indicator_id`, not on the title.
+- `contributors[].title` is display text. The text can change between releases. Show it,
+  do not parse it.
+- `score_breakdown.level` is the level of the score rule. It can differ from `level` of the
+  submission.
 - `score` and `level` are the submission verdict: static analysis, YARA and the behaviour
   run together. `get_verdict()` describes the behaviour run alone.
 - `dynamic_verdict` (also on `get_overview_summary()`) is the verdict of the behaviour run
-  alone: `tier`, `score`, `tier_reason`, `run_notes` and, when the two verdicts differ,
-  a `comparison` sentence. It is `None` until the run is published.
-- The detail response also carries `overview.duration`, `file.history` (other names of the
-  same sample), `reports[].metafields` (the analysis options), `reports[].metafield_value_labels`
-  (the names of options stored as database ids, such as `trace_profile`), `tags[].author` and
-  `dynamic_skipped`.
+  alone: `level`, `score`, `summary` and `run_notes`. It is `None` until the run is published.
+- The detail response also carries `overview.duration_seconds`, `file.history` (other names of the
+  same sample), `reports[].metafields` (the analysis options: each key maps to a `value` and a
+  `label`), `reports[].region`, `tags[].author` and `dynamic_skipped`. Option values are slugs,
+  for example `heavy`, `linux_light`, `tr` and `desktop`.
 - A dynamic report with `status == "error"` carries `decline_reason` (`code`, `text`) when the
   submitter can fix the cause, for example an OpenVPN profile without credentials, or with
   `code == "ended_without_behaviour"` when the run ended without recording any behaviour. Show
   `text`.
 - For an archive, `file.entrypoint.file_limit_reached` is `True` when the archive held more
   files than the archive file limit, so only `analyzed_files` of its `total_files` files were
-  analyzed (Threat.Zone v3.9.6 or later; `None` on older submissions).
+  analyzed (`None` when the server does not report it).
 
 ### Filename canonicalisation (`dynamic_mimetype_check`)
 
@@ -168,7 +225,8 @@ submission completes.
 
 ## URL analysis
 
-Submit a URL, open an interactive browser session, then read the scored report.
+Submit a URL, then read the scored report. Every URL analysis starts an interactive browser
+session; poll `get_url_analysis_session()` for the viewer link.
 
 ```python
 # Pick an emulated device. Omit the metafield to use the plan default.
@@ -178,8 +236,7 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     "https://suspicious-landing.example.com/update.php",
     private=True,
-    safe_browsing=True,
-    metafields={"timeout": 240, "device_preset": mobile.id},
+    metafields={"timeout": 240, "device_preset": mobile.value},
     configurations={"networkConfig": "<network-config-id>"},
 )
 
@@ -193,12 +250,12 @@ if session.vnc_available:
 client.wait_for_completion(created.uuid, timeout=300)
 report = client.get_url_analysis(created.uuid)
 
-print(report.threat_score, report.risk_level)          # 88 Critical
-print(report.privacy_score, report.privacy_risk_level)  # 35 Medium
+print(report.threat_score, report.risk_band)          # 88 high
+print(report.privacy_score, report.privacy_risk_band)  # 35 medium
 if report.impersonation_target is not None:
     print(report.impersonation_target.brand_name)
 for hit in report.intel_detections:
-    print(hit.source, hit.severity)
+    print(hit.source, hit.level)
 ```
 
 Session control:
@@ -209,8 +266,8 @@ Session control:
 - `stop_url_analysis_session(uuid)` ends the running session now. The browser report is
   built from what the browser collected so far. The result is a `UrlAnalysisSessionStop`:
   `already_ending` is `True` when the session was already ending. `session.stop_requested_at`
-  then holds the request time. A session that has not reached its browser yet raises
-  `ReportUnavailableError` with `code == "SESSION_NOT_RUNNING"`.
+  then holds the request time. A session that has not reached its browser yet, or has
+  ended, raises `ConflictError` with `code == "SESSION_NOT_RUNNING"`.
 - None of these calls consumes daily submission quota.
 - `session.queue_reason` tells why a `queued` session waits: `"workspace_queue"` (the
   workspace is at its concurrent-session capacity; `queue_position` holds the place) or
@@ -219,23 +276,25 @@ Session control:
 - `restart_url_analysis(uuid)` re-runs the analysis itself. It counts against the
   concurrent-submission quota.
 
-Scoring fields (`threat_score`, `risk_level`, `privacy_score`, `privacy_risk_level`,
+Scoring fields (`threat_score`, `risk_band`, `privacy_score`, `privacy_risk_band`,
 `privacy_breakdown`, `privacy_context`, `impersonation_target`,
-`completeness`, `intel_detections`, `metafields`, `scored_at`) are `None` or empty until
-scoring finishes. Read them after the report reaches `completed`.
+`completeness`, `intel_detections`, `scored_at`) are `None` or empty until
+scoring finishes. Read them after the report reaches `completed`. `risk_band` is `minimal`,
+`low`, `medium` or `high`. `privacy_risk_band` is `low`, `medium`, `high` or `critical`.
 
 `report.score_state` is `"scored"`, `"failed"` (scoring ran and failed, `threat_score` is
-`None`) or `"not_scored"` (an older report). `report.completeness.browser_collection_note`
+`None`) or `"not_scored"` (scoring did not run). `report.completeness.browser_collection_note`
 is a plain note on the browser evidence. `report.browser_snapshot.sections` lists the names
 for `get_url_analysis_browser_section()`. `report.threat_analysis.url_results` is the tree of
-checked URLs: the node with `parent_id=None` is the submitted URL.
+checked URLs: the node with `parent_id=None` is the submitted URL and holds its per-source
+verdicts (`overview`), `blacklist` flag and `threat_details`. Each source is a snake ID such
+as `threatfox_domain`; `source_label` is its display name. `report.sitemap_urls` lists the
+URLs of the site sitemap. SSL certificate dates are `valid_from` and `valid_to` (`datetime`).
 
-`report.extracted_file` is deprecated: it is never populated and is always `None`. Use
-`report.downloaded_files`. `report.ip_info.threat_status` is deprecated: no source writes it.
-
-`report.job_id` identifies the analysis run. A restart starts a new run with a new
-`job_id`. `session.session_config.network_config_source` (`"submit"` or
-`"admin-default"`) and `network_config_name` tell where the network choice came from.
+`report.metafields` and `session.metafields` map each option key of the create request
+(`timeout`, `device_preset`, `network_config`, ...) to a `MetafieldEntry` with `value` and
+display `label`. `session.metafields["network_config"].source` (`"submit"` or
+`"admin_default"`) tells where the network choice came from.
 
 Score explanation, evidence and browser sections (all plans):
 
@@ -243,28 +302,33 @@ Score explanation, evidence and browser sections (all plans):
 explanation = client.get_url_analysis_indicators(created.uuid)
 if explanation.snapshot is not None:
     for indicator in explanation.snapshot.indicators:
-        print(indicator.rule_id, indicator.weighted_points, indicator.disposition)
+        print(indicator.id, indicator.source, indicator.disposition)
         for ref in indicator.evidence_refs:
             if ref.available:
                 evidence = client.get_url_analysis_indicator_evidence(
                     created.uuid,
                     indicator.id,
                     ref.id,
-                    job_id=explanation.snapshot.job_id,
-                    scored_at=explanation.snapshot.scored_at,
+                    revision=explanation.snapshot.revision,
+                    scored_at=explanation.snapshot.scored_at_text,
                 )
                 print(evidence.text)  # pretty-printed JSON, 8192 characters or fewer
 
 tls = client.get_url_analysis_browser_section(created.uuid, "tls")
-print(tls.revision, tls.data)
+print(tls.manifest_hash, tls.data)
 ```
 
-- `get_url_analysis_indicators(uuid)` returns `state` (`"available"`, `"pending"` or
-  `"unavailable"`) and the `snapshot`. `unavailable_reason` is `"legacy"`, `"size_limit"`
-  or `"scoring_error"`. Indicator `title` and `reason` are display text that can change;
-  use `id` and `rule_id` in automation.
-- `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, job_id=None,
-  scored_at=None)` returns one evidence item. When `job_id` or `scored_at` is `None`, the SDK
+- `get_url_analysis_indicators(uuid, *, disposition=None)` returns `state` (`"available"`,
+  `"pending"` or `"unavailable"`) and the `snapshot`. `disposition="contributing"` keeps
+  only the indicators with this disposition; the server takes one value. `unavailable_reason`
+  is `"legacy"`,
+  `"size_limit"` or `"scoring_error"`. Indicator `title` and `reason` are display text that
+  can change; use `id` and `source` in automation. `snapshot.aggregation` holds
+  `high_score`, `heuristic_score` and `exempt_score`.
+- `get_url_analysis_indicator_evidence(uuid, indicator_id, reference_id, *, revision=None,
+  scored_at=None)` returns one evidence item. Pass `snapshot.scored_at_text` as `scored_at`:
+  the server compares the text character by character, and the SDK sends a text unchanged. A
+  `datetime` is sent in UTC with milliseconds. When `revision` or `scored_at` is `None`, the SDK
   reads the explanation first and uses the snapshot values. `state` is `"unavailable"` when
   the selector is not current: read the explanation again. An unknown indicator or reference
   raises `NotFoundError` (`URL_SCORE_EVIDENCE_NOT_FOUND`).
@@ -278,7 +342,7 @@ print(tls.revision, tls.data)
   (`"observed"` or `"would_confirm"`), `label`, `value` and an optional `ref`. When `ref.id`
   is also in `indicator.evidence_refs`, read it with `get_url_analysis_indicator_evidence()`.
   `ref.label` and `evidence_refs[].label` are short display labels. The three fields are `None`
-  on older explanations and older servers. `schema_version` stays `2`.
+  when the server omits them.
 
 Media from the session:
 
@@ -290,7 +354,8 @@ for item in media:
 data = client.get_media_file(created.uuid, media[0].id, source="url_analysis")
 ```
 
-`source` accepts `"dynamic"` or `"url_analysis"`. When omitted, the server picks
+For a large video, `stream_media_file(uuid, file_id, source=...)` returns a download that
+streams the bytes without loading the file into memory. `source` accepts `"dynamic"` or `"url_analysis"`. When omitted, the server picks
 `dynamic` if the submission has a dynamic report, otherwise `url_analysis`. A submission
 with neither report returns 409.
 
@@ -304,7 +369,7 @@ page. The list is empty when the browser downloaded nothing.
 
 ```python
 for item in report.downloaded_files:
-    print(item.filename, item.state, item.detected_type, item.size, item.received_bytes)
+    print(item.filename, item.state, item.detected_type, item.size_bytes, item.received_bytes)
     if item.state != "completed" or item.artifact_id is None:
         continue
     # The ZIP has the password "infected". It needs the downloadSample plan permission.
@@ -317,7 +382,7 @@ for item in report.downloaded_files:
 
 `state` is one of:
 
-- `completed`: the bytes are stored. `artifact_id`, `sha256`, `size` and `detected_type` are
+- `completed`: the bytes are stored. `artifact_id`, `sha256`, `size_bytes` and `detected_type` are
   set.
 - `canceled`: the browser canceled the download.
 - `too_large`: a limit stopped the download. `limit_reason` is `too_large`,
@@ -349,7 +414,7 @@ Submit the file for sandbox analysis:
 ```python
 created = client.create_url_download_submission(
     "https://cdn.example.com/tools/setup.zip",
-    archive_password="s3cret",  # omitted = "infected"
+    password="s3cret",  # omitted or empty = "infected"
     environment="w10_x64",
     private=True,
 )
@@ -363,12 +428,12 @@ limit.
 
 ```python
 with client.download_url("https://cdn.example.com/tools/setup.exe") as download:
-    print(download.file_name, download.detected_type, download.file_size, download.sha256)
+    print(download.file_name, download.detected_type, download.size_bytes, download.sha256)
     print(download.final_url, download.tls_error)
     download.save(download.filename)  # "<file_name>.zip"
 ```
 
-`archive_password` exists only in submit mode. It opens an encrypted archive that the URL
+`password` exists only in submit mode. It opens an encrypted archive that the URL
 returns. A wrong password raises `BadRequestError` (`ARCHIVE_PASSWORD_INCORRECT`).
 
 Errors:
@@ -379,7 +444,8 @@ Errors:
   example `{"host": ..., "reason": ..., "hop": 0}`.
 - `FileTooLargeError`: the file is larger than the plan file size limit. `max_bytes` gives
   the limit.
-- `PermissionDeniedError`: the plan has no `urlDownload` permission.
+- `PlanFeatureNotAllowedError` (`PLAN_FEATURE_NOT_ALLOWED`, a `PermissionDeniedError`): the
+  plan has no `urlDownload` permission.
 - `RateLimitError` (`URL_DOWNLOAD_CONCURRENCY_LIMIT_EXCEEDED`): the workspace already has the
   maximum number of `mode="return"` downloads in progress. Wait `retry_after` seconds.
 - `ServiceUnavailableError` (`URL_EGRESS_UNAVAILABLE`): the server cannot read its egress
@@ -389,19 +455,36 @@ The SDK never sends these `POST` requests again after a read or write timeout.
 
 ## Indicators and artifacts
 
-```python
-from threatzone import BadRequestError
+Every malware family of a submission is one item of `submission.families`. One file can hold
+more than one family. Example: an Android APK holds two configurations, one for Coper and one
+for Octo. The submission then has two families:
 
+```python
+for family in completed.families:
+    print(family.name, family.source, family.artifacts, family.rules)
+# Coper config_extractor [...] [...]
+# Octo config_extractor [...] [...]
+print(completed.family)  # Coper: the first family that a configuration named
+```
+
+`source` tells which engine named the family (`config_extractor` or `yara`). `artifacts` and
+`rules` are the evidence. `family` is the first family that a configuration named.
+`config_count` counts configurations, not families.
+
+Display text such as `title` can change between releases. Do not join rows on it. Join rows
+through artifact IDs: `artifact_index(uuid)` returns every artifact by `id`, and `Indicator.artifacts`,
+`YaraRule.artifacts`, `ExtractedConfig.artifacts` and `IoC.found_in` carry those IDs.
+
+```python
 uuid = completed.uuid
 
 for row in client.get_indicators(uuid).items:
-    # Windows V2 rows carry the analyst text, the acting process and the related events.
-    # These fields are None on legacy rows.
-    print(row.name, row.level, row.score, row.attack_codes, row.what_happened)
+    # Rows carry the acting process and the related events when the run recorded them.
+    print(row.name, row.level, row.score, row.attack_codes, row.why_this_level)
     if row.actor is not None:
         print(row.actor.image, row.actor.pid, row.actor.pid_gen)
     for event in row.related or []:
-        print(event.event_id, event.t_offset_s, event.text)
+        print(event.event_id, event.text)
     # Overview rows (YARA, signature check, configuration, URL analysis) have a stable id.
     # source names the engine: every row whose source is not dynamic_scan is an overview row.
     if row.source != "dynamic_scan":
@@ -411,28 +494,41 @@ for row in client.get_indicators(uuid).items:
 for row in client.get_compact_indicators(uuid, in_verdict_chain=True).items:
     print(row.id, row.name, row.level, row.score)
 
-# tier="ioc" leaves out the values that only strings found in the files hold. Servers
-# before the release that adds IoC tiers reject tier; every row they return is an IoC.
-try:
-    iocs = client.get_iocs(uuid, tier="ioc").items
-except BadRequestError:
-    iocs = client.get_iocs(uuid).items
-for ioc in iocs:
+# tier="ioc" leaves out the values that only strings found in the files hold.
+for ioc in client.get_iocs(uuid, tier="ioc").items:
     print(ioc.type, ioc.value, ioc.ports)
 
 # The IoC rows of the report: grade, reasons and export state. A file is one item with
-# group="file". These parameters need Threat.Zone v3.9.0 or later.
+# group="file".
 for ioc in client.get_iocs(uuid, group="file", grade=["high", "medium"], sort="grade").items:
     print(ioc.id, ioc.type, ioc.value, ioc.grade, ioc.exported, [r.code for r in ioc.reasons])
 
+# The default set is the report set: tier="ioc" and group="file", the same values as
+# iocCount. Other sets come from parameters. Filters: artifacts, pid and search.
+for ioc in client.get_iocs(uuid, artifacts=["65f0aa000000000000000003"], pid=4120, search="evil").items:
+    print(ioc.value, ioc.first_seen_seconds, [ref.endpoint_key for ref in ioc.network_refs])
+
 # Filter by the stored source value; an unknown value raises BadRequestError.
-for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, limit=50).items:
+for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, page_size=50).items:
     print(artifact.filename, artifact.analysis_status, artifact.analysis_reason)
     if artifact.writer is not None:  # the process that wrote the file in the run
-        print(artifact.writer.process_name, artifact.writer.pid, artifact.writer.guest_path)
+        print(artifact.writer.process.name, artifact.writer.process.pid, artifact.writer.guest_path)
     # The engine jobs of the artifact, oldest first.
     for job in client.get_artifact_jobs(uuid, artifact.id):
         print(job.engine_type, job.status, job.error_code)  # error_code: JOB_FAILED, ...
+
+# Memory dumps that no engine analysed, and the process regions each dump came from.
+for dump in client.iter_artifacts(uuid, type=["memory_dump"], analysis_status=["not_analyzed"]):
+    print(dump.filename, dump.analysis_reason, [(o.process.pid, o.dumped_at) for o in dump.dump_origins])
+
+# Join artifact IDs from YARA rules, IoCs, the kill chain and configurations. The SDK reads
+# the artifacts once per client; read the index after the submission is finalized.
+artifacts = client.artifact_index(uuid)
+for rule in client.iter_yara_rules(uuid, level="malicious"):
+    print(rule.rule, rule.tag, rule.family, [artifacts[a].filename for a in rule.artifacts])
+for config in client.iter_extracted_configs(uuid):
+    print(config.family, config.config_hash, [c2.raw for c2 in config.c2s])
+one = client.get_artifact(uuid, next(iter(artifacts)))
 
 # The generated YARA rule of one artifact. The first call starts the generation.
 import time
@@ -452,6 +548,31 @@ while True:
 for technique in client.get_mitre_techniques(uuid).items or []:
     print(technique.technique_id, technique.name, technique.tactic_ids, technique.indicator_ids)
 ```
+
+`get_iocs()` sets:
+
+| Set | Request | Items |
+|---|---|---|
+| Report set (default) | `get_iocs(uuid)` | One item per IoC row in the `ioc` tier without a label. `total` equals `OverviewSummary.ioc_count`. |
+| Every stored value | `get_iocs(uuid, tier="all", group="value")` | One item per stored type and value, strings tier included. |
+| Export set | `get_iocs(uuid, group="file", exported=True)` | The rows of the IoC exports (`download_iocs()`). |
+
+`get_iocs()` values of `tier`, `group`, `labelled` and `binding`:
+
+| Parameter or field | Value | Meaning |
+|---|---|---|
+| `tier` | `ioc` (default) | Indicators. |
+| `tier` | `strings` | Values that only strings found in the files of the submission hold. |
+| `tier` | `all` | Both tiers, each item with its `tier`. |
+| `group` | `file` (default) | One item per IoC row. A file is one item of `type` `file`. |
+| `group` | `value` | One item per stored type and value. Each hash of a file is its own item. |
+| `labelled` | `exclude` (default) | Leaves out labelled values. `IoCsResponse.labelled_count` counts them. |
+| `labelled` | `include` | Lists labelled values too. |
+| `labelled` | `only` | Lists only labelled values. |
+| `binding` (item field) | `exact` | The network evidence joins the process's own record. |
+| `binding` (item field) | `actor` | The network evidence names the process by its endpoint or name, without that proof. |
+| `binding` (item field) | `inferred` | The network evidence comes from another connection of the process. |
+| `binding` (item field) | `None` | The value has no network evidence. |
 
 `ArtifactJob.error_code` is a fixed code (`JOB_FAILED`, `JOB_DEAD_LETTERED`, `JOB_SKIPPED`).
 The API never returns the platform error text. `Artifact.download_link` is the path of the
@@ -482,7 +603,7 @@ for fact in facts.facts:
 
 # One window of the extracted strings: search first, then start/end (at most 1000 rows).
 page = client.get_static_scan_strings_page(uuid, start=0, end=500, search="telegram")
-print(page.items_count, [item.value for item in page.items])
+print(page.total, [item.value for item in page.items])
 
 # CDR details nest for inner files, for example archive members.
 cdr = client.get_cdr_results(uuid)
@@ -499,13 +620,13 @@ token can send 30 heavy-route requests each minute; above the limit the call rai
 ## Live sandbox view
 
 While the sandbox VM runs a file submission, `get_dynamic_session()` returns the state of its
-live VNC view and the WebSocket link that the web app opens (Threat.Zone v3.9.6 or later).
+live VNC view and the WebSocket link that the web app opens.
 
 ```python
 session = client.get_dynamic_session(submission.uuid)  # poll while the run is in progress
 if session.state == "running" and session.link is not None:
     open_vnc_viewer(session.link)  # your RFB-over-WebSocket client; the link is a secret
-print(session.vnc_available, session.expires_at)  # expires_at: Unix ms of the analysis end
+print(session.vnc_available, session.expires_at)  # expires_at: datetime of the analysis end
 ```
 
 - Only the user who submitted the file and the admins of its workspace get `link`. Every
@@ -522,7 +643,7 @@ uuid = completed.uuid
 # (pid, pid_gen) identifies one process when the OS reuses a pid. Each field is None on
 # reports that do not record it.
 for process in client.get_processes(uuid).items:
-    print(process.pid, process.pid_gen, process.origin, process.image, process.exit_timestamp)
+    print(process.pid, process.pid_gen, process.origin, process.image, process.exited_at)
 
 # Kill chain: process starts, dropped files and memory dumps, as in the web UI.
 killchain = client.get_killchain(uuid)
@@ -543,7 +664,7 @@ page = client.get_behaviours(
 print(page.total, page.sorted_by, [event.subject for event in page.items])
 
 summary = client.get_behaviour_summary(uuid)  # totals, by type / operation / process, exits
-facets = client.get_behaviour_facets(uuid, "operation", contains="reg", first=20)
+facets = client.get_behaviour_facets(uuid, "operation", search="reg", first=20)
 
 # "Find in events": count the events whose subject contains each text (no case).
 matches = client.get_behaviour_matches(uuid, ["payload.dll", "HKCU\\Software\\Run"])
@@ -553,15 +674,15 @@ for match in matches.items:
         first = client.get_behaviours(uuid, event_ids=[match.first_event_id]).items[0]
         print(first.operation, first.subject)
 
-# Search the raw syscall log page by page.
-result = client.search_syscalls(uuid, query="NtCreateFile", failed_only=True)
+# Search the raw syscall log page by page. `next` is None after the last page.
+result = client.search_syscalls(uuid, search="NtCreateFile", failed_only=True)
 while True:
-    for hit in result.lines:
+    for hit in result.items:
         print(hit.line, hit.raw)
-    if result.next_from_line is None:
+    if result.next is None:
         break
     result = client.search_syscalls(
-        uuid, query="NtCreateFile", failed_only=True, after_line=result.next_from_line
+        uuid, search="NtCreateFile", failed_only=True, after_line=result.scanned_to
     )
 
 # Raw files (the plan needs the downloadReport permission).
@@ -575,22 +696,19 @@ The index parameters (`pids` to `sort`) and the summary, facet and match routes 
 behaviour index. When no index exists, the server starts the index build and answers from a
 direct read of the behaviour file. When that read cannot answer, these calls raise
 `BehaviourIndexBuildingError` (`503 BEHAVIOUR_INDEX_BUILDING`, a subclass of
-`BehaviourIndexingError`) after the SDK retries; `retry_after` gives the seconds to wait. Older
-servers raise `BehaviourIndexingError` with `409 BEHAVIOUR_INDEXING`. The singular filters
-`type`, `pid`, `operation` and `process_name` are deprecated and warn with
-`DeprecationWarning`; use `types`, `pids`, `operations` and `process_name_contains`.
+`BehaviourIndexingError`) after the SDK retries; `retry_after` gives the seconds to wait.
 `get_behaviours()` without the index parameters (`event_ids` is allowed) reads the behaviour
 file and does not need the index. `get_behaviours()` with an index parameter,
 `get_behaviour_summary()`, `get_behaviour_facets()`, `get_behaviour_matches()`,
 `search_syscalls()`, `get_killchain()`, `download_behaviour()` and `download_syscalls()` are
 heavy routes: each API token can send 30 heavy-route requests per minute, summed over all heavy
 routes. Above the limit they raise `RateLimitError` with `code == "RATE_LIMIT_EXCEEDED"`, and
-`retry_after` gives the seconds to wait. `get_behaviour_matches()` sends each text as one `text`
+`retry_after` gives the seconds to wait. `get_behaviour_matches()` sends each text as one `search`
 parameter (at most 200 texts, 2 to 260 characters each), so a comma is part of the text.
 `complete` is `False` when the read limit stopped the scan; then the counts are too low. An empty
 list filter (for example `pids=[]`) raises `ValueError` before the SDK sends the request; pass
 `None` to leave out a filter.
-`get_killchain()` returns `artifact_id` instead of a download link. `dump_collector_active` is
+`get_killchain()` returns `artifact_id` instead of a download link. `dump_collector_enabled` is
 `False` when the memory dump collector did not run; then an empty `mem_dumps` does not tell that
 no dump was possible.
 
@@ -599,21 +717,22 @@ no dump was possible.
 ```python
 uuid = completed.uuid
 
-# Every network list is a plain list with total_count (the X-Total-Count header).
-page = client.get_tcp_connections(uuid, limit=100, skip=0)
-print(f"{len(page)} of {page.total_count} TCP rows")
-for row in page:
+# Every network list returns a ListEnvelope: the rows are in items, the count in total.
+page = client.get_tcp_connections(uuid, page_size=100, skip=0)
+print(f"{len(page.items)} of {page.total} TCP rows")
+for row in page.items:
     print(row.destination_ip, row.domain, row.ptr_domain, row.app_proto, row.bytes_to_server)
+for row in client.iter_udp_connections(uuid):  # every row, page by page
+    print(row.destination_ip, row.destination_port)
 
 # Packet payloads of one row, as bytes. The payloads are not masked.
-http_row = client.get_http_requests(uuid)[0]
+http_row = client.get_http_requests(uuid).items[0]
 for pair in client.get_http_request_packets(uuid, http_row.id).items:
     print(pair.method, pair.url, pair.body.data if pair.body else None)
-tcp_packets = client.get_tcp_connection_packets(uuid, page[0].id)  # also: UDP
+tcp_packets = client.get_tcp_connection_packets(uuid, page.items[0].id)  # also: UDP
 
 # The network map: endpoints in the Hosts order of the report (rank), with their priority
-# (grade), reasons and patterns; summary holds the Hosts counts. sort="default" gives the
-# order of servers before v3.9.0. Then the flows and alerts of one host, page by page.
+# (grade), reasons and patterns; summary holds the Hosts counts. Then the alerts and every flow of one host.
 endpoints = client.get_network_endpoints(
     uuid, attribution=["sample", "sample_child"], group=["sample"]
 )
@@ -621,16 +740,10 @@ for endpoint in endpoints.items:
     print(endpoint.rank, endpoint.key, endpoint.grade, endpoint.patterns)
 host = endpoints.items[0].key
 flows = client.get_network_host_flows(uuid, host, attribution=["sample", "sample_child"])
-while True:
-    for flow in flows.flows:
-        print(flow.protocol, flow.remote_ip, flow.remote_port, flow.count)
-    if not flows.page_info.has_next_page:
-        break
-    flows = client.get_network_host_flows(
-        uuid, host, attribution=["sample", "sample_child"], after=flows.page_info.end_cursor
-    )
 for alert in flows.alerts:
     print(alert.signature, alert.severity, alert.count)
+for flow in client.iter_network_host_flows(uuid, host, attribution=["sample", "sample_child"]):
+    print(flow.protocol, flow.remote_ip, flow.remote_port, flow.count)
 
 # Decrypted HTTPS capture (the plan needs the downloadReport permission).
 if client.get_network_summary(uuid).https_pcap_available:
@@ -662,10 +775,10 @@ with client.download_html_report(uuid) as download:
 
 # The exported IoC rows as one file: csv, text, stix or misp.
 # stix and misp need the stixReport plan permission; without it the call raises
-# PermissionDeniedError. The values are not masked.
+# PlanFeatureNotAllowedError (feature "stixReport"). The values are not masked.
 with client.download_iocs(uuid, format="csv") as download:
     download.save("iocs.csv")
-# The filters of the IoC table of the web UI (Threat.Zone v3.9.0 or later).
+# The filters of the IoC table of the web UI.
 with client.download_iocs(uuid, format="text", types=["domain", "url"], search="example") as d:
     d.save("domains.txt")
 
@@ -679,7 +792,7 @@ elif report.status == "failed" and report.error is not None:
     print(f"AI report failed: {report.error.code}")
 
 # Queue a new AI report (submitter or workspace admin, final score, uses one quota unit).
-# 409 raises ReportUnavailableError (AI_REPORT_NOT_FINALIZED / AI_REPORT_IN_PROGRESS);
+# 409 raises ConflictError (AI_REPORT_NOT_FINALIZED / AI_REPORT_IN_PROGRESS);
 # a used daily quota raises RateLimitError with retry_after.
 queued = client.regenerate_ai_report(uuid)  # AiReportRegenerateResult, status == "queued"
 
@@ -691,11 +804,11 @@ print(f"AI reports used: {account.user_info.limits_count.ai_report_count}")
 print(f"AI quota resets at: {account.ai_report_resets_at}")
 
 # Chat bot and webhook requests from the decrypted HTTPS capture.
-for entry in client.get_network_exfil_requests(uuid):
-    print(entry.api, entry.api_method, entry.masked_target)
+for entry in client.iter_network_exfil_requests(uuid):
+    print(entry.api, entry.api_method, entry.target, entry.level)
 
 # The SHA-256 search returns one page (server default: 20 rows).
-matches = client.search_by_sha256("<sha256>", page=2, limit=100)
+matches = client.search_by_sha256("<sha256>", page=2, page_size=100).items
 # scope="public": only public submissions of all workspaces, also URL submissions whose
 # downloaded payload has this SHA-256. The default scope is "workspace".
 public_matches = client.search_by_sha256("<sha256>", scope="public")
@@ -704,12 +817,12 @@ public_matches = client.search_by_sha256("<sha256>", scope="public")
 ## Verdict and run notes
 
 ```python
-# The Windows V2 verdict with its narrative and story, as the web report shows it.
-verdict = client.get_verdict(uuid)  # every field is None for a legacy report
-print(verdict.tier, verdict.score, verdict.summary)
+# The verdict with its narrative and story, as the web report shows it.
+verdict = client.get_verdict(uuid)  # a field is None when the run did not measure it
+print(verdict.level, verdict.score, verdict.summary)
 if verdict.story is not None:
     for step in verdict.story.steps:
-        print(step.t_offset_s, step.process.image, step.text)
+        print(step.t_offset_seconds, step.process.name, step.text)
 
 # How the run went: Java console output (full stored text), cut-short facts and notes.
 run = client.get_run(uuid)
@@ -723,26 +836,79 @@ for note in run.run_notes:
 `ReportUnavailableError`. The framework writes the verdict, story and note text. The text can
 change between releases: show it, do not parse it.
 
-### Annotations (deprecated)
+## Write actions
 
-`get_annotations()`, `pin_evidence()`, `unpin_evidence()` and `set_note()` are deprecated, on
-the sync and the async client. The Threat.Zone API removed their routes
-(`/submissions/{uuid}/annotations`) on 2026-10-19, so every call fails with `NotFoundError`.
-Each call raises a `DeprecationWarning`. The methods, and the `Annotations`, `AnnotationPin`,
-`AnnotationNote` and `AnnotationPinKind` types, are removed in SDK 2.0. Remove the calls from
-your code.
+These calls change a submission or its live session. They use no submission quota, send no
+`Idempotency-Key` and are not retried after a read or write timeout, except `DELETE` calls.
+
+Tags, the private flag and delete work for the owner of the submission and for the admins of its
+workspace. Other callers get `PermissionDeniedError`.
+
+```python
+from threatzone import NotFoundError, TagLimitReachedError
+
+try:
+    tags = client.add_submission_tag(uuid, "campaign-7")
+except TagLimitReachedError:
+    print("The submission already has 3 user tags.")
+else:
+    print([tag.value for tag in tags.items])
+
+client.remove_submission_tag(uuid, "campaign-7")
+
+detail = client.set_submission_private(uuid, True)
+
+try:
+    client.delete_submission(uuid)
+except NotFoundError:
+    print("The submission is already deleted.")
+```
+
+- A submission holds at most 3 user tags. The fourth raises `TagLimitReachedError`
+  (`409 TAG_LIMIT_REACHED`), a subclass of `ConflictError`. A tag that the submission already
+  has raises `ConflictError` (`409 CONFLICT`). A tag value has 1 to 24 characters; another
+  value raises `BadRequestError` (`INVALID_REQUEST_BODY`, `field == "value"`). Both tag calls
+  return `ListEnvelope[Tag]` with every tag. A user tag has `type == "user"`.
+- `set_submission_private(uuid, private)` returns the `Submission`. A plan without private
+  submissions raises `PlanFeatureNotAllowedError`.
+- The SDK sends a `DELETE` again after a timeout. When the first call deleted the submission,
+  the retry raises `NotFoundError`. The submission is deleted in that case. The same holds
+  for `remove_submission_tag()`.
+- `extend_dynamic_session(uuid)`, `stop_dynamic_session(uuid)` and
+  `extend_url_analysis_session(uuid)` return `SessionState`: `state`, `expires_at`,
+  `remaining_seconds`, `extensions_used` and `extensions_max`. `state` is `stopped` after a stop.
+
+```python
+state = client.extend_dynamic_session(uuid)
+print(f"{state.extensions_used} of {state.extensions_max} extensions used")
+print(f"{state.remaining_seconds} s left, until {state.expires_at}")
+```
+
+- A session that is not running raises `ConflictError` with
+  `code == "SESSION_NOT_RUNNING"`. An extend past `extensions_max` raises it with
+  `code == "SESSION_EXTENSION_LIMIT_REACHED"`. `extend_url_analysis_session()` on a submission
+  without a session raises `NotFoundError` (`SESSION_NOT_FOUND`).
+- When the session service does not answer, the session calls raise `ServiceUnavailableError`
+  (`SESSION_SERVICE_UNAVAILABLE`). While the dynamic report is still in progress, a second
+  `stop_dynamic_session()`, or an `extend_dynamic_session()` after a stop, can succeed or raise
+  it until the run state settles.
+- An extend call that times out can still have used an extension. Read `extensions_used` from
+  `get_dynamic_session()` or `get_url_analysis_session()` before you call again.
 
 ## Core concepts
 
 - **Submissions** — one analysis target (file or URL) with a stable `uuid`, a workspace
   owner, a `private` flag, and up to four reports.
-- **Reports** — `dynamic`, `static`, `cdr`, `url_analysis`. Independent; poll each via
-  `submission.is_complete()` / `submission.has_errors()`. Every report carries its own
-  `status`, `level`, `score`.
+- **Reports** — `dynamic`, `static`, `cdr`, `url_analysis`. Independent. Every report
+  carries its own `status`, `level`, `score`; `submission.has_errors()` is `True` when a
+  report ended in `error`.
+- **Lifecycle** — `submission.lifecycle` is `queued`, `running`, `finalizing`, `done` or
+  `failed`. `submission.is_complete()` is `True` when `finalized` is `True` or `lifecycle` is
+  `done` or `failed`; `wait_for_completion()` polls until then.
 - **Observation streams** — the dynamic report produces `indicators` (rule hits),
   `iocs` (concrete IOC values), `behaviours` (OS-level operations), and `syscalls`
   (raw log lines).
-- **Artifacts** — files produced or extracted during analysis; keyed by `hashes.sha256`.
+- **Artifacts** — files produced or extracted during analysis; keyed by `id`. `hashes.sha256` is `None` when the hash was not computed.
 - **Access control** — public submissions are visible to every API key; private
   submissions are workspace-scoped. A private submission of another workspace raises
   `NotFoundError` (404, `NOT_FOUND`), the same error as a missing submission.
@@ -775,16 +941,17 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 |---|---|---|
 | — | `ThreatZoneError` | Base class. Catch for a single safety net. |
 | — | `APIError` | HTTP error base class. `.status_code`, `.body`, `.response`. |
-| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `.field` names the first field that failed, for example `limit`. |
+| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `INVALID_REQUEST_BODY` for a body value or an upload form part (`metafields`, `configurations` or `file`). `.field` names the first field that failed, for example `pageSize`. |
 | 400 | `ArtifactNotAnalyzableError` | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run. Subclass of `BadRequestError`. `.artifact_id`, `.artifact_type`. |
 | 400, 422, 502, 504 | `UrlFetchError` | `URL_TARGET_NOT_ALLOWED`, `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE`, `URL_FETCH_FAILED`, `URL_FETCH_TIMEOUT`: the server cannot fetch the URL of a URL download. `.details`. |
 | 413 | `FileTooLargeError` | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. `.max_bytes`. |
 | 401 | `AuthenticationError` | `UNAUTHORIZED`: missing or invalid API key. |
 | 402 | `PaymentRequiredError` | `WORKSPACE_INACTIVE`: the workspace is not active. Renew the plan or contact the workspace owner. |
-| 403 | `PermissionDeniedError` | `FORBIDDEN` (plan permission or module missing), `PLAN_API_ACCESS_DENIED` (the plan has no API access; a retry does not help), `LICENSE_INVALID`. |
-| 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND` and other route codes. |
-| 409 | `ReportUnavailableError` | Required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
-| 409 | `BehaviourIndexingError` | `BEHAVIOUR_INDEXING` from an older server: the behaviour index is not ready. Subclass of `ReportUnavailableError`. Has `.retry_after`. |
+| 403 | `PermissionDeniedError` | `FORBIDDEN` (the workspace has no access to the module, or the caller does not own the submission), `PLAN_API_ACCESS_DENIED` (the plan has no API access; a retry does not help), `LICENSE_INVALID`. |
+| 403 | `PlanFeatureNotAllowedError` | `PLAN_FEATURE_NOT_ALLOWED`: the plan does not include a permission or a requested option. Subclass of `PermissionDeniedError`. `.feature`, `.field`. |
+| 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND`, `SESSION_NOT_FOUND` and other route codes. `.field`, `.missing`. |
+| 409 | `ReportUnavailableError` | `*_REPORT_UNAVAILABLE`: required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
+| 409 | `ConflictError` | Any other `409`, for example `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`. `TagLimitReachedError` (`TAG_LIMIT_REACHED`) is a subclass. |
 | 413 | `BehaviourTooLargeError` | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. `.size_bytes`, `.max_bytes`, `.download_route`. |
 | 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
 | 502 | `BehaviourUnreadableError` | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not valid. Subclass of `InternalServerError`. |
@@ -794,7 +961,7 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 5xx | `InternalServerError` | Server-side failure. |
 | — | `TimeoutError` | HTTP request timed out. |
 | — | `ConnectionError` | Network-level failure. |
-| — | `AnalysisTimeoutError` | `wait_for_completion()` exceeded its timeout. `.uuid`, `.elapsed`. |
+| — | `AnalysisTimeoutError` | `wait_for_completion()` passed its deadline. The message has the last `lifecycle`. `.uuid`, `.elapsed`. |
 | 202 | `YaraRulePendingError` | YARA rule generation still in progress. `.retry_after`. |
 | 202 | `PdfReportPendingError` | PDF report not ready (`download_pdf_report(wait=False)`, or the wait reached its timeout). `.retry_after`. |
 
@@ -843,8 +1010,27 @@ Available scenarios: `seed_malicious_pe`, `seed_benign_document`, `seed_cdr_docu
 `seed_private_cross_workspace`.
 
 Switches for error paths: `fake.rate_limit_heavy_routes(retry_after=60)` makes the heavy routes
-return 429 `RATE_LIMIT_EXCEEDED`, and `fake.mark_quota_unavailable(retry_after=30)` makes the
-create routes return 503 `QUOTA_UNAVAILABLE`. `fake.reset()` ends both.
+return 429 `RATE_LIMIT_EXCEEDED`, `fake.mark_quota_unavailable(retry_after=30)` makes the
+create routes return 503 `QUOTA_UNAVAILABLE`, and `fake.mark_session_service_unavailable()`
+makes the session commands return 503 `SESSION_SERVICE_UNAVAILABLE`. `fake.reset()` ends all
+three.
+
+Every list route of the fake returns the list envelope. Helpers for list tests:
+
+- `fake.default_uuid`, `fake.url_uuid`, `fake.paged_uuid` and `fake.empty_uuid` create a
+  completed submission on first read: a malicious PE, a phishing URL, a submission with 23
+  indicators, and a submission with no rows.
+- A submission of the fake walks `lifecycle` `queued`, `running`, `finalizing` and `done`.
+  For `wait_for_completion()` tests, these properties create a submission on first read:
+  `fake.finalizing_uuid` (`finalizing` on the first poll, `done` on the next),
+  `fake.failed_uuid` (`failed`), `fake.stuck_uuid_timeout_300` (a dynamic report with a
+  300-second requested time that never ends), `fake.stuck_static_uuid` (only a static report,
+  never ends), `fake.future_lifecycle_uuid` (`lifecycle` `archived`, never finalized) and
+  `fake.no_reports_uuid` (`reports: []`, stays `queued`).
+- `fake.requests_for("get_indicators")` counts the logged requests of one route.
+  `fake.last_request` is the last logged request.
+- `fake.force_next("/submissions/<uuid>/indicators?page=2")` sends that `next` in every later
+  response of the route, until `fake.reset()`.
 
 The fake supports `analyze_artifact()`, `create_url_download_submission()`,
 `download_url()` and `get_dynamic_session()`: the live view of a file submission is `running`
@@ -873,7 +1059,7 @@ GitHub Actions workflows can be exercised locally via `act` — see
 - [Threat.Zone platform](https://threat.zone)
 - [Public API reference](https://app.threat.zone/public-api/docs)
 - [PyPI package](https://pypi.org/project/threatzone/)
-- [GitHub repository](https://github.com/Malwation/threatzone-python-sdk)
+- Contact: info@malwation.com
 
 ## License
 
