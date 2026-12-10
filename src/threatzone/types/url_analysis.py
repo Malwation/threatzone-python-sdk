@@ -160,9 +160,9 @@ class UrlAnalysisThreatOverviewItem(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
     """Source ID, for example ``threatfox_domain`` or ``virustotal_ip``. New source IDs can
-    appear."""
+    appear. ``None`` when the source is not known."""
     source_label: str | None = Field(default=None, alias="sourceLabel")
     """Display name of the source. The text can change. ``None`` when the source is not
     known."""
@@ -176,9 +176,9 @@ class UrlAnalysisThreatDetailItem(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
     """Source ID, for example ``phishing_detection`` or ``virustotal_ip``. New source IDs can
-    appear."""
+    appear. ``None`` when the source is not known."""
     source_label: str | None = Field(default=None, alias="sourceLabel")
     """Display name of the source. ``None`` when the source has no display name."""
     # Free-form: shape varies per intelligence source.
@@ -369,9 +369,9 @@ class UrlAnalysisIntelDetection(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    source: str
+    source: str | None = None
     """Source ID, for example ``malware_feed`` (a malware URL feed) or ``phishing_feed``.
-    New source IDs can appear."""
+    New source IDs can appear. ``None`` when the source is not known."""
     source_label: str | None = Field(default=None, alias="sourceLabel")
     """Display name of the source. ``None`` when the source has no display name."""
     detection_type: str = Field(alias="detectionType")

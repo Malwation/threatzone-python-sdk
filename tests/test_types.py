@@ -3219,7 +3219,11 @@ class TestVerdictTypes:
         assert story.headline.parts[0].type == "process"
         step = story.steps[0]
         assert isinstance(step, VerdictStoryStep)
-        assert (step.process.image, step.process.pid) == ("invoice.exe", 1924)
+        assert (step.process.name, step.process.pid, step.process.image) == (
+            "invoice.exe",
+            1924,
+            None,
+        )
         assert step.category == "network"
         assert step.evidence_seqs == [12, 13]
         assert step.key is True

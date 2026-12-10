@@ -3404,28 +3404,35 @@ class FakeThreatZoneAPI:
                 {"field": "source"},
             )
 
+        has_report = {
+            "dynamic": state.has_dynamic_report,
+            "url_analysis": state.has_url_analysis_report,
+        }
+        if requested is not None:
+            if not has_report[requested]:
+                return None, self._media_report_unavailable(state, requested)
+            return requested, None
         if state.has_dynamic_report:
-            available = "dynamic"
-        elif state.has_url_analysis_report:
-            available = "url_analysis"
-        else:
-            return None, _error(
-                409,
-                "Conflict",
-                "The submission has no media-bearing report",
-                "MEDIA_NOT_FOUND",
-                {"submissionUuid": state.uuid},
-            )
+            return "dynamic", None
+        if state.has_url_analysis_report:
+            return "url_analysis", None
+        return None, self._media_report_unavailable(state, "dynamic")
 
-        if requested is not None and requested != available:
-            return None, _error(
-                409,
-                "Conflict",
-                f"The submission has no {requested} media",
-                "MEDIA_NOT_FOUND",
-                {"submissionUuid": state.uuid, "source": requested},
-            )
-        return available, None
+    @staticmethod
+    def _media_report_unavailable(state: SubmissionState, report_type: str) -> httpx.Response:
+        return _error(
+            409,
+            "Conflict",
+            f"This submission has no {report_type} report, so {report_type} media cannot be "
+            "returned.",
+            f"{report_type.upper()}_REPORT_UNAVAILABLE",
+            {
+                "submissionUuid": state.uuid,
+                "requiredReport": report_type,
+                "currentStatus": "not_started",
+                "availableReports": state.available_reports(),
+            },
+        )
 
     def _handle_get_media_file(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         state, err = self._require_state(match.params["uuid"])

@@ -74,8 +74,11 @@
    {
     "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 596
+     "image": null,
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -85,8 +88,11 @@
    {
     "tOffsetSeconds": 0.8,
     "process": {
-     "image": "redacted",
-     "pid": 596
+     "image": null,
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -99,8 +105,11 @@
    {
     "tOffsetSeconds": 22.4,
     "process": {
-     "image": "redacted",
-     "pid": 596
+     "image": null,
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "evasion",
     "text": "redacted",
@@ -113,8 +122,11 @@
    {
     "tOffsetSeconds": 22.6,
     "process": {
-     "image": "redacted",
-     "pid": 596
+     "image": null,
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "evasion",
     "text": "redacted",
@@ -127,8 +139,11 @@
    {
     "tOffsetSeconds": 24.7,
     "process": {
-     "image": "redacted",
-     "pid": 596
+     "image": null,
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "evasion",
     "text": "redacted",

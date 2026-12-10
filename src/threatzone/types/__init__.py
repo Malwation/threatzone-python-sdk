@@ -489,7 +489,6 @@ from .verdict import (
     VerdictStoryHeadline,
     VerdictStoryPart,
     VerdictStoryPartType,
-    VerdictStoryProcess,
     VerdictStoryStep,
 )
 
@@ -703,7 +702,6 @@ __all__ = [
     "VerdictStoryHeadline",
     "VerdictStoryPart",
     "VerdictStoryPartType",
-    "VerdictStoryProcess",
     "VerdictStoryStep",
     # Kill chain
     "Killchain",

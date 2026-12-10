@@ -11,9 +11,9 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 
 ### Breaking
 
-- The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown` and `informative`.
+- The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown` and `informative`. An AI `benign` verdict is `informative`.
 - `Tag.origin` is now `Tag.origins`, a list. A tag that no engine set has an empty list.
-- `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown`, `mitre_techniques` or `finalized`; read `lifecycle`, or call `get_submission()` for `finalized`.
+- `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown` or `mitre_techniques`.
 - `wait_for_completion()` waits until the result is final: `finalized` is `True`, or `lifecycle` is `done` or `failed`. It returns later than in 1.4.0, which returned when every report was `completed` or `error`. A `failed` submission is returned, not raised.
 - `wait_for_completion(timeout=None)` is the new default. The deadline is the requested analysis time of the dynamic report plus 600 seconds (`WAIT_PADDING_SECONDS`), or 600 seconds when the submission has no dynamic report or no requested time. The `AnalysisTimeoutError` message has the last `lifecycle`.
 - `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count, so a submission with no reports is not complete.
@@ -25,7 +25,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `ExtractedConfig.c2s` is now a list of `ConfigC2` (`raw`, `host`, `port`, `url`), not a list of strings. `raw` is a URL or `host:port`.
 - `ExtractedConfig.family` is `str | None`. A configuration without a family is `None`, not `""`.
 - `ArtifactType` drops `dropped_file` and `screenshot` and adds `page_source`.
-- A kill chain memory dump is now `KillchainDumpFile`, and its `path` is now `file_name` (wire name `fileName`): the name of the stored dump file, not a path in the analysis machine. `KillchainDroppedFile` is a model of its own and keeps `path`.
+- A kill chain memory dump is now `KillchainDumpFile`, and its `path` is now `file_name` (wire name `fileName`, `str | None`): the name of the stored dump file, not a path in the analysis machine, or `None` when the sandbox did not record a name. `KillchainDroppedFile` is a model of its own and keeps `path`.
 - `NetworkExfilRequest.masked_target` is now `target` (wire name `target`): the request target as sent, with the full bot token or webhook secret.
 - `NetworkExfilRequest.tier` is now `level` (`ThreatLevel | str`), a lower-case level.
 - `NetworkExfilRequest.first_seen` is now `first_seen_at` (wire name `firstSeenAt`).
@@ -98,7 +98,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `Indicator.span_s` is now `span_seconds`.
 - `Indicator.why_this_tier` is now `why_this_level`.
 - `RunAnalysisCutShort.ended_at_s` and `requested_window_s` are now `ended_at_seconds` and `requested_window_seconds`.
-- `RunNotes.network_notes` is now `list[RunNote]` with `code` and `text`. The codes are `outgoing_mail_refused` and `internet_connection_failed`.
+- `RunNotes.network_notes` is now `list[RunNote]` with `code` and `text`. The codes are `outgoing_mail_refused` and `internet_connection_failed`, and `network_note` for a sentence with no known start.
 - The `level` parameter of `list_submissions()` and `iter_submissions()` is `Sequence[ThreatLevel]`. The `level` parameter of `get_indicators()` and `iter_indicators()` is `ThreatLevel`. `IndicatorLevel` includes `unknown` and `informative`.
 - Every response `Literal` is open (`Literal[...] | str`), so a value that the server adds later does not fail the parse.
 - Request parameters that take a fixed set of values accept only those values in type checks; runtime behavior does not change. The fixed-value filter parameters of `get_iocs()`, `iter_iocs()`, `download_iocs()`, `get_artifacts()`, `iter_artifacts()`, `get_behaviours()`, `iter_behaviours()`, `get_behaviour_facets()`, `get_network_endpoints()`, `iter_network_endpoints()` and `get_url_analysis_browser_section()` no longer accept any `str`. Where the response type of the same values is open, the request side uses a closed `*Filter` alias.
@@ -114,10 +114,12 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `DevicePresetOption.id` is now `DevicePresetOption.value` (wire name `value`), the option slug to send as the `device_preset` metafield.
 - `UrlAnalysisBrowserSection.revision` is now `manifest_hash` (wire name `manifestHash`), the SHA-256 hash of the browser snapshot manifest.
 - `VerdictSequenceEntry.pid` and `image` are now `VerdictSequenceEntry.process` (`ProcessRef` or `None`). `process.name` is the image name that the framework records.
+- `VerdictStoryStep.process` is now a `ProcessRef` (`pid`, `pid_gen`, `name`, `image`, `cwd`), and `VerdictStoryProcess` is removed. The image name is `process.name`; `process.image`, `pid_gen` and `cwd` are `None`.
+- `BehaviourExit.process_id` is now `BehaviourExit.pid` (wire name `pid`).
 - `UrlDownloadFile.mimetype` and `file_size` (also on `AsyncUrlDownloadFile`) are now `mime_type` and `size_bytes`, the names of `UrlDownloadSubmission`. They still read the `X-File-Mimetype` and `X-File-Size` headers.
 - `AiReportRegenerateResult` is no longer a subclass of `AiReportPending` and has no `stage`. Its `status` is `AiReportRegenerateStatus` (`queued`).
 - `ModuleInfo.module_name` is `csi`, `cdr` or `unknown` (the module record is missing), in lower case.
-- These fields are now `str | None`: `Hashes.md5`, `sha1` and `sha256`, `EmlAnalysisHeaders.message_id`, `subject`, `date` and `from_email`, `EmlAnalysisAttachment.filename`, `extension` and `mime_type`, `EmlAnalysisQrResult.data` and `filename`, and `StringItem.from_source`. A `null` from the server reads as `None`. `EmlAnalysisAttachment.hash` reads a `null` as `{}`.
+- These fields are now `str | None`: `Hashes.md5`, `sha1` and `sha256`, `EmlAnalysisHeaders.message_id`, `subject`, `date` and `from_email`, `EmlAnalysisAttachment.filename`, `extension` and `mime_type`, `EmlAnalysisQrResult.data` and `filename`, and `StringItem.from_source`, `FileInfo.name` and `mime_type`, `ArtifactHashes.md5`, `sha1` and `sha256`, `SignatureCheckResult.artifact_id`, and `source` on `UrlAnalysisThreatOverviewItem`, `UrlAnalysisThreatDetailItem` and `UrlAnalysisIntelDetection`. A `null` from the server reads as `None`. `EmlAnalysisAttachment.hash` reads a `null` as `{}`.
 - `UrlAnalysisThreatAnalysis.blacklist` is `bool | None`: `True` when any checked URL is on at least two blacklist feeds.
 - A `409` that is not a report-unavailable code raises `ConflictError`, not `ReportUnavailableError`: `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`, a `409` without a code, and a new code. `ReportUnavailableError` is for the `*_REPORT_UNAVAILABLE` codes. `TagLimitReachedError` (a `ConflictError`) and `SubmissionInProgressError` do not change.
 - `get_network_host_flows()` keyword `first` is now `page_size` and is sent as `pageSize`.
@@ -168,7 +170,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `family` (repeatable) and `config_extracted` parameters on `list_submissions()` and `iter_submissions()`.
 - `FakeThreatZoneAPI.coper_octo_uuid`: one Android APK with two configurations, Coper and Octo.
 - `FakeThreatZoneAPI.running_dynamic_uuid`, `running_url_session_uuid` and `finished_url_session_uuid`: lazy scenarios for the session extend and stop commands (a running dynamic report, a running URL session and an ended URL session).
-- `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`) on `Submission` and `SubmissionListItem` (list and SHA-256 search rows). `finalized` and `finalized_at` on `Submission`.
+- `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`), `finalized` and `finalized_at` on `Submission` and `SubmissionListItem` (list and SHA-256 search rows). `finalized` and `finalized_at` on `OverviewSummary`, the values of `get_submission()`.
 - `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
 - `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
 - `disposition` parameter on `get_url_analysis_indicators()`: one `UrlScoreIndicatorDispositionFilter` value. The server takes one value.
@@ -228,7 +230,15 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `NetworkEndpoint.max_alert_severity_level` is `int | None`, on the scale of `NetworkThreat.priority`.
 - `UrlScoreVerdict` and `UrlScoreIndicatorLevel` list the five levels `unknown`, `informative`, `benign`, `suspicious` and `malicious`.
 - `MetafieldOption.default` and the option `value` accept a `float`.
-- `FakeThreatZoneAPI` sends no `finalized` or `finalizedAt` on list and SHA-256 search rows.
+- `FakeThreatZoneAPI` sends `finalized`, `finalizedAt` and the detail `score` on `/summary`, and sends an AI `benign` verdict as `informative`.
+- `FakeThreatZoneAPI` answers a media call on a submission without the report for the source with `409 DYNAMIC_REPORT_UNAVAILABLE` or `409 URL_ANALYSIS_REPORT_UNAVAILABLE`, not `409 MEDIA_NOT_FOUND`, and serves `source="url_analysis"` media of a submission that also has a dynamic report.
+- `list_media_files()`, `get_media_file()` and `stream_media_file()` on a submission without the report for the source raise `ReportUnavailableError` with `code` `DYNAMIC_REPORT_UNAVAILABLE` or `URL_ANALYSIS_REPORT_UNAVAILABLE`.
+- `OverviewSummary.score` is the score of `get_submission()`: `None` for a pure URL submission until the final URL verdict.
+- An upload form part that is not valid (`metafields`, `configurations` or `file`) raises `BadRequestError` with `code` `INVALID_REQUEST_BODY` and `field` naming the part, not `INVALID_QUERY_PARAM`.
+- `start_url_analysis_session()`, `restart_url_analysis_session()` and `stop_url_analysis_session()` on a file submission raise `ReportUnavailableError` (`409 URL_ANALYSIS_REPORT_UNAVAILABLE`), also for a file submission that `create_url_download_submission()` created.
+- `Tag.origins` follows the order of the server origin set, so one tag set always gives the same list.
+- The server sends `None`, not `""`, for a value that it did not record: `StaticScanFileInfo` `md5`, `sha1`, `sha256` and `ssdeep`; `name`, `type`, the hashes, `artifact_id`, `download_link`, `display_name` and `mime_type` of the static-scan embedded file items; the hashes and text fields of the static EML attachments, bodies and QR results, and `result` and `detail` of their SPF, DKIM and DMARC checks; `name`, `cmd` and `image` of `Process` and `KillchainProcess`; and `Indicator.why_this_level`. An artifact tag without text is left out of `Artifact.tags`.
+- `FileInfo.declared_extension` and `real_extension` are `None`, not `""`, when the submission does not record them, and `FileInfo.size_bytes` is `None`, not `0`. `SubmissionListItem.filename` and `sha256` are `None` for a file submission that stores no name or hash.
 - The `configurations` parameter of `create_sandbox_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()`, `create_url_download_submission()` and `create_url_submission()` is a `Mapping[str, str | int | None]`: `sessionDurationSeconds` is an `int` and `networkConfig` can be `None`.
 - `download_pcap()` needs the `downloadReport` plan permission. Without it the call raises `PlanFeatureNotAllowedError`.
 - `get_iocs()` and `iter_iocs()` without `tier` and `group` return the report set (`tier="ioc"`, `group="file"`), not every stored value. Pass `tier="all"` and `group="value"` for every stored value.
@@ -242,7 +252,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not pa
 - `FakeThreatZoneAPI` writes a user tag with `type` `user`. It answers a bad tag value or `private` flag with `400 INVALID_REQUEST_BODY` and `details.field`, a tag that the submission already has with `409 CONFLICT`, and a deleted submission with `404 NOT_FOUND`, not `SUBMISSION_NOT_FOUND`.
 - `FakeThreatZoneAPI` names the failed query parameter in `details.field`, not `details.param`. It answers a missing `downloadReport` or `stixReport` permission with `403 PLAN_FEATURE_NOT_ALLOWED` and `details.feature`, not `403 FORBIDDEN`.
 - `FakeThreatZoneAPI` reads the host flow page size from `pageSize` (`first` and `limit` are aliases) and sends `pageSize` and `after` in `next`. It answers more than one `disposition` value with `400 INVALID_QUERY_PARAM` and sends the stored `scoredAt` text.
-- `FakeThreatZoneAPI` answers the session commands with the server codes: `409 SESSION_NOT_RUNNING` when the dynamic report is not in progress, `503 SESSION_SERVICE_UNAVAILABLE` for a second dynamic stop (the server answers so when the sandbox refuses the stop), `404 SESSION_NOT_FOUND` for a URL extend without a session, and `409 SESSION_NOT_RUNNING` for a URL stop of the ended session of `finished_url_session_uuid`.
+- `FakeThreatZoneAPI` answers the session commands with the server codes: `409 SESSION_NOT_RUNNING` when the dynamic report is not in progress, `503 SESSION_SERVICE_UNAVAILABLE` for a second dynamic stop and for an extend after a stop while the dynamic report is in progress (the server can answer so until the run state settles), `404 SESSION_NOT_FOUND` for a URL extend without a session, and `409 SESSION_NOT_RUNNING` for a URL stop of the ended session of `finished_url_session_uuid`.
 
 ### Removed
 

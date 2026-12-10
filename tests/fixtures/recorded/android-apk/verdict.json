@@ -43,8 +43,11 @@
    {
     "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 6415
+     "image": null,
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -54,8 +57,11 @@
    {
     "tOffsetSeconds": 1.2,
     "process": {
-     "image": "redacted",
-     "pid": 6415
+     "image": null,
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "other",
     "text": "redacted",

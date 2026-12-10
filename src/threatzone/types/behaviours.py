@@ -127,12 +127,16 @@ class BehaviourExit(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    process_id: int = Field(alias="processId")
+    pid: int
+    """Process ID."""
     event_id: int = Field(alias="eventId")
     status: BehaviourExitStatus | None = None
     """How the process ended. ``None`` when the event has no status."""
     exit_code: int | None = Field(default=None, alias="exitCode")
-    """Exit code of the process. ``None`` when the process was signalled or the code is not
+    """Exit code of the process as an unsigned number: the 32-bit status on Windows, for
+    example ``3221225477`` for ``0xC0000005``, and the 8-bit exit status on Linux, macOS and
+    Android, for example ``255`` for ``exit(-1)``. ``None`` when the process was signalled,
+    the code is not known, or the code is negative and the platform of the run is not
     known."""
 
 

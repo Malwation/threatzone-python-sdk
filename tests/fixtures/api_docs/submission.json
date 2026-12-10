@@ -123,6 +123,7 @@
   "finalized": true,
   "finalizedAt": "2024-06-15T10:50:00Z",
   "lifecycle": "done",
+  "dynamicSkipped": null,
   "scoreBreakdown": {
     "level": "malicious",
     "score": 78.5,

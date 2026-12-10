@@ -491,7 +491,11 @@ class NetworkExfilRequest(BaseModel):
     first_seen_at: datetime | None = Field(default=None, alias="firstSeenAt")
     """Time of the first request."""
     score: float | None = None
+    """``80`` for a chat bot or webhook entry, ``45`` for a stealer registration (``api``
+    ``stealer_panel``, ``kind`` ``register``)."""
     level: ThreatLevel | str | None = None
+    """``malicious`` for a chat bot or webhook entry, ``suspicious`` for a stealer
+    registration."""
     process: ProcessRef | None = None
     """The process that sent the requests. ``None`` when unknown."""
     text: str | None = None

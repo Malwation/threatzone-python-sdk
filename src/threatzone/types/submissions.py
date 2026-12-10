@@ -194,9 +194,9 @@ class SubmissionListItem(BaseModel):
 
     uuid: str
     filename: str | None = None
-    """``None`` for a URL submission."""
+    """``None`` for a URL submission and when the server does not store the name."""
     sha256: str | None = None
-    """``None`` for a URL submission."""
+    """``None`` for a URL submission and when the server does not store the hash."""
     url: str | None = None
     """Submitted URL of a URL submission. For a file submission, the URL that the server
     fetched the file from (without its username and password). ``None`` for an upload."""
@@ -228,6 +228,10 @@ class SubmissionListItem(BaseModel):
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
     lifecycle: SubmissionLifecycle | None = Field(default=None, description=LIFECYCLE_DESCRIPTION)
+    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
+    finalized_at: datetime | None = Field(
+        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
+    )
 
 
 class SubmissionMetrics(BaseModel):

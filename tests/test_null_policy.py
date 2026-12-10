@@ -13,14 +13,22 @@ from pydantic import BaseModel
 
 from tests.conftest import required_minimum
 from threatzone.types import (
+    ArtifactHashes,
     EmlAnalysisAttachment,
     EmlAnalysisHeaders,
     EmlAnalysisQrResult,
+    FileInfo,
     Hashes,
     HttpRequest,
+    KillchainDumpFile,
     NetworkThreat,
     ProcessNetworkItem,
+    ProcessRef,
+    SignatureCheckResult,
     StringItem,
+    UrlAnalysisIntelDetection,
+    UrlAnalysisThreatDetailItem,
+    UrlAnalysisThreatOverviewItem,
 )
 
 NULLABLE_ROWS: list[tuple[type[BaseModel], str, Any]] = [
@@ -41,6 +49,17 @@ NULLABLE_ROWS: list[tuple[type[BaseModel], str, Any]] = [
     (EmlAnalysisQrResult, "data", None),
     (EmlAnalysisQrResult, "filename", None),
     (StringItem, "fromSource", None),
+    (FileInfo, "name", None),
+    (FileInfo, "mimeType", None),
+    (ArtifactHashes, "md5", None),
+    (ArtifactHashes, "sha1", None),
+    (ArtifactHashes, "sha256", None),
+    (KillchainDumpFile, "fileName", None),
+    (SignatureCheckResult, "artifactId", None),
+    (UrlAnalysisThreatOverviewItem, "source", None),
+    (UrlAnalysisThreatDetailItem, "source", None),
+    (UrlAnalysisIntelDetection, "source", None),
+    (ProcessRef, "image", None),
 ]
 
 

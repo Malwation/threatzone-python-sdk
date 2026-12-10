@@ -259,11 +259,12 @@ class FileInfo(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    name: str
+    name: str | None = None
+    """File name. ``None`` when the submission does not record it."""
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
-    """File size in bytes."""
-    mime_type: str = Field(alias="mimeType")
-    """MIME type of the file."""
+    """File size in bytes. ``None`` when the submission does not record it."""
+    mime_type: str | None = Field(default=None, alias="mimeType")
+    """MIME type of the file. ``None`` when the submission does not record it."""
     is_mimetype_checked: bool = Field(alias="isMimetypeChecked")
     declared_extension: str | None = Field(default=None, alias="declaredExtension")
     real_extension: str | None = Field(default=None, alias="realExtension")

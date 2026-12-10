@@ -154,9 +154,9 @@ class StaticScanEmbeddedFile(BaseModel):
     sha1: str | None = None
     sha256: str | None = None
     artifact_id: str | None = Field(default=None, alias="artifactId")
-    """Artifact ID of the embedded file. Empty when no artifact was stored."""
+    """Artifact ID of the embedded file. ``None`` when no artifact was stored."""
     download_link: str | None = Field(default=None, alias="downloadLink")
-    """Relative download URL of the embedded file. Empty when no artifact was stored."""
+    """Relative download URL of the embedded file. ``None`` when no artifact was stored."""
     display_name: str | None = Field(default=None, alias="displayName")
     mime_type: str | None = Field(default=None, alias="mimeType")
 

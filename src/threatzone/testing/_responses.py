@@ -239,13 +239,21 @@ def _family_fields(state: SubmissionState) -> dict[str, Any]:
     }
 
 
-def _lifecycle_fields(state: SubmissionState) -> dict[str, Any]:
+def _completion_fields(state: SubmissionState) -> dict[str, Any]:
     finalized = state.finalized()
     return {
-        "lifecycle": state.lifecycle(),
         "finalized": finalized,
         "finalizedAt": state.updated_at.isoformat() if finalized else None,
     }
+
+
+def _lifecycle_fields(state: SubmissionState) -> dict[str, Any]:
+    return {"lifecycle": state.lifecycle(), **_completion_fields(state)}
+
+
+def _live_score(state: SubmissionState) -> float | None:
+    breakdown = _live_score_breakdown(state)
+    return breakdown["score"] if breakdown is not None else None
 
 
 def _submission_payload(state: SubmissionState) -> dict[str, Any]:
@@ -293,9 +301,8 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     payload["overview"]["durationSeconds"] = max(durations) if durations else None
     if payload["file"] is not None:
         payload["file"]["history"] = _file_history(state)
-    breakdown = _live_score_breakdown(state)
-    payload["scoreBreakdown"] = breakdown
-    payload["score"] = breakdown["score"] if breakdown is not None else None
+    payload["scoreBreakdown"] = _live_score_breakdown(state)
+    payload["score"] = _live_score(state)
     payload["dynamicVerdict"] = _dynamic_verdict_brief(state)
     return payload
 
@@ -329,12 +336,11 @@ def build_submission_search_row(state: SubmissionState) -> SubmissionListItem:
 
 
 def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
-    breakdown = _live_score_breakdown(state)
     return {
         **_family_fields(state),
-        "lifecycle": state.lifecycle(),
+        **_lifecycle_fields(state),
         "uuid": state.uuid,
-        "score": breakdown["score"] if breakdown is not None else None,
+        "score": _live_score(state),
         "hashes": _hashes_for(state) if state.type == "file" else None,
         "aiReport": None,
         "updatedAt": state.updated_at.isoformat(),
@@ -430,6 +436,8 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
         }
     payload: dict[str, Any] = {
         **_family_fields(state),
+        **_completion_fields(state),
+        "score": _live_score(state),
         "level": state.level,
         "indicators": {
             "total": len(state.indicators),
@@ -2335,6 +2343,11 @@ def build_pdf_report_status(state: SubmissionState) -> PdfReportStatus:
     return PdfReportStatus.model_validate({"status": "ready"})
 
 
+def _ai_level(submission_level: str) -> str:
+    """The AI analyst level: the server sends an AI ``benign`` verdict as ``informative``."""
+    return "informative" if submission_level == "benign" else submission_level
+
+
 def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
     """Build the AI report: pending until the analysis completes.
 
@@ -2347,17 +2360,18 @@ def build_ai_report(state: SubmissionState) -> AiReport | AiReportPending:
         state.ai_report_queued = False
         return AiReportPending.model_validate({"status": "queued"})
     evidence = {"source": "submission", "ref": state.uuid, "label": "Submission"}
+    ai_level = _ai_level(state.level)
     return AiReport.model_validate(
         {
             "status": "completed",
-            "level": state.level,
+            "level": ai_level,
             "confidence": "high",
             "agreesWithEngine": True,
             "family": None,
             "familyStatus": "none",
             "report": {
                 "summary": {
-                    "level": state.level,
+                    "level": ai_level,
                     "confidence": "high",
                     "text": f"The fake AI report for {state.filename}.",
                     "engineVerdict": state.level,
@@ -3363,7 +3377,13 @@ def build_verdict(state: SubmissionState) -> Verdict:
                 "steps": [
                     {
                         "tOffsetSeconds": 1.5,
-                        "process": {"image": "malware.exe", "pid": 1508},
+                        "process": {
+                            "pid": 1508,
+                            "pidGen": None,
+                            "name": "malware.exe",
+                            "image": None,
+                            "cwd": None,
+                        },
                         "category": "network",
                         "text": "Connected to 192.0.2.10:443.",
                         "count": 3,

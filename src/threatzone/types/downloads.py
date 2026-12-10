@@ -34,7 +34,9 @@ class MediaFile(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
+    """File ID for ``get_media_file()``. For URL media it is a hash, not the file name."""
     name: str
+    """File name."""
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes. ``None`` when the server cannot list the stored file."""
     kind: MediaKind | None = None

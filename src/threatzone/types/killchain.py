@@ -67,10 +67,10 @@ class KillchainDumpFile(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    file_name: str = Field(alias="fileName")
+    file_name: str | None = Field(default=None, alias="fileName")
     """Name of the stored dump file, for example
     ``4712_wannaCry.exe_0x7548e000-0x7548f000.bin``. It is not a path in the analysis
-    machine."""
+    machine. ``None`` when the sandbox did not record a name."""
     sha256: str | None = None
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes."""

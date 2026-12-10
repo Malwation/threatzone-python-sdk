@@ -121,6 +121,8 @@ class AiReportSummary(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     level: AiVerdict | None = None
+    """Level that the AI analyst assigned. An AI ``benign`` verdict is ``informative``.
+    ``unknown`` when the analyst could not decide."""
     confidence: AiConfidence | None = None
     text: str | None = None
     engine_verdict: str | None = Field(default=None, alias="engineVerdict")
@@ -330,6 +332,8 @@ class AiReport(BaseModel):
 
     status: AiReportStatus
     level: AiVerdict | None = None
+    """Level that the AI analyst assigned. An AI ``benign`` verdict is ``informative``.
+    ``unknown`` when the analyst could not decide. ``None`` when the report has no content."""
     confidence: AiConfidence | None = None
     agrees_with_engine: bool | None = Field(default=None, alias="agreesWithEngine")
     family: str | None = None

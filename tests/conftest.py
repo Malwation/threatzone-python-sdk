@@ -1411,7 +1411,7 @@ def sample_behaviour_summary_response() -> dict[str, Any]:
                 "lastTimestamp": None,
             }
         ],
-        "exits": [{"processId": 1508, "eventId": 2048, "status": None}],
+        "exits": [{"pid": 1508, "eventId": 2048, "status": None}],
     }
 
 
@@ -2245,7 +2245,13 @@ def sample_verdict() -> dict[str, Any]:
             "steps": [
                 {
                     "tOffsetSeconds": 1.5,
-                    "process": {"image": "invoice.exe", "pid": 1924},
+                    "process": {
+                        "image": None,
+                        "pid": 1924,
+                        "pidGen": None,
+                        "name": "invoice.exe",
+                        "cwd": None,
+                    },
                     "category": "network",
                     "text": "Connected to 203.0.113.7:5552.",
                     "count": 41,

@@ -26,7 +26,12 @@ from .ioc_rows import (
 )
 from .network import NetworkAvailability, NetworkSourceScope
 from .processes import ProcessRef
-from .submissions import FAMILIES_DESCRIPTION, SubmissionFamily
+from .submissions import (
+    FAMILIES_DESCRIPTION,
+    FINALIZED_AT_DESCRIPTION,
+    FINALIZED_DESCRIPTION,
+    SubmissionFamily,
+)
 from .verdict import DynamicVerdictBrief
 
 IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
@@ -597,13 +602,15 @@ class ArtifactDumpOrigin(BaseModel):
 
 
 class ArtifactHashes(BaseModel):
-    """Hash digests for an artifact."""
+    """Hash digests for an artifact. A hash is ``None`` when it was not computed. All three
+    are ``None`` for the kept first part of a file that the sandbox stopped copying at its
+    size limit."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    md5: str
-    sha1: str
-    sha256: str
+    md5: str | None = None
+    sha1: str | None = None
+    sha256: str | None = None
 
 
 class Artifact(BaseModel):
@@ -738,10 +745,16 @@ class OverviewSummary(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     score: float | None = None
+    """Threat score (0-100), the same value as ``Submission.score``. ``None`` for a pure URL
+    submission until the final URL verdict, and when no score is available."""
     level: ThreatLevel | str | None = None
     """Submission level, the same value as ``Submission.level``."""
     level_reasons: list[LevelReason] = Field(default_factory=list, alias="levelReasons")
     """Codes that explain ``level``. Empty when the server gives no reason."""
+    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
+    finalized_at: datetime | None = Field(
+        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
+    )
     family: str | None = None
     families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)
     config_extracted: bool = Field(default=False, alias="configExtracted")

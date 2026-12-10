@@ -125,7 +125,8 @@ class NotFoundError(APIError):
 
 
 class BadRequestError(APIError):
-    """Raised when the request is invalid (HTTP 400, ``INVALID_QUERY_PARAM``)."""
+    """Raised when the request is invalid (HTTP 400): ``INVALID_QUERY_PARAM`` for a query or
+    path value, ``INVALID_REQUEST_BODY`` for a body value or an upload form part."""
 
     @property
     def field(self) -> str | None:

@@ -102,15 +102,6 @@ class VerdictStoryHeadline(BaseModel):
     detail: str | None = None
 
 
-class VerdictStoryProcess(BaseModel):
-    """The process of a story step."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    image: str
-    pid: int
-
-
 class VerdictStoryStep(BaseModel):
     """One step of the story, in order."""
 
@@ -118,7 +109,9 @@ class VerdictStoryStep(BaseModel):
 
     t_offset_seconds: float = Field(alias="tOffsetSeconds")
     """Seconds from the sample start."""
-    process: VerdictStoryProcess
+    process: ProcessRef
+    """The process of the step. ``name`` is the image name that the framework records;
+    ``pid_gen``, ``image`` and ``cwd`` are always ``None``."""
     category: VerdictStoryCategory
     text: str
     count: int
@@ -252,6 +245,7 @@ class HumanSimulationAction(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     code: str | None = None
+    """The action name that Human Simulation recorded, as text from the run."""
     text: str | None = None
     at_seconds: float | None = Field(default=None, alias="atSeconds")
     """Seconds from the sample start. ``None`` when the run could not place the action."""
@@ -291,7 +285,8 @@ class RunNotes(BaseModel):
     analysis_cut_short: RunAnalysisCutShort | None = Field(default=None, alias="analysisCutShort")
     network_notes: list[RunNote] = Field(alias="networkNotes")
     """The framework sentences about the sandbox network. The codes are
-    ``outgoing_mail_refused`` and ``internet_connection_failed``."""
+    ``outgoing_mail_refused`` and ``internet_connection_failed``, and ``network_note`` for a
+    sentence with no known start."""
     submission_hints: list[RunNote] = Field(alias="submissionHints")
     """Advice on what to submit instead when the sample did not run."""
     run_notes: list[RunNote] = Field(alias="runNotes")

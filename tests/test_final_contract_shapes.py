@@ -219,18 +219,6 @@ class TestSubmissionShapes:
     def test_file_info_has_no_file_type(self) -> None:
         assert "file_type" not in FileInfo.model_fields
 
-    def test_list_item_has_no_finalized_fields(self) -> None:
-        assert {"finalized", "finalized_at"}.isdisjoint(SubmissionListItem.model_fields)
-
-    def test_fake_list_row_sends_no_finalized_keys(self, fake_api: FakeThreatZoneAPI) -> None:
-        assert fake_api.default_uuid
-        client = fake_api.as_httpx_client()
-        client.headers["Authorization"] = "Bearer test-key"
-        row = client.get("/submissions").json()["items"][0]
-
-        assert {"finalized", "finalizedAt"}.isdisjoint(row)
-        assert "lifecycle" in row
-
     def test_tag_type_lists_user_and_general(self) -> None:
         literal = Tag.model_fields["type"].annotation
         values = {value for arm in get_args(literal) for value in get_args(arm)}

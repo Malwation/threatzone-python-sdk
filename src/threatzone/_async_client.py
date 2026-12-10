@@ -435,6 +435,9 @@ class AsyncThreatZone:
                 (``SUBMISSION_LIMIT_EXCEEDED``), or the monthly API request limit is
                 reached (``RATE_LIMIT_EXCEEDED``). ``retry_after`` gives the seconds to
                 wait.
+            BadRequestError: When a form part is not valid (HTTP 400,
+                ``INVALID_REQUEST_BODY``). ``field`` names the part: ``metafields``,
+                ``configurations`` or ``file``.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
             SubmissionInProgressError: When a submission with the same ``idempotency_key``
@@ -512,6 +515,9 @@ class AsyncThreatZone:
                 (``SUBMISSION_LIMIT_EXCEEDED``), or the monthly API request limit is
                 reached (``RATE_LIMIT_EXCEEDED``). ``retry_after`` gives the seconds to
                 wait.
+            BadRequestError: When a form part is not valid (HTTP 400,
+                ``INVALID_REQUEST_BODY``). ``field`` names the part: ``metafields``,
+                ``configurations`` or ``file``.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
             SubmissionInProgressError: When a submission with the same ``idempotency_key``
@@ -583,6 +589,9 @@ class AsyncThreatZone:
                 (``SUBMISSION_LIMIT_EXCEEDED``), or the monthly API request limit is
                 reached (``RATE_LIMIT_EXCEEDED``). ``retry_after`` gives the seconds to
                 wait.
+            BadRequestError: When a form part is not valid (HTTP 400,
+                ``INVALID_REQUEST_BODY``). ``field`` names the part: ``metafields``,
+                ``configurations`` or ``file``.
             QuotaUnavailableError: When the server cannot check the submission quota
                 (HTTP 503, ``QUOTA_UNAVAILABLE``). Retry after ``retry_after`` seconds.
             SubmissionInProgressError: When a submission with the same ``idempotency_key``
@@ -2018,7 +2027,8 @@ class AsyncThreatZone:
                 (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE``).
             ServiceUnavailableError: When the sandbox does not accept the command
                 (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). Retry after ``retry_after``
-                seconds.
+                seconds. While the dynamic report is still in progress, an extend after a
+                stop can succeed or raise this error until the run state settles.
         """
         response = await self._http.post(f"/submissions/{uuid}/dynamic/session/extend")
         return SessionState.model_validate(response.json())
@@ -2045,8 +2055,9 @@ class AsyncThreatZone:
             ReportUnavailableError: When the submission is a URL submission
                 (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE``).
             ServiceUnavailableError: When the sandbox does not accept the command
-                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). The sandbox can refuse a second
-                stop while the dynamic report is still in progress.
+                (HTTP 503, ``SESSION_SERVICE_UNAVAILABLE``). While the dynamic report is
+                still in progress, a second stop can succeed or raise this error until the
+                run state settles.
         """
         response = await self._http.post(f"/submissions/{uuid}/dynamic/session/stop")
         return SessionState.model_validate(response.json())
@@ -4091,6 +4102,11 @@ class AsyncThreatZone:
         Returns:
             List of available media files. Each item carries a `kind` of
             "video", "screenshot", or None.
+
+        Raises:
+            ReportUnavailableError: When the submission has no report for the source
+                (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE`` or
+                ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
         """
         response = await self._http.get(f"/submissions/{uuid}/media", params={"source": source})
         return [MediaFile.model_validate(item) for item in envelope_page(response)["items"]]
@@ -4110,6 +4126,13 @@ class AsyncThreatZone:
         Returns:
             Media file content as bytes. The whole file loads into memory: use
             stream_media_file() for a large video.
+
+        Raises:
+            ReportUnavailableError: When the submission has no report for the source
+                (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE`` or
+                ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            NotFoundError: When the media file does not exist (HTTP 404,
+                ``MEDIA_NOT_FOUND``).
         """
         response = await self._http.get(
             f"/submissions/{uuid}/media/{file_id}", params={"source": source}
@@ -4130,6 +4153,13 @@ class AsyncThreatZone:
 
         Returns:
             AsyncDownloadResponse for streaming or saving the file.
+
+        Raises:
+            ReportUnavailableError: When the submission has no report for the source
+                (HTTP 409, ``DYNAMIC_REPORT_UNAVAILABLE`` or
+                ``URL_ANALYSIS_REPORT_UNAVAILABLE``).
+            NotFoundError: When the media file does not exist (HTTP 404,
+                ``MEDIA_NOT_FOUND``).
         """
         return await self._http.get_stream(
             f"/submissions/{uuid}/media/{file_id}", params={"source": source}

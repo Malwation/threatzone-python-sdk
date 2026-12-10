@@ -94,8 +94,11 @@
    {
     "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 2736
+     "image": null,
+     "pid": 2736,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -105,8 +108,11 @@
    {
     "tOffsetSeconds": 75.1,
     "process": {
-     "image": "redacted",
-     "pid": 2736
+     "image": null,
+     "pid": 2736,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -119,8 +125,11 @@
    {
     "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -136,8 +145,11 @@
    {
     "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "injection",
     "text": "redacted",
@@ -153,8 +165,11 @@
    {
     "tOffsetSeconds": 80.3,
     "process": {
-     "image": "redacted",
-     "pid": 1624
+     "image": null,
+     "pid": 1624,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "redacted",

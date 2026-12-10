@@ -292,7 +292,7 @@ def download_artifacts(submission_uuid: str, target_dir: Path) -> None:
         print(f"Found {response.total} artifacts.")
 
         for artifact in response.items:
-            out = target_dir / f"{artifact.hashes.sha256}_{artifact.filename}"
+            out = target_dir / f"{artifact.hashes.sha256 or artifact.id}_{artifact.filename}"
             with client.download_artifact(submission_uuid, artifact.id) as download:
                 download.save(out)
             print(f"  [{artifact.type:<18}] {artifact.filename} -> {out}")
@@ -305,7 +305,7 @@ download_artifacts(
 
 **Notes.**
 
-- `artifact.hashes.sha256` is the SHA-256 of the artifact.
+- `artifact.hashes.sha256` is the SHA-256 of the artifact, or `None` when it was not computed; the file name then uses `artifact.id`.
 - `DownloadResponse` is a context manager; always use `with` so the underlying HTTP stream
   is closed on every path, including exceptions.
 - Very large artifacts stream in 64KB chunks (no buffering in memory). Use

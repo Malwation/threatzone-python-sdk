@@ -822,7 +822,7 @@ verdict = client.get_verdict(uuid)  # a field is None when the run did not measu
 print(verdict.level, verdict.score, verdict.summary)
 if verdict.story is not None:
     for step in verdict.story.steps:
-        print(step.t_offset_seconds, step.process.image, step.text)
+        print(step.t_offset_seconds, step.process.name, step.text)
 
 # How the run went: Java console output (full stored text), cut-short facts and notes.
 run = client.get_run(uuid)
@@ -889,8 +889,9 @@ print(f"{state.remaining_seconds} s left, until {state.expires_at}")
   `code == "SESSION_EXTENSION_LIMIT_REACHED"`. `extend_url_analysis_session()` on a submission
   without a session raises `NotFoundError` (`SESSION_NOT_FOUND`).
 - When the session service does not answer, the session calls raise `ServiceUnavailableError`
-  (`SESSION_SERVICE_UNAVAILABLE`). A second `stop_dynamic_session()` while the dynamic report
-  is still in progress can raise it too, when the sandbox refuses the stop.
+  (`SESSION_SERVICE_UNAVAILABLE`). While the dynamic report is still in progress, a second
+  `stop_dynamic_session()`, or an `extend_dynamic_session()` after a stop, can succeed or raise
+  it until the run state settles.
 - An extend call that times out can still have used an extension. Read `extensions_used` from
   `get_dynamic_session()` or `get_url_analysis_session()` before you call again.
 
@@ -907,7 +908,7 @@ print(f"{state.remaining_seconds} s left, until {state.expires_at}")
 - **Observation streams** — the dynamic report produces `indicators` (rule hits),
   `iocs` (concrete IOC values), `behaviours` (OS-level operations), and `syscalls`
   (raw log lines).
-- **Artifacts** — files produced or extracted during analysis; keyed by `hashes.sha256`.
+- **Artifacts** — files produced or extracted during analysis; keyed by `id`. `hashes.sha256` is `None` when the hash was not computed.
 - **Access control** — public submissions are visible to every API key; private
   submissions are workspace-scoped. A private submission of another workspace raises
   `NotFoundError` (404, `NOT_FOUND`), the same error as a missing submission.
@@ -940,7 +941,7 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 |---|---|---|
 | — | `ThreatZoneError` | Base class. Catch for a single safety net. |
 | — | `APIError` | HTTP error base class. `.status_code`, `.body`, `.response`. |
-| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `.field` names the first field that failed, for example `pageSize`. |
+| 400 | `BadRequestError` | `INVALID_QUERY_PARAM` (also for a malformed UUID or ID). `INVALID_REQUEST_BODY` for a body value or an upload form part (`metafields`, `configurations` or `file`). `.field` names the first field that failed, for example `pageSize`. |
 | 400 | `ArtifactNotAnalyzableError` | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run. Subclass of `BadRequestError`. `.artifact_id`, `.artifact_type`. |
 | 400, 422, 502, 504 | `UrlFetchError` | `URL_TARGET_NOT_ALLOWED`, `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE`, `URL_FETCH_FAILED`, `URL_FETCH_TIMEOUT`: the server cannot fetch the URL of a URL download. `.details`. |
 | 413 | `FileTooLargeError` | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. `.max_bytes`. |

@@ -53,7 +53,8 @@ class SignatureCheckData(BaseModel):
 
     signed: bool | None = None
     """``True`` when the file carries a digital signature, also when the signature is not
-    valid. ``None`` when the response has no value."""
+    valid, and always when the engine sent signer certificates. ``None`` when the response has
+    no value."""
     verified: bool | None = None
     """``True`` only when the engine verified the signature and its certificate chain.
     ``None`` when the response has no value."""
@@ -94,8 +95,9 @@ class SignatureCheckResult(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    artifact_id: str = Field(alias="artifactId")
-    """ID of the artifact that the check applies to."""
+    artifact_id: str | None = Field(default=None, alias="artifactId")
+    """ID of the artifact that the check applies to. ``None`` when the job has no stored
+    artifact."""
     data: SignatureCheckData
 
 

@@ -100,8 +100,11 @@
    {
     "tOffsetSeconds": 0,
     "process": {
-     "image": "redacted",
-     "pid": 2604
+     "image": null,
+     "pid": 2604,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "execution",
     "text": "started",
@@ -111,8 +114,11 @@
    {
     "tOffsetSeconds": 31.2,
     "process": {
-     "image": "redacted",
-     "pid": 4256
+     "image": null,
+     "pid": 4256,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "network",
     "text": "redacted",
@@ -126,8 +132,11 @@
    {
     "tOffsetSeconds": 66.9,
     "process": {
-     "image": "redacted",
-     "pid": 4256
+     "image": null,
+     "pid": 4256,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "network",
     "text": "redacted",
@@ -140,8 +149,11 @@
    {
     "tOffsetSeconds": 66.9,
     "process": {
-     "image": "redacted",
-     "pid": 4256
+     "image": null,
+     "pid": 4256,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "network",
     "text": "redacted",
@@ -157,8 +169,11 @@
    {
     "tOffsetSeconds": 70.5,
     "process": {
-     "image": "redacted",
-     "pid": 4256
+     "image": null,
+     "pid": 4256,
+     "pidGen": null,
+     "name": "redacted",
+     "cwd": null
     },
     "category": "credential",
     "text": "redacted",

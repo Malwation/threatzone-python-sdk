@@ -316,16 +316,14 @@ class TestFamiliesAndRows:
 
 
 class TestLifecycle:
-    def test_detail_carries_the_lifecycle_fields(self) -> None:
-        fields = Submission.model_fields
+    @pytest.mark.parametrize("model", [Submission, SubmissionListItem])
+    def test_detail_list_and_search_rows_carry_the_lifecycle_fields(
+        self, model: type[Submission] | type[SubmissionListItem]
+    ) -> None:
+        fields = model.model_fields
         assert fields["finalized"].default is False
         assert fields["finalized_at"].alias == "finalizedAt"
         assert fields["lifecycle"].default is None
-
-    def test_list_and_search_rows_carry_only_the_lifecycle(self) -> None:
-        fields = SubmissionListItem.model_fields
-        assert fields["lifecycle"].default is None
-        assert {"finalized", "finalized_at"}.isdisjoint(fields)
 
     def test_wait_for_completion_takes_no_fixed_default_timeout(self) -> None:
         for client in (ThreatZone, AsyncThreatZone):
@@ -1298,14 +1296,14 @@ class TestUnits:
                 "byOperation": [],
                 "byProcess": [],
                 "exits": [
-                    {"processId": 1, "eventId": 2, "status": "failed", "exitCode": 3221225477},
-                    {"processId": 3, "eventId": 4, "status": "signalled", "exitCode": None},
+                    {"pid": 1, "eventId": 2, "status": "failed", "exitCode": 3221225477},
+                    {"pid": 3, "eventId": 4, "status": "signalled", "exitCode": None},
                 ],
             }
         )
-        assert [(e.status, e.exit_code) for e in summary.exits] == [
-            ("failed", 3221225477),
-            ("signalled", None),
+        assert [(e.pid, e.status, e.exit_code) for e in summary.exits] == [
+            (1, "failed", 3221225477),
+            (3, "signalled", None),
         ]
         assert get_args(get_args(BehaviourExitStatus)[0]) == (
             "succeeded",

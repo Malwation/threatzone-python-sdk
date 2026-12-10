@@ -191,6 +191,7 @@
   "intelDetections": [
     {
       "source": "malware_feed",
+      "sourceLabel": "malware_feed",
       "detectionType": "malware_url",
       "level": "malicious",
       "details": "listed"
