@@ -10,8 +10,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007275.810112,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T13:07:55.810Z",
+   "exitedAt": null,
    "network": {
     "items": [],
     "count": 0

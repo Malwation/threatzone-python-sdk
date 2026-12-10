@@ -509,14 +509,14 @@ for ioc in client.get_iocs(uuid, artifacts=["65f0aa000000000000000003"], pid=412
 for artifact in client.get_artifacts(uuid, source="dynamic_report", page=1, page_size=50).items:
     print(artifact.filename, artifact.analysis_status, artifact.analysis_reason)
     if artifact.writer is not None:  # the process that wrote the file in the run
-        print(artifact.writer.process_name, artifact.writer.pid, artifact.writer.guest_path)
+        print(artifact.writer.process.name, artifact.writer.process.pid, artifact.writer.guest_path)
     # The engine jobs of the artifact, oldest first.
     for job in client.get_artifact_jobs(uuid, artifact.id):
         print(job.engine_type, job.status, job.error_code)  # error_code: JOB_FAILED, ...
 
 # Memory dumps that no engine analysed, and the process regions each dump came from.
 for dump in client.iter_artifacts(uuid, type=["memory_dump"], analysis_status=["not_analyzed"]):
-    print(dump.filename, dump.analysis_reason, [(o.pid, o.offset_start) for o in dump.dump_origins])
+    print(dump.filename, dump.analysis_reason, [(o.process.pid, o.dumped_at) for o in dump.dump_origins])
 
 # Join artifact IDs from YARA rules, IoCs, the kill chain and configurations. The SDK reads
 # the artifacts once per client; read the index after the submission is finalized.
@@ -631,7 +631,7 @@ uuid = completed.uuid
 # (pid, pid_gen) identifies one process when the OS reuses a pid. Each field is None on
 # reports that do not record it.
 for process in client.get_processes(uuid).items:
-    print(process.pid, process.pid_gen, process.origin, process.image, process.exit_timestamp)
+    print(process.pid, process.pid_gen, process.origin, process.image, process.exited_at)
 
 # Kill chain: process starts, dropped files and memory dumps, as in the web UI.
 killchain = client.get_killchain(uuid)
@@ -662,15 +662,15 @@ for match in matches.items:
         first = client.get_behaviours(uuid, event_ids=[match.first_event_id]).items[0]
         print(first.operation, first.subject)
 
-# Search the raw syscall log page by page.
+# Search the raw syscall log page by page. `next` is None after the last page.
 result = client.search_syscalls(uuid, search="NtCreateFile", failed_only=True)
 while True:
-    for hit in result.lines:
+    for hit in result.items:
         print(hit.line, hit.raw)
-    if result.next_from_line is None:
+    if result.next is None:
         break
     result = client.search_syscalls(
-        uuid, search="NtCreateFile", failed_only=True, after_line=result.next_from_line
+        uuid, search="NtCreateFile", failed_only=True, after_line=result.scanned_to
     )
 
 # Raw files (the plan needs the downloadReport permission).

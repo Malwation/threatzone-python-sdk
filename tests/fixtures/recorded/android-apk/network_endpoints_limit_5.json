@@ -10,7 +10,7 @@
     80
    ],
    "protocols": [
-    "http"
+    "HTTP"
    ],
    "source": "sensor_only",
    "firstTimeshiftMs": 0,
@@ -35,9 +35,9 @@
     443
    ],
    "protocols": [
-    "dns",
-    "tls",
-    "quic"
+    "DNS",
+    "TLS",
+    "QUIC"
    ],
    "source": "sensor_only",
    "firstTimeshiftMs": 4140,
@@ -59,8 +59,8 @@
     443
    ],
    "protocols": [
-    "http",
-    "tls"
+    "HTTP",
+    "TLS"
    ],
    "source": "sensor_only",
    "firstTimeshiftMs": 2140,
@@ -81,7 +81,7 @@
     53
    ],
    "protocols": [
-    "dns"
+    "DNS"
    ],
    "source": "sensor_only",
    "firstTimeshiftMs": 4140,

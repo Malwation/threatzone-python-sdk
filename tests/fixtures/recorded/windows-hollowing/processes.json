@@ -10,8 +10,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007639.021702,
-   "exitTimestamp": 1795007714.14302,
+   "startedAt": "2026-11-18T13:13:59.021Z",
+   "exitedAt": "2026-11-18T13:15:14.143Z",
    "network": {
     "items": [],
     "count": 0
@@ -57,8 +57,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007674.654017,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T13:14:34.654Z",
+   "exitedAt": null,
    "network": {
     "items": [
      {
@@ -117,8 +117,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007719.272795,
-   "exitTimestamp": 1795007724.581144,
+   "startedAt": "2026-11-18T13:15:19.272Z",
+   "exitedAt": "2026-11-18T13:15:24.581Z",
    "network": {
     "items": [],
     "count": 0
@@ -164,8 +164,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007719.357039,
-   "exitTimestamp": 1795007724.586967,
+   "startedAt": "2026-11-18T13:15:19.357Z",
+   "exitedAt": "2026-11-18T13:15:24.586Z",
    "network": {
     "items": [],
     "count": 0
@@ -211,8 +211,8 @@
    "cwd": "redacted",
    "image": "redacted",
    "method": "NtCreateUserProcess",
-   "timestamp": 1795007720.172368,
-   "exitTimestamp": 1795007723.662039,
+   "startedAt": "2026-11-18T13:15:20.172Z",
+   "exitedAt": "2026-11-18T13:15:23.662Z",
    "network": {
     "items": [],
     "count": 0

@@ -30,11 +30,22 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `NetworkExfilRequest.tier` is now `level` (`ThreatLevel | str`), a lower-case level.
 - `NetworkExfilRequest.first_seen` is now `first_seen_at` (wire name `firstSeenAt`).
 - `NetworkThreat.severity` follows one map: Suricata priority `1` is `high`, `2` is `medium`, `3` is `low` and `4` is `info`. In 1.4.0, `2` was `low` and `3` was `info`. `ThreatSeverity` adds `medium`.
-- `DnsQuery.status` is now `rcode` (`str | None`).
-- Every network `protocol` value is lower case: `tcp`, `udp`, `dns`, `http` or `tls`. This covers `NetworkThreat.protocol` and `app_proto`, `NetworkHostFlow.protocol`, `NetworkEndpoint.protocols`, `NetworkHostSummary.protocols`, `NetworkSubmissionOnlyAlertRow.protocol` and `ProcessNetworkItem.protocol` (`TCPv4` is now `tcp` with `ip_version` 4). `ThreatProtocol`, `ThreatAppProto` and `NetworkHostFlowProtocol` change their values to match.
+- `DnsQuery.status` is now `rcode` (`DnsRcode | None`). `DnsRcode` is an open type of the 20 response codes (`NOERROR` ... `TIMEOUT`, `UNKNOWN`).
+- Every network `protocol` value is lower case. `NetworkThreat.protocol` (`ThreatProtocol`) is `tcp` or `udp`. `NetworkHostFlow.protocol` (`NetworkHostFlowProtocol`) is `tcp`, `udp`, `dns` or `http`. `NetworkSubmissionOnlyAlertRow.protocol` and `ProcessNetworkItem.protocol` are `NetworkProtocol` (`tcp`, `udp`, `dns`, `http`, `tls` or `other`; `TCPv4` is now `tcp` with `ip_version` 4). `NetworkThreat.app_proto` (`ThreatAppProto`) stays upper case: `HTTP`, `TLS` or `DNS`. `NetworkEndpoint.protocols` and `NetworkHostSummary.protocols` are `list[str]`: the sensor's protocol labels in upper case, for example `DNS`, `TLS` or `QUIC`.
+- `ProcessNetworkItem.protocol` is `None` when the sandbox did not record the protocol.
 - `NetworkEndpoint` and `NetworkHostFlow` `first_timeshift` and `last_timeshift` are now `first_timeshift_ms` and `last_timeshift_ms` (milliseconds, wire names `firstTimeshiftMs` and `lastTimeshiftMs`). `NetworkHostAlert.first_timeshift` is now `first_timeshift_ms`.
 - `DnsQuery.type` is `None` when the sensor did not record the record type. In 1.4.0 the API sent `"-"`.
 - `process_id` and `process_image` on the network rows (`DnsQuery`, `HttpRequest`, `Connection`, `NetworkThreat`) and on `NetworkExfilRequest` are now `process` (`ProcessRef`: `pid`, `pid_gen`, `name`, `image`, `cwd`).
+- `ArtifactWriter.pid` and `process_name` are now `ArtifactWriter.process` (`ProcessRef`).
+- `KillchainDroppedFileGroup.pid`, `pid_gen`, `process_name` and `executable_path`, and `KillchainMemoryDumpGroup.pid`, `process_name` and `executable_path`, are now `process` (`ProcessRef`). `executable_path` is `process.image`.
+- `BehaviourEvent.pid`, `pid_gen` and `process_name` are now `BehaviourEvent.process` (`ProcessRef`). `BehaviourProcessCount.process_id` and `process_name` are now `BehaviourProcessCount.process` (`ProcessRef`). The `get_behaviours()` filters do not change.
+- `Process.timestamp` and `exit_timestamp`, and `KillchainProcess.timestamp` and `exit_timestamp`, are now `started_at` and `exited_at` (wire names `startedAt` and `exitedAt`): UTC `datetime` values, not unix seconds.
+- `KillchainDroppedFile.timestamp` is now `dropped_at` (wire name `droppedAt`) and the memory dump `timestamp` is now `KillchainDumpFile.dumped_at` (wire name `dumpedAt`): UTC `datetime` values, not unix seconds.
+- `timeshift` (milliseconds) on `DnsQuery`, `Connection`, `NetworkThreat`, `NetworkHttpPacket` and `NetworkHttpPacketResponse` is now `timeshift_ms` (wire name `timeshiftMs`). `NetworkThreat.timeshift_ms` is `None` when the alert time is unknown. `timeshift_seconds` stays.
+- `NetworkHostFlows.flows` is now `NetworkHostFlows.items`. The page is a cursor list envelope (`CursorEnvelopeFields`): `total` is always `None`, and `page` and `page_size` are new.
+- `SyscallSearchResult.lines` is now `SyscallSearchResult.items`, and `next_from_line` is removed. The result is a cursor list envelope (`CursorEnvelopeFields`): `total` is always `None`; `next` carries `afterLine`, `page` and `pageSize` and is `None` after the last page. To get the next page, send `scanned_to` as `after_line`.
+- `HttpRequest.id` is `str | None`. A connection attempt (`answered` is `False`) has no ID.
+- `NetworkThreat.severity` is `ThreatSeverity | None`. It is `None` when the alert has no priority.
 - `FakeThreatZoneAPI.register_sample(network_threats=...)` takes the severities `high`, `medium`, `low` and `info` and the lower-case application protocols `http`, `tls` and `dns`.
 - `get_url_analysis_indicator_evidence()` keyword `job_id` is now `revision` and is sent as `revision`. When `revision` or `scored_at` is `None`, the SDK reads `UrlScoreExplanation.revision` and `scored_at` from `get_url_analysis_indicators()`.
 - `UrlScoreAggregation.high_points`, `heuristic_points` and `exempt_points` are now `high_score`, `heuristic_score` and `exempt_score` (wire names `highScore`, `heuristicScore`, `exemptScore`).
@@ -114,13 +125,19 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `IoCTypeFilter`, the closed type of the `types` parameter of `get_iocs()`.
 - `YaraRule.tag` (the rule class as the engine names it) and `YaraRule.family` (the malware family that the rule names).
 - `ExtractedConfig.config_hash`. The same configuration on two artifacts is one item with both artifact IDs.
-- `Artifact.dump_origins` (`ArtifactDumpOrigin`: `pid`, `process_name`, `offset_start`, `offset_end`, `timestamp`) on `memory_dump` artifacts, and `protection`, `region_detail`, `trigger`, `reason` and `pid_gen`. `Artifact.analysis_reason` is `AUTO_ANALYSIS_LIMIT` when the automatic analysis limit of the submission was full.
+- `Artifact.dump_origins` (`ArtifactDumpOrigin`: `process`, `offset_start`, `offset_end`, `dumped_at`) on `memory_dump` artifacts. `Artifact.analysis_reason` is `AUTO_ANALYSIS_LIMIT` when the automatic analysis limit of the submission was full.
 - `get_artifact(uuid, artifact_id)` on both clients (`GET /submissions/{uuid}/artifacts/{artifact_id}`). An unknown ID raises `NotFoundError` (`ARTIFACT_NOT_FOUND`).
 - `artifact_index(uuid, refresh=False)` on both clients: every artifact of a submission by `id`, read once and kept on the client. Use it to join the artifact IDs of YARA rules, IoCs, the kill chain and configurations.
 - `type` and `analysis_status` parameters on `get_artifacts()` and `iter_artifacts()`, sent as `type` and `analysisStatus` (comma-separated). `ArtifactTypeFilter` and `ArtifactAnalysisStatusFilter` are their closed types.
 - `FakeThreatZoneAPI` serves `GET /submissions/{uuid}/artifacts/{artifact_id}`, the YARA `level` filter and the artifact `type` and `analysisStatus` filters.
 - `NetworkThreat.priority`, the Suricata priority of the rule (`1` to `4`).
-- `ip_version` (`4` or `6`) on the network rows, `NetworkFlowPackets`, `NetworkHostFlow`, `NetworkSubmissionOnlyAlertRow` and `ProcessNetworkItem`.
+- `ip_version` (`4` or `6`) on `Connection`, `NetworkThreat`, `NetworkHostFlow`, `NetworkSubmissionOnlyAlertRow` and `ProcessNetworkItem`.
+- `KillchainMemoryRegion.protection` and `region_detail`.
+- `HttpRequest.method`, `path`, `apis` and `requests_sent`, the request facts of a connection attempt. They are `None` (`apis` empty) on captured rows.
+- `SummaryNetwork.typed_credential_count`, the number of rows of `get_typed_credentials()`.
+- `TypedCredentialChannel` (`https`, `http`, `smtp`, `ftp`, `tcp`, `udp`, `dns`) and `TypedCredentialField` (`email`, `password`), the open types of `TypedCredential.channel` and `TypedCredential.fields`.
+- `NetworkProtocol` (`tcp`, `udp`, `dns`, `http`, `tls`, `other`, or a new value), the protocol type of `ProcessNetworkItem`, `NetworkSubmissionOnlyAlertRow` and `IoCNetworkRef` (`IoCNetworkProtocol`).
+- `CursorEnvelopeFields`, the paging fields of a cursor list (`total` is always `None`). `NetworkHostFlows` and `SyscallSearchResult` use it.
 - `ProcessRef`, the process that a row points at: `pid`, `pid_gen`, `name`, `image`, `cwd`.
 - The `informative` level. `ThreatLevel` lists `unknown`, `informative`, `benign`, `suspicious` and `malicious` in priority order. `LEVEL_PRIORITY` maps each level to its sort position. `IndicatorLevels`, `SubmissionIndicatorLevels` and `SummaryIndicatorLevels` carry `informative`.
 - 19 `iter_*` methods on both clients that follow `next` and yield every row: `iter_submissions`, `iter_indicators`, `iter_iocs`, `iter_yara_rules`, `iter_extracted_configs`, `iter_artifacts`, `iter_processes`, `iter_behaviours`, `iter_syscalls`, `iter_dns_queries`, `iter_http_requests`, `iter_tcp_connections`, `iter_udp_connections`, `iter_network_threats`, `iter_network_exfil_requests`, `iter_network_endpoints`, `iter_network_host_flows`, `iter_network_configs` and `iter_typed_credentials`. On `AsyncThreatZone` they are async generators. An iterator raises `ThreatZoneError` when the server sends the same `next` twice.
@@ -193,7 +210,6 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `KillchainMemoryDump`. Read `KillchainDumpFile` for memory dumps and `KillchainDroppedFile` for dropped files.
 - `YaraRuleCategory`. Read `YaraRule.level` (`ThreatLevel | str`).
 - `NetworkThreat.severity_level` and `NetworkThreatSeverityLevel`. Read `NetworkThreat.priority`.
-- `timeshift` (milliseconds) on `DnsQuery`, `Connection`, `NetworkThreat`, `NetworkHttpPacket` and `NetworkHttpPacketResponse`. Read `timeshift_seconds`.
 - `DnsQuery.status_text` and `DnsStatus`. Read `DnsQuery.rcode`.
 - The TLS keys (`sni`, `version`, `ja3_hash`, `ja3s_hash`, `ja3_string`, `ja3s_string`) in `NetworkThreat.details`. Read `NetworkThreat.tls`.
 - `SubmissionListItem.source_url`. Read `url`.

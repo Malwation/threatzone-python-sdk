@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import NetworkProtocol
+
 IoCSourceFilter = Literal["network", "file", "host", "config", "url_analysis", "static"]
 """Evidence source for the ``source`` filter of ``get_iocs()``."""
 
@@ -141,7 +143,7 @@ IoCReasonEffect = Literal["raises", "lowers", "note"] | str
 label, ``note`` for a note with no effect on the grade."""
 
 
-IoCNetworkProtocol = Literal["dns", "http", "tcp", "udp", "tls"] | str
+IoCNetworkProtocol = NetworkProtocol
 """Protocol of the network evidence behind an IoC."""
 
 

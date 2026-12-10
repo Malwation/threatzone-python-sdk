@@ -214,6 +214,17 @@ def _next_link(request: httpx.Request, name: str, value: int | str) -> str:
     return f"{url.path}?{url.query.decode()}"
 
 
+def _syscall_search_next_link(
+    request: httpx.Request, *, after_line: int, page: int, page_size: int
+) -> str:
+    url = (
+        request.url.copy_set_param("afterLine", str(after_line))
+        .copy_set_param("page", str(page))
+        .copy_set_param("pageSize", str(page_size))
+    )
+    return f"{url.path}?{url.query.decode()}"
+
+
 def _response_body(response: httpx.Response) -> Any:
     return json.loads(response.content)
 
@@ -2352,6 +2363,7 @@ class FakeThreatZoneAPI:
             pids = self._int_list(query, "pids")
             after_line = self._int(query, "afterLine")
             page_size = self._page_size(query)
+            page = self._int(query, "page")
         except _BadQueryParam as exc:
             return self._bad_query_param(exc.param)
         text = (self._search_text(query, "query") or "").strip()
@@ -2372,7 +2384,14 @@ class FakeThreatZoneAPI:
                 failed_only=failed_only == "true",
                 apis=self._text_list(query, "apis"),
                 after_line=after_line or 0,
+                page=page or 1,
                 page_size=page_size if page_size is not None else 200,
+                next_link=lambda next_after: _syscall_search_next_link(
+                    request,
+                    after_line=next_after,
+                    page=(page or 1) + 1,
+                    page_size=page_size if page_size is not None else 200,
+                ),
             )
         )
 

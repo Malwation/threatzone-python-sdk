@@ -426,6 +426,7 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
             "tcpCount": 3,
             "udpCount": 1,
             "threatCount": len(state.network_threats),
+            "typedCredentialCount": len(build_typed_credentials(state)),
         }
     payload: dict[str, Any] = {
         **_family_fields(state),
@@ -811,15 +812,15 @@ def _artifact_item(state: SubmissionState, idx: int, artifact_id: str) -> dict[s
         "downloadLink": f"/public-api/submissions/{state.uuid}/download/artifact/{artifact_id}",
         "writer": {
             "guestPath": f"C:\\Users\\test\\AppData\\Local\\Temp\\artifact-{idx}.bin",
-            "pid": 1508,
-            "processName": "malware.exe",
+            "process": {
+                "pid": 1508,
+                "pidGen": None,
+                "name": "malware.exe",
+                "image": None,
+                "cwd": None,
+            },
         },
         "dumpOrigins": [],
-        "protection": None,
-        "regionDetail": None,
-        "trigger": None,
-        "reason": None,
-        "pidGen": None,
     }
 
 
@@ -1220,8 +1221,8 @@ def build_processes_response(state: SubmissionState) -> ProcessesResponse:
                 "cwd": "C:\\Users\\test",
                 "image": "C:\\Users\\test\\malware.exe",
                 "method": "spawn",
-                "timestamp": 1700000000.25,
-                "exitTimestamp": None,
+                "startedAt": "2023-11-14T22:13:20.250Z",
+                "exitedAt": None,
                 "network": {
                     "items": [{"ip": "192.0.2.10", "port": 443, "protocol": "tcp", "ipVersion": 4}],
                     "count": 1,
@@ -1260,6 +1261,15 @@ def build_process_tree_response(state: SubmissionState) -> ProcessTreeResponse:
     return ProcessTreeResponse.model_validate({"nodes": nodes})
 
 
+_MALWARE_PROCESS: dict[str, Any] = {
+    "pid": 1508,
+    "pidGen": 0,
+    "name": "malware.exe",
+    "image": "C:\\Users\\test\\malware.exe",
+    "cwd": None,
+}
+
+
 def build_killchain_response(state: SubmissionState) -> Killchain:
     """Build the kill chain response of a dynamic report.
 
@@ -1286,8 +1296,8 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
                     "cmd": "C:\\Users\\test\\malware.exe",
                     "method": "spawn",
                     "cwd": "C:\\Users\\test",
-                    "timestamp": 1700000000.25,
-                    "exitTimestamp": None,
+                    "startedAt": "2023-11-14T22:13:20.250Z",
+                    "exitedAt": None,
                     "events": {
                         "items": [
                             {
@@ -1308,16 +1318,13 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
             ],
             "droppedFiles": [
                 {
-                    "pid": 1508,
-                    "pidGen": 0,
-                    "processName": "malware.exe",
-                    "executablePath": "C:\\Users\\test\\malware.exe",
+                    "process": _MALWARE_PROCESS,
                     "files": [
                         {
                             "path": "C:\\Users\\test\\dropped.exe",
                             "sha256": f"{0:064x}",
                             "sizeBytes": 2048,
-                            "timestamp": 1700000001.5,
+                            "droppedAt": "2023-11-14T22:13:21.500Z",
                             "artifactId": artifact_id,
                             "analysisStatus": "analyzed" if artifact_id else "not_applicable",
                             "analysisReason": None,
@@ -1331,19 +1338,19 @@ def build_killchain_response(state: SubmissionState) -> Killchain:
             ],
             "memDumps": [
                 {
-                    "pid": 1508,
-                    "processName": "malware.exe",
-                    "executablePath": "C:\\Users\\test\\malware.exe",
+                    "process": _MALWARE_PROCESS,
                     "regions": [
                         {
                             "offsetStart": "0x400000",
                             "offsetEnd": "0x401000",
+                            "protection": "PAGE_EXECUTE_READWRITE",
+                            "regionDetail": None,
                             "dumps": [
                                 {
                                     "fileName": "1508_malware.exe_0x400000-0x401000.bin",
                                     "sha256": None,
                                     "sizeBytes": 4096,
-                                    "timestamp": 1700000002.0,
+                                    "dumpedAt": "2023-11-14T22:13:22.000Z",
                                     "artifactId": None,
                                     "analysisStatus": "not_applicable",
                                     "analysisReason": None,
@@ -1384,14 +1391,15 @@ class BehaviourFilter:
         details: dict[str, Any] = event["details"]
         timestamp = float(event["timestamp"])
         line = event["syscallLineNumber"]
-        process_name = str(event["processName"]).lower()
+        process = event["process"]
+        process_name = str(process["name"]).lower()
         checks = [
             self.event_type is None or event["type"] == self.event_type,
-            self.pid is None or event["pid"] == self.pid,
+            self.pid is None or process["pid"] == self.pid,
             self.operation is None or event["operation"] == self.operation,
-            self.process_name is None or event["processName"] == self.process_name,
+            self.process_name is None or process["name"] == self.process_name,
             self.event_ids is None or event["eventId"] in self.event_ids,
-            self.pids is None or event["pid"] in self.pids,
+            self.pids is None or process["pid"] in self.pids,
             self.parent_pids is None or event["ppid"] in self.parent_pids,
             self.types is None or event["type"] in self.types,
             self.operations is None
@@ -1414,8 +1422,8 @@ class BehaviourFilter:
 
 def _behaviour_search_text(event: dict[str, Any]) -> str:
     parts = [
-        str(event["processName"]),
-        str(event["pid"]),
+        str(event["process"]["name"]),
+        str(event["process"]["pid"]),
         str(event["ppid"]),
         str(event["operation"]),
         str(event["timestamp"]),
@@ -1427,16 +1435,18 @@ def _behaviour_search_text(event: dict[str, Any]) -> str:
 _RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 
 
+def _behaviour_process(pid: int, name: str) -> dict[str, Any]:
+    return {"pid": pid, "pidGen": 0, "name": name, "image": None, "cwd": None}
+
+
 def _behaviour_events(state: SubmissionState) -> list[dict[str, Any]]:
     if not state.has_dynamic_report:
         return []
     return [
         {
             "type": "file",
-            "pid": 1508,
+            "process": _behaviour_process(1508, "malware.exe"),
             "ppid": 1,
-            "pidGen": 0,
-            "processName": "malware.exe",
             "operation": "write",
             "eventId": 1,
             "eventCount": 1,
@@ -1447,10 +1457,8 @@ def _behaviour_events(state: SubmissionState) -> list[dict[str, Any]]:
         },
         {
             "type": "registry",
-            "pid": 2044,
+            "process": _behaviour_process(2044, "cmd.exe"),
             "ppid": 1508,
-            "pidGen": 0,
-            "processName": "cmd.exe",
             "operation": "RegSetValue",
             "eventId": 2,
             "eventCount": 1,
@@ -1497,10 +1505,9 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
     by_process: dict[int, dict[str, Any]] = {}
     for event in events:
         row = by_process.setdefault(
-            event["pid"],
+            event["process"]["pid"],
             {
-                "processId": event["pid"],
-                "processName": event["processName"],
+                "process": event["process"],
                 "count": 0,
                 "firstTimestamp": float(event["timestamp"]),
                 "lastTimestamp": float(event["timestamp"]),
@@ -1521,6 +1528,14 @@ def build_behaviour_summary(state: SubmissionState) -> BehaviourSummary:
     )
 
 
+def _behaviour_facet_value(event: dict[str, Any], facet_field: str) -> object:
+    if facet_field == "function":
+        return event["details"].get("function")
+    if facet_field == "processName":
+        return event["process"]["name"]
+    return event.get(facet_field)
+
+
 def build_behaviour_facets(
     state: SubmissionState,
     *,
@@ -1533,11 +1548,7 @@ def build_behaviour_facets(
     events = [event for event in _behaviour_events(state) if behaviour_filter.matches(event)]
     values: list[str] = []
     for event in events:
-        value = (
-            event["details"].get("function")
-            if facet_field == "function"
-            else event.get(facet_field)
-        )
+        value = _behaviour_facet_value(event, facet_field)
         if isinstance(value, str) and (contains is None or contains.lower() in value.lower()):
             values.append(value)
     counts = _value_counts(values)[: first if first is not None else 200]
@@ -1609,8 +1620,20 @@ def build_syscalls_response(
 
 
 def build_raw_behaviour_file(state: SubmissionState) -> bytes:
-    """Build the raw ``behaviour.json`` file of the fake run."""
-    return json.dumps(_behaviour_events(state)).encode("utf-8")
+    """Build the raw ``behaviour.json`` file of the fake run. The raw file keeps the flat
+    ``pid``, ``pidGen`` and ``processName`` keys of the stored events."""
+    stored = [
+        {
+            "type": event["type"],
+            "pid": event["process"]["pid"],
+            "ppid": event["ppid"],
+            "pidGen": event["process"]["pidGen"],
+            "processName": event["process"]["name"],
+            **{k: v for k, v in event.items() if k not in {"type", "process", "ppid"}},
+        }
+        for event in _behaviour_events(state)
+    ]
+    return json.dumps(stored).encode("utf-8")
 
 
 def build_raw_syscall_log(state: SubmissionState) -> bytes:
@@ -1656,9 +1679,12 @@ def build_syscall_search_result(
     failed_only: bool,
     apis: list[str] | None,
     after_line: int,
+    page: int,
     page_size: int,
+    next_link: Callable[[int], str],
 ) -> SyscallSearchResult:
-    """Build one page of syscall search hits. The fake never reaches a scan page_size."""
+    """Build one page of syscall search hits. The fake never reaches a scan limit.
+    ``next_link`` makes the ``next`` link from the ``afterLine`` of the next page."""
     lines = _syscall_lines(state)
     total = len(lines)
     hits: list[dict[str, Any]] = []
@@ -1673,13 +1699,17 @@ def build_syscall_search_result(
     done = last_line >= total
     return SyscallSearchResult.model_validate(
         {
-            "lines": hits,
-            "nextFromLine": None if done else max(last_line, after_line),
             "scannedTo": last_line,
             "totalCount": total,
             "done": done,
             "truncated": False,
             "busy": False,
+            "retryAfterSeconds": None,
+            "items": hits,
+            "total": None,
+            "page": page,
+            "pageSize": page_size,
+            "next": None if done else next_link(max(last_line, after_line)),
         }
     )
 
@@ -1728,6 +1758,7 @@ def build_dns_queries(state: SubmissionState) -> list[DnsQuery]:
             "rcode": "NOERROR",
             "records": ["192.0.2.10"],
             "answered": True,
+            "timeshiftMs": 500,
             "timeshiftSeconds": 0.5,
         },
         {
@@ -1737,6 +1768,7 @@ def build_dns_queries(state: SubmissionState) -> list[DnsQuery]:
             "rcode": "NOERROR",
             "records": ["198.51.100.1"],
             "answered": True,
+            "timeshiftMs": 1000,
             "timeshiftSeconds": 1.0,
         },
     ]
@@ -1754,8 +1786,11 @@ def build_http_requests(state: SubmissionState) -> list[HttpRequest]:
             "ip": "192.0.2.10",
             "port": 443,
             "country": "US",
-            "ipVersion": 4,
             "answered": True,
+            "method": None,
+            "path": None,
+            "apis": [],
+            "requestsSent": None,
         }
     ]
     return [HttpRequest.model_validate(item) for item in items]
@@ -1829,6 +1864,7 @@ def _build_connection_payload(proto: str, identifier: str, ip: str, port: int) -
         "packetsTotal": 30,
         "packetsOmitted": 0,
         "connectOutcome": "established",
+        "timeshiftMs": 500,
         "timeshiftSeconds": 0.5,
     }
 
@@ -1866,7 +1902,7 @@ _THREAT_PRIORITIES: dict[str, int] = {"high": 1, "medium": 2, "low": 3, "info": 
 
 def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
     severity: ThreatSeverity = seed.severity
-    app_proto: ThreatAppProto = seed.app_proto
+    app_proto: ThreatAppProto = seed.app_proto.upper()
     return {
         "signature": seed.signature,
         "description": seed.signature,
@@ -1879,10 +1915,11 @@ def _network_threat_payload(seed: NetworkThreatSeed) -> dict[str, Any]:
         "sourcePort": 49712,
         "destinationIp": _C2_IP,
         "destinationPort": 443,
+        "timeshiftMs": 500,
         "timeshiftSeconds": 0.5,
         "details": {"sid": 1},
         "tls": None,
-        "capture": "decrypted_https" if app_proto == "tls" else None,
+        "capture": "decrypted_https" if seed.app_proto == "tls" else None,
     }
 
 
@@ -1943,6 +1980,7 @@ def build_http_request_packets(
         return None
     pairs: list[dict[str, Any]] = [
         {
+            "timeshiftMs": 750,
             "timeshiftSeconds": 0.75,
             "url": f"http://{_C2_HOST}/gate.php",
             "method": "POST",
@@ -1952,6 +1990,7 @@ def build_http_request_packets(
             "headers": {"Host": _C2_HOST, "Content-Type": "text/plain"},
             "body": _packet_data(b"bot=fake&token=FAKE-TOKEN-FOR-TESTS"),
             "response": {
+                "timeshiftMs": 900,
                 "timeshiftSeconds": 0.9,
                 "destinationIp": _LOCAL_IP,
                 "destinationPort": 49712,
@@ -1977,7 +2016,6 @@ def build_connection_packets(
     return NetworkFlowPackets.model_validate(
         {
             "protocol": protocol,
-            "ipVersion": row.ip_version,
             "sourceIp": row.source_ip,
             "sourcePort": row.source_port,
             "destinationIp": row.destination_ip,
@@ -2056,7 +2094,7 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
             _C2_HOST,
             ips=[_C2_IP],
             ports=[443],
-            protocols=["dns", "http", "tcp"],
+            protocols=["DNS", "HTTP", "TCP"],
             timeshift=500,
             request_count=3,
             alert_count=len(severities),
@@ -2067,7 +2105,7 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
             "benign.example.com",
             ips=["198.51.100.1"],
             ports=[],
-            protocols=["dns"],
+            protocols=["DNS"],
             timeshift=1000,
             group="shared",
         ),
@@ -2079,7 +2117,7 @@ def _endpoint_rows(state: SubmissionState) -> list[dict[str, Any]]:
                     connection.destination_ip,
                     ips=[connection.destination_ip],
                     ports=[connection.destination_port],
-                    protocols=[connection.protocol],
+                    protocols=[connection.protocol.upper()],
                     timeshift=round((connection.timeshift_seconds or 0.0) * 1000),
                 )
             )
@@ -2183,7 +2221,7 @@ def _host_flow_payloads(state: SubmissionState, host: str) -> list[dict[str, Any
     endpoint = next((row for row in _endpoint_rows(state) if row["key"] == key), None)
     if endpoint is None:
         return []
-    protocol = endpoint["protocols"][0]
+    protocol = endpoint["protocols"][0].lower()
     is_flow = protocol in ("tcp", "udp")
     return [
         {
@@ -2241,11 +2279,14 @@ def build_network_host_flows(
         totals[total_keys[flow["protocol"]]] += flow["count"]
     return NetworkHostFlows.model_validate(
         {
-            "flows": page,
             "totals": totals,
             "alerts": _host_alert_payloads(state, host),
-            "next": next_link(encode_host_flow_cursor(end)) if end < len(flows) else None,
             "truncated": False,
+            "items": page,
+            "total": None,
+            "page": offset // first + 1,
+            "pageSize": first,
+            "next": next_link(encode_host_flow_cursor(end)) if end < len(flows) else None,
         }
     )
 

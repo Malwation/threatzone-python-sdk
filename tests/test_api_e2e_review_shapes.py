@@ -157,7 +157,7 @@ class TestNetworkRowFields:
                 "host": "c2.example.com",
                 "ips": ["203.0.113.9"],
                 "ports": [4212],
-                "protocols": ["dns", "tcp"],
+                "protocols": ["DNS", "TCP"],
                 "source": "sample",
                 "firstTimeshiftMs": 16600,
                 "lastTimeshiftMs": 37770,
@@ -526,7 +526,7 @@ class TestRegressionShapes:
         event = BehaviourEvent.model_validate(
             {
                 "type": "process",
-                "pid": 576,
+                "process": {"pid": 576, "pidGen": None, "name": None, "image": None, "cwd": None},
                 "ppid": 4,
                 "operation": "create",
                 "eventId": 1,
@@ -555,14 +555,17 @@ class TestRegressionShapes:
     def test_syscall_search_busy_retry_after_seconds(self) -> None:
         result = SyscallSearchResult.model_validate(
             {
-                "lines": [],
-                "nextFromLine": 0,
                 "scannedTo": 0,
                 "totalCount": None,
                 "done": False,
                 "truncated": False,
                 "busy": True,
                 "retryAfterSeconds": 5,
+                "items": [],
+                "total": None,
+                "page": 1,
+                "pageSize": 200,
+                "next": "/public-api/submissions/sub-789/syscalls/search?search=NtCreateFile&afterLine=0&page=1&pageSize=200",
             }
         )
         assert result.retry_after_seconds == 5

@@ -36,15 +36,25 @@
  ],
  "byProcess": [
   {
-   "processId": 6415,
-   "processName": "redacted",
+   "process": {
+    "pid": 6415,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 89,
    "firstTimestamp": 1795014746.013,
    "lastTimestamp": 1795014757.113
   },
   {
-   "processId": 470,
-   "processName": "",
+   "process": {
+    "pid": 470,
+    "pidGen": null,
+    "name": "",
+    "image": null,
+    "cwd": null
+   },
    "count": 1,
    "firstTimestamp": 1795014745,
    "lastTimestamp": 1795014745

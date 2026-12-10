@@ -11,9 +11,9 @@
     443
    ],
    "protocols": [
-    "dns",
-    "http",
-    "tls"
+    "DNS",
+    "HTTP",
+    "TLS"
    ],
    "source": "sample",
    "firstTimeshiftMs": 0,
@@ -38,9 +38,9 @@
     443
    ],
    "protocols": [
-    "dns",
-    "http",
-    "tls"
+    "DNS",
+    "HTTP",
+    "TLS"
    ],
    "source": "sample",
    "firstTimeshiftMs": 0,
@@ -66,9 +66,9 @@
     53
    ],
    "protocols": [
-    "dns",
-    "tls",
-    "quic"
+    "DNS",
+    "TLS",
+    "QUIC"
    ],
    "source": "sample",
    "firstTimeshiftMs": 0,
@@ -93,8 +93,8 @@
     443
    ],
    "protocols": [
-    "dns",
-    "tls"
+    "DNS",
+    "TLS"
    ],
    "source": "sample",
    "firstTimeshiftMs": 0,
@@ -118,8 +118,8 @@
     443
    ],
    "protocols": [
-    "tls",
-    "quic"
+    "TLS",
+    "QUIC"
    ],
    "source": "sample",
    "firstTimeshiftMs": 11210,

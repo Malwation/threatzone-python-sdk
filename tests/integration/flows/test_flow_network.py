@@ -92,7 +92,7 @@ def test_unknown_host_returns_an_empty_page(
 ) -> None:
     uuid = _submit(fake_api, sync_client)
     page = sync_client.get_network_host_flows(uuid, "fe80::1%eth0")
-    assert page.flows == []
+    assert page.items == []
     assert page.next is None
 
 

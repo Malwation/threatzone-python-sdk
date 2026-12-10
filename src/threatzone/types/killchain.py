@@ -5,11 +5,12 @@ Mirrors the `killchain.response.dto.ts` DTO in the Threat.Zone Public API.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .processes import ProcessEvents, ProcessMethod, ProcessNetwork, ProcessOrigin
+from .processes import ProcessEvents, ProcessMethod, ProcessNetwork, ProcessOrigin, ProcessRef
 
 KillchainAnalysisStatus = (
     Literal["not_analyzed", "analyzing", "analyzed", "failed", "skipped", "not_applicable"] | str
@@ -52,12 +53,11 @@ class KillchainProcess(BaseModel):
     cwd: str | None = None
     """Working directory at process start. The same value as ``Process.cwd``. ``None`` when the
     sandbox did not capture it."""
-    timestamp: float | None = None
-    """Process start time in unix seconds. The value can have a fraction. ``None`` when the
-    sandbox did not record it."""
-    exit_timestamp: float | None = Field(default=None, alias="exitTimestamp")
-    """Process exit time in unix seconds. ``None`` when the process did not exit during the
-    analysis or the sandbox did not record it."""
+    started_at: datetime | None = Field(default=None, alias="startedAt")
+    """Process start time (UTC). ``None`` when the sandbox did not record it."""
+    exited_at: datetime | None = Field(default=None, alias="exitedAt")
+    """Process exit time (UTC). ``None`` when the process did not exit during the analysis or
+    the sandbox did not record it."""
     events: ProcessEvents
     network: ProcessNetwork
 
@@ -74,8 +74,8 @@ class KillchainDumpFile(BaseModel):
     sha256: str | None = None
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """File size in bytes."""
-    timestamp: float | None = None
-    """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
+    dumped_at: datetime | None = Field(default=None, alias="dumpedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
     """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
     stored artifact of the current analysis exists for this dump."""
@@ -96,8 +96,8 @@ class KillchainDroppedFile(BaseModel):
     sha256: str | None = None
     size_bytes: int | None = Field(default=None, alias="sizeBytes")
     """Size of the stored file in bytes."""
-    timestamp: float | None = None
-    """Capture time in unix seconds. ``None`` when the sandbox did not record it."""
+    dropped_at: datetime | None = Field(default=None, alias="droppedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
     artifact_id: str | None = Field(default=None, alias="artifactId")
     """ID of the stored artifact. Download it with ``download_artifact()``. ``None`` when no
     stored artifact of the current analysis exists for this file."""
@@ -123,10 +123,8 @@ class KillchainDroppedFileGroup(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    pid: int
-    pid_gen: int | None = Field(default=None, alias="pidGen")
-    process_name: str = Field(alias="processName")
-    executable_path: str = Field(alias="executablePath")
+    process: ProcessRef
+    """The process that wrote the files."""
     files: list[KillchainDroppedFile]
 
 
@@ -139,6 +137,11 @@ class KillchainMemoryRegion(BaseModel):
     """Start address of the region (hex)."""
     offset_end: str = Field(alias="offsetEnd")
     """End address of the region (hex)."""
+    protection: str | None = None
+    """Memory protection of the region. ``None`` when the sandbox did not record it."""
+    region_detail: str | None = Field(default=None, alias="regionDetail")
+    """Detail of the region as the sandbox reports it. ``None`` when the sandbox did not record
+    it."""
     dumps: list[KillchainDumpFile]
 
 
@@ -147,9 +150,8 @@ class KillchainMemoryDumpGroup(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    pid: int
-    process_name: str = Field(alias="processName")
-    executable_path: str = Field(alias="executablePath")
+    process: ProcessRef
+    """The process that the memory came from."""
     regions: list[KillchainMemoryRegion]
 
 

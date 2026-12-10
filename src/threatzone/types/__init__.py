@@ -62,6 +62,7 @@ from .behaviours import (
 from .cdr import CdrAction, CdrResponse, CdrSanitizedFileInfo, CdrSanitizedFileInfoDetail
 from .common import (
     LEVEL_PRIORITY,
+    CursorEnvelopeFields,
     DeclineReason,
     DeclineReasonCode,
     FileEntrypoint,
@@ -75,6 +76,7 @@ from .common import (
     Message,
     MetafieldEntry,
     MetafieldMap,
+    NetworkProtocol,
     OperatingSystemPlatform,
     ReportOperatingSystem,
     ReportRegion,
@@ -225,6 +227,7 @@ from .network import (
     ConnectionProtocol,
     ConnectOutcome,
     DnsQuery,
+    DnsRcode,
     DnsRecordType,
     HttpRequest,
     NetworkAttribution,
@@ -272,6 +275,8 @@ from .network import (
     ThreatProtocol,
     ThreatSeverity,
     TypedCredential,
+    TypedCredentialChannel,
+    TypedCredentialField,
 )
 from .network_configs import NetworkConfigListItem, NetworkConfigListResponse
 from .processes import (
@@ -502,6 +507,8 @@ __all__ = [
     "Tag",
     "ListEnvelope",
     "ListEnvelopeFields",
+    "CursorEnvelopeFields",
+    "NetworkProtocol",
     "MetafieldEntry",
     "MetafieldMap",
     "TagAuthor",
@@ -740,6 +747,9 @@ __all__ = [
     "NetworkSubmissionOnlyAlerts",
     "NetworkSummary",
     "TypedCredential",
+    "DnsRcode",
+    "TypedCredentialChannel",
+    "TypedCredentialField",
     "NetworkThreat",
     "NetworkThreatCapture",
     "NetworkThreatTls",

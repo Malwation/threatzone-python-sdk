@@ -2,10 +2,14 @@
  "items": [
   {
    "type": "process",
-   "pid": 470,
+   "process": {
+    "pid": 470,
+    "pidGen": 0,
+    "name": "",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 0,
-   "pidGen": 0,
-   "processName": "",
    "operation": "spawn",
    "eventId": 0,
    "eventCount": 1,
@@ -26,10 +30,14 @@
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 1,
    "eventCount": 1,
@@ -48,10 +56,14 @@
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 2,
    "eventCount": 1,
@@ -70,10 +82,14 @@
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3,
    "eventCount": 1,
@@ -92,10 +108,14 @@
   },
   {
    "type": "process",
-   "pid": 6415,
+   "process": {
+    "pid": 6415,
+    "pidGen": 1,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 470,
-   "pidGen": 1,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 4,
    "eventCount": 1,

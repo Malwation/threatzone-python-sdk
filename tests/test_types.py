@@ -984,11 +984,11 @@ class TestNetworkTypes:
         h = HttpRequest.model_validate(no_country)
         assert h.country is None
 
-    def test_http_request_does_not_have_method_field(
+    def test_http_request_attempt_fields_default_to_empty(
         self, sample_http_request: dict[str, Any]
     ) -> None:
         h = HttpRequest.model_validate(sample_http_request)
-        assert not hasattr(h, "method")
+        assert (h.method, h.path, h.apis, h.requests_sent) == (None, None, [], None)
         assert not hasattr(h, "url")
 
     def test_connection_packets(self) -> None:
@@ -1018,7 +1018,7 @@ class TestNetworkTypes:
     def test_network_threat(self, sample_network_threat: dict[str, Any]) -> None:
         t = NetworkThreat.model_validate(sample_network_threat)
         assert t.signature == "ET MALWARE Trojan Communication"
-        assert (t.protocol, t.app_proto) == ("tcp", "tls")
+        assert (t.protocol, t.app_proto) == ("tcp", "TLS")
         assert t.destination_port == 443
         assert t.tls is not None
         assert t.tls.ja3_hash == "abc123"
@@ -1073,7 +1073,7 @@ class TestNetworkRowSourceTypes:
             assert row.attribution is None
             assert row.attribution_reason is None
             assert row.process is None
-            assert row.ip_version is None
+        assert rows[2].ip_version is None and rows[3].ip_version is None
         assert rows[0].rcode == "NOERROR"
         assert rows[2].destination_port == 443
 
@@ -1148,11 +1148,11 @@ class TestKillchainTypes:
         assert (process.pid, process.pid_gen) == (1508, 4)
         assert process.name == "payload.exe"
         assert process.cwd == "C:\\Users\\Public"
-        assert process.exit_timestamp == 1790376284.1
+        assert process.exited_at == datetime(2026, 9, 25, 22, 44, 44, 100000, tzinfo=timezone.utc)
         assert process.events.count == 87
         assert process.network.items[0].port == 443
         group = kc.dropped_files[0]
-        assert group.executable_path == "C:\\Users\\analyst\\Desktop\\payload.exe"
+        assert group.process.image == "C:\\Users\\analyst\\Desktop\\payload.exe"
         dropped = group.files[0]
         assert isinstance(dropped, KillchainDroppedFile)
         assert dropped.artifact_id == "65f0aa000000000000000001"
@@ -1174,10 +1174,10 @@ class TestKillchainTypes:
         process = kc.created_processes[0]
         assert process.pid_gen is None
         assert process.origin is None
-        assert process.timestamp is None
+        assert process.started_at is None
         assert process.cwd is None
         group = kc.dropped_files[0]
-        assert group.pid_gen is None
+        assert group.process.pid_gen is None
         dropped = group.files[0]
         assert dropped.artifact_id is None
         assert dropped.analysis_status == "not_applicable"
@@ -1227,7 +1227,7 @@ class TestKillchainTypes:
 class TestBehaviourTypes:
     def test_behaviour_event(self, sample_behaviour_event: dict[str, Any]) -> None:
         e = BehaviourEvent.model_validate(sample_behaviour_event)
-        assert e.process_name == "evil.exe"
+        assert e.process.name == "evil.exe"
         assert e.event_id == 42
         assert e.event_count == 1
         assert e.syscall_line_number == 100
@@ -1244,7 +1244,7 @@ class TestBehaviourTypes:
     def test_behaviour_event_round_trip(self, sample_behaviour_event: dict[str, Any]) -> None:
         first = BehaviourEvent.model_validate(sample_behaviour_event)
         dumped = first.model_dump(by_alias=True)
-        assert "processName" in dumped
+        assert dumped["process"]["name"] == "evil.exe"
         assert "eventId" in dumped
         second = BehaviourEvent.model_validate(dumped)
         assert second.event_id == 42
@@ -2741,8 +2741,8 @@ class TestProcessIdentityFields:
         assert p.origin is None
         assert p.image is None
         assert p.method is None
-        assert p.timestamp is None
-        assert p.exit_timestamp is None
+        assert p.started_at is None
+        assert p.exited_at is None
 
     def test_process_reads_the_identity_fields(
         self, sample_windows_v2_process: dict[str, Any]
@@ -2752,21 +2752,21 @@ class TestProcessIdentityFields:
         assert p.origin == "sample"
         assert p.image == "C:\\Users\\victim\\evil.exe"
         assert p.method == "NtCreateUserProcess"
-        assert p.timestamp == 1790376279.55
-        assert p.exit_timestamp == 1790376284.1
+        assert p.started_at == datetime(2026, 9, 25, 22, 44, 39, 550000, tzinfo=timezone.utc)
+        assert p.exited_at == datetime(2026, 9, 25, 22, 44, 44, 100000, tzinfo=timezone.utc)
         dumped = p.model_dump(by_alias=True)
         assert dumped["pidGen"] == 4
-        assert dumped["exitTimestamp"] == 1790376284.1
+        assert dumped["exitedAt"] == p.exited_at
 
     def test_process_accepts_null_identity_fields(
         self, sample_windows_v2_process: dict[str, Any]
     ) -> None:
         p = Process.model_validate(
-            {**sample_windows_v2_process, "pidGen": None, "origin": None, "exitTimestamp": None}
+            {**sample_windows_v2_process, "pidGen": None, "origin": None, "exitedAt": None}
         )
         assert p.pid_gen is None
         assert p.origin is None
-        assert p.exit_timestamp is None
+        assert p.exited_at is None
 
     def test_process_keeps_an_unknown_origin(
         self, sample_windows_v2_process: dict[str, Any]
@@ -2806,7 +2806,7 @@ class TestBehaviourIndexTypes:
         self, sample_behaviour_event: dict[str, Any]
     ) -> None:
         e = BehaviourEvent.model_validate(sample_behaviour_event)
-        assert e.pid_gen is None
+        assert e.process.pid_gen is None
         assert e.subject is None
 
     def test_old_behaviours_response_has_no_index_fields(
@@ -2823,7 +2823,7 @@ class TestBehaviourIndexTypes:
         assert resp.sorted_by == "time"
         assert resp.many_processes_match is False
         event = resp.items[0]
-        assert event.pid_gen == 0
+        assert event.process.pid_gen == 0
         assert event.subject == "C:\\evil.dll"
 
     def test_behaviours_response_keeps_an_unknown_page_order(
@@ -2841,8 +2841,8 @@ class TestBehaviourIndexTypes:
         assert summary.by_type[0].value == "registry"
         assert summary.by_operation[0].count == 42
         process = summary.by_process[0]
-        assert process.process_id == 1508
-        assert process.process_name == "payload.exe"
+        assert process.process.pid == 1508
+        assert process.process.name == "payload.exe"
         assert process.last_timestamp is None
         assert summary.exits[0].event_id == 2048
         assert summary.exits[0].status is None
@@ -2887,9 +2887,10 @@ class TestSyscallSearchTypes:
 
     def test_syscall_search_result(self, sample_syscall_search_response: dict[str, Any]) -> None:
         result = SyscallSearchResult.model_validate(sample_syscall_search_response)
-        assert result.lines[0].line == 3000
-        assert result.lines[0].raw.startswith("ntdll!NtCreateFile")
-        assert result.next_from_line == 3000
+        assert result.items[0].line == 3000
+        assert result.items[0].raw.startswith("ntdll!NtCreateFile")
+        assert (result.total, result.page, result.page_size) == (None, 1, 200)
+        assert result.next is not None and "afterLine=3000" in result.next
         assert result.scanned_to == 3000
         assert result.total_count == 1500000
         assert result.done is False
@@ -2899,13 +2900,17 @@ class TestSyscallSearchTypes:
     def test_busy_syscall_search_result(self) -> None:
         result = SyscallSearchResult.model_validate(
             {
-                "lines": [],
-                "nextFromLine": 0,
                 "scannedTo": 0,
                 "totalCount": None,
                 "done": False,
                 "truncated": True,
                 "busy": True,
+                "retryAfterSeconds": 5,
+                "items": [],
+                "total": None,
+                "page": 1,
+                "pageSize": 200,
+                "next": "/public-api/submissions/sub-789/syscalls/search?search=x&afterLine=0&page=1&pageSize=200",
             }
         )
         assert result.busy is True
@@ -3140,7 +3145,8 @@ class TestNetworkEndpointTypes:
 
     def test_host_flows(self, sample_network_host_flows: dict[str, Any]) -> None:
         page = NetworkHostFlows.model_validate(sample_network_host_flows)
-        [flow] = page.flows
+        assert (page.total, page.page, page.page_size) == (None, 1, 1)
+        [flow] = page.items
         assert flow.protocol == "http"
         assert (flow.first_timeshift_ms, flow.last_timeshift_ms) == (3.21, 9.5)
         assert flow.remote_ip == "192.0.2.10"
@@ -3171,16 +3177,16 @@ class TestNetworkEndpointTypes:
     def test_host_flows_keep_an_unknown_protocol_and_null_severity(
         self, sample_network_host_flows: dict[str, Any]
     ) -> None:
-        [flow] = sample_network_host_flows["flows"]
+        [flow] = sample_network_host_flows["items"]
         [alert] = sample_network_host_flows["alerts"]
         payload = {
             **sample_network_host_flows,
-            "flows": [{**flow, "protocol": "QUIC"}],
+            "items": [{**flow, "protocol": "QUIC"}],
             "alerts": [{**alert, "severity": None, "firstTimeshiftMs": None}],
             "next": None,
         }
         page = NetworkHostFlows.model_validate(payload)
-        assert page.flows[0].protocol == "QUIC"
+        assert page.items[0].protocol == "QUIC"
         assert page.alerts[0].severity is None
         assert page.next is None
 
@@ -3767,11 +3773,20 @@ class TestPublicApi395Fields:
         artifact = Artifact.model_validate(
             {
                 **sample_artifact,
-                "writer": {"guestPath": "C:\\\\x.exe", "pid": 3940, "processName": "setup.exe"},
+                "writer": {
+                    "guestPath": "C:\\\\x.exe",
+                    "process": {
+                        "pid": 3940,
+                        "pidGen": None,
+                        "name": "setup.exe",
+                        "image": None,
+                        "cwd": None,
+                    },
+                },
             }
         )
         assert artifact.writer is not None
-        assert artifact.writer.process_name == "setup.exe"
+        assert artifact.writer.process.name == "setup.exe"
 
     def test_compact_indicator_without_the_full_fields(self) -> None:
         row = CompactIndicator.model_validate(
@@ -3808,7 +3823,7 @@ class TestPublicApi395Fields:
                 "summary": {
                     "hostCount": 12,
                     "ratedCount": 2,
-                    "protocols": ["dns", "tls"],
+                    "protocols": ["DNS", "TLS"],
                     "sharedCount": 5,
                     "backgroundCount": 9,
                     "backgroundWithAlerts": 1,

@@ -513,35 +513,29 @@ class TestYaraConfigsArtifacts:
                 "analysisReason": "AUTO_ANALYSIS_LIMIT",
                 "dumpOrigins": [
                     {
-                        "pid": 1912,
-                        "processName": "wannaCry.exe",
+                        "process": {
+                            "pid": 1912,
+                            "pidGen": 1,
+                            "name": "wannaCry.exe",
+                            "image": None,
+                            "cwd": None,
+                        },
                         "offsetStart": "0x7548e000",
                         "offsetEnd": "0x7548f000",
-                        "timestamp": 1700000002.0,
+                        "dumpedAt": "2023-11-14T22:13:22.000Z",
                     }
                 ],
-                "protection": "PAGE_EXECUTE_READWRITE",
-                "regionDetail": "private",
-                "trigger": "periodic",
-                "reason": "rwx_region",
-                "pidGen": 1,
             }
         )
         origin = artifact.dump_origins[0]
-        assert (origin.pid, origin.process_name, origin.offset_start) == (
+        assert (origin.process.pid, origin.process.name, origin.offset_start) == (
             1912,
             "wannaCry.exe",
             "0x7548e000",
         )
-        assert artifact.protection == "PAGE_EXECUTE_READWRITE"
-        assert (artifact.region_detail, artifact.trigger, artifact.reason, artifact.pid_gen) == (
-            "private",
-            "periodic",
-            "rwx_region",
-            1,
-        )
+        assert origin.dumped_at == datetime(2023, 11, 14, 22, 13, 22, tzinfo=timezone.utc)
         plain = Artifact.model_validate(artifact_payload())
-        assert plain.dump_origins == [] and plain.protection is None and plain.pid_gen is None
+        assert plain.dump_origins == []
 
     def test_artifact_filters_are_sent(
         self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
@@ -727,7 +721,7 @@ class TestNetwork:
         labels = {1: "high", 2: "medium", 3: "low", 4: "info"}
         for threat in threats:
             assert threat.priority is not None and threat.severity == labels[threat.priority]
-            assert threat.protocol == "tcp" and threat.app_proto in {"http", "tls", "dns"}
+            assert threat.protocol == "tcp" and threat.app_proto in {"HTTP", "TLS", "DNS"}
             assert threat.ip_version == 4
 
     def test_fake_rows_use_the_new_names(
@@ -739,9 +733,9 @@ class TestNetwork:
         [tcp, *_] = sync_client.get_tcp_connections(uuid).items
         assert tcp.protocol == "tcp" and tcp.ip_version == 4
         endpoints = sync_client.get_network_endpoints(uuid).items
-        assert all(p == p.lower() for e in endpoints for p in e.protocols)
+        assert all(p == p.upper() for e in endpoints for p in e.protocols)
         assert all(e.first_timeshift_ms is not None for e in endpoints)
-        flows = sync_client.get_network_host_flows(uuid, endpoints[0].key).flows
+        flows = sync_client.get_network_host_flows(uuid, endpoints[0].key).items
         assert flows and all(flow.protocol == flow.protocol.lower() for flow in flows)
         [process, *_] = sync_client.get_processes(uuid).items
         assert all(item.protocol == "tcp" for item in process.network.items)

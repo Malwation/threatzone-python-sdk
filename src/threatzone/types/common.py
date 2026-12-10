@@ -28,6 +28,9 @@ LEVEL_PRIORITY: Mapping[str, int] = {
 }
 """Sort position of each level, from lowest to highest. A level that is not in the map is
 unknown to this SDK version."""
+NetworkProtocol = Literal["tcp", "udp", "dns", "http", "tls", "other"] | str
+"""Network protocol of a row, in lower case. ``other`` is a protocol outside the five named
+ones. A newer server can send another value."""
 OperatingSystemPlatform = Literal["windows", "linux", "android", "macos"] | str
 TagOrigin = (
     Literal[
@@ -125,6 +128,22 @@ class ListEnvelopeFields(BaseModel):
     """Rows that match the request on all pages."""
     page: int
     """1-based page number."""
+    page_size: int = Field(alias="pageSize")
+    """Page size of the request."""
+    next: str | None
+    """Path and query of the next page, or ``None`` on the last page."""
+
+
+class CursorEnvelopeFields(BaseModel):
+    """Paging fields of a list that follows a cursor: ``{items, total, page, pageSize, next}``
+    with ``total`` always ``None``. Follow ``next`` to read the next page."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    total: int | None = None
+    """``None``: the server does not count the rows of a cursor list."""
+    page: int
+    """1-based page number along the chain of ``next`` links."""
     page_size: int = Field(alias="pageSize")
     """Page size of the request."""
     next: str | None

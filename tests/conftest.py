@@ -903,7 +903,7 @@ def sample_network_threat() -> dict[str, Any]:
         "description": "Suricata alert",
         "severity": "high",
         "protocol": "tcp",
-        "appProto": "tls",
+        "appProto": "TLS",
         "destinationIp": "1.2.3.4",
         "destinationPort": 443,
         "timeshiftSeconds": 2.5,
@@ -1070,7 +1070,7 @@ def sample_network_endpoints() -> dict[str, Any]:
                 "host": "malware-c2.example.com",
                 "ips": ["192.0.2.10"],
                 "ports": [443],
-                "protocols": ["dns", "tls"],
+                "protocols": ["DNS", "TLS"],
                 "source": "sample",
                 "firstTimeshiftMs": 1.25,
                 "lastTimeshiftMs": 12.5,
@@ -1091,7 +1091,17 @@ def sample_network_endpoints() -> dict[str, Any]:
 @pytest.fixture
 def sample_network_host_flows() -> dict[str, Any]:
     return {
-        "flows": [
+        "totals": {"dnsQueries": 2, "httpRequests": 3, "tcpFlows": 2, "udpFlows": 0},
+        "alerts": [
+            {
+                "signature": "ET MALWARE Test beacon",
+                "severity": 1,
+                "count": 3,
+                "firstTimeshiftMs": 2.5,
+            }
+        ],
+        "truncated": False,
+        "items": [
             {
                 "protocol": "http",
                 "remoteIp": "192.0.2.10",
@@ -1107,17 +1117,10 @@ def sample_network_host_flows() -> dict[str, Any]:
                 "samplePaths": ["http://malware-c2.example.com/gate.php"],
             }
         ],
-        "totals": {"dnsQueries": 2, "httpRequests": 3, "tcpFlows": 2, "udpFlows": 0},
-        "alerts": [
-            {
-                "signature": "ET MALWARE Test beacon",
-                "severity": 1,
-                "count": 3,
-                "firstTimeshiftMs": 2.5,
-            }
-        ],
+        "total": None,
+        "page": 1,
+        "pageSize": 1,
         "next": "/public-api/submissions/sub-789/network/endpoints/malware-c2.example.com/flows?first=1&after=aGYxOjI",
-        "truncated": False,
     }
 
 
@@ -1199,8 +1202,8 @@ def sample_killchain() -> dict[str, Any]:
                 "cmd": "payload.exe --install",
                 "method": "NtCreateUserProcess",
                 "cwd": "C:\\Users\\Public",
-                "timestamp": 1790376279.55,
-                "exitTimestamp": 1790376284.1,
+                "startedAt": "2026-09-25T22:44:39.550Z",
+                "exitedAt": "2026-09-25T22:44:44.100Z",
                 "events": {
                     "items": [
                         {
@@ -1219,16 +1222,19 @@ def sample_killchain() -> dict[str, Any]:
         ],
         "droppedFiles": [
             {
-                "pid": 1508,
-                "pidGen": 4,
-                "processName": "payload.exe",
-                "executablePath": "C:\\Users\\analyst\\Desktop\\payload.exe",
+                "process": {
+                    "pid": 1508,
+                    "pidGen": 4,
+                    "name": "payload.exe",
+                    "image": "C:\\Users\\analyst\\Desktop\\payload.exe",
+                    "cwd": None,
+                },
                 "files": [
                     {
                         "path": "C:\\Users\\analyst\\AppData\\Local\\Temp\\payload.dll",
                         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
                         "sizeBytes": 24576,
-                        "timestamp": 1790376280.2,
+                        "droppedAt": "2026-09-25T22:44:40.200Z",
                         "artifactId": "65f0aa000000000000000001",
                         "analysisStatus": "analyzed",
                         "analysisReason": None,
@@ -1242,9 +1248,13 @@ def sample_killchain() -> dict[str, Any]:
         ],
         "memDumps": [
             {
-                "pid": 2244,
-                "processName": "rundll32.exe",
-                "executablePath": "C:\\Windows\\System32\\rundll32.exe",
+                "process": {
+                    "pid": 2244,
+                    "pidGen": None,
+                    "name": "rundll32.exe",
+                    "image": "C:\\Windows\\System32\\rundll32.exe",
+                    "cwd": None,
+                },
                 "regions": [
                     {
                         "offsetStart": "0x400000",
@@ -1256,7 +1266,7 @@ def sample_killchain() -> dict[str, Any]:
                                     "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
                                 ),
                                 "sizeBytes": 4096,
-                                "timestamp": 1790376281,
+                                "dumpedAt": "2026-09-25T22:44:41.000Z",
                                 "artifactId": "65f0aa000000000000000002",
                                 "analysisStatus": "not_analyzed",
                                 "analysisReason": None,
@@ -1284,9 +1294,13 @@ def sample_killchain_v1() -> dict[str, Any]:
         ],
         "droppedFiles": [
             {
-                "pid": 1234,
-                "processName": "evil.exe",
-                "executablePath": "C:\\evil.exe",
+                "process": {
+                    "pid": 1234,
+                    "pidGen": None,
+                    "name": "evil.exe",
+                    "image": "C:\\evil.exe",
+                    "cwd": None,
+                },
                 "files": [{"path": "C:\\evil.dll", "analysisStatus": "not_applicable"}],
             }
         ],
@@ -1303,9 +1317,8 @@ def sample_killchain_v1() -> dict[str, Any]:
 def sample_behaviour_event() -> dict[str, Any]:
     return {
         "type": "file",
-        "pid": 1234,
+        "process": {"pid": 1234, "pidGen": None, "name": "evil.exe", "image": None, "cwd": None},
         "ppid": 1,
-        "processName": "evil.exe",
         "operation": "create",
         "eventId": 42,
         "eventCount": 1,
@@ -1347,8 +1360,8 @@ def sample_windows_v2_process(sample_process: dict[str, Any]) -> dict[str, Any]:
         "origin": "sample",
         "image": "C:\\Users\\victim\\evil.exe",
         "method": "NtCreateUserProcess",
-        "timestamp": 1790376279.55,
-        "exitTimestamp": 1790376284.1,
+        "startedAt": "2026-09-25T22:44:39.550Z",
+        "exitedAt": "2026-09-25T22:44:44.100Z",
     }
 
 
@@ -1360,7 +1373,7 @@ def sample_indexed_behaviours_response(
         "items": [
             {
                 **sample_behaviour_event,
-                "pidGen": 0,
+                "process": {**sample_behaviour_event["process"], "pidGen": 0},
                 "subject": "C:\\evil.dll",
                 "details": {"path": "C:\\evil.dll", "status": "success"},
             }
@@ -1384,8 +1397,13 @@ def sample_behaviour_summary_response() -> dict[str, Any]:
         "byOperation": [{"value": "RegSetValue", "count": 42}],
         "byProcess": [
             {
-                "processId": 1508,
-                "processName": "payload.exe",
+                "process": {
+                    "pid": 1508,
+                    "pidGen": None,
+                    "name": "payload.exe",
+                    "image": None,
+                    "cwd": None,
+                },
                 "count": 420,
                 "firstTimestamp": 1712345678.901,
                 "lastTimestamp": None,
@@ -1411,19 +1429,23 @@ def sample_behaviour_facets_response() -> dict[str, Any]:
 @pytest.fixture
 def sample_syscall_search_response() -> dict[str, Any]:
     return {
-        "lines": [
+        "scannedTo": 3000,
+        "totalCount": 1500000,
+        "done": False,
+        "truncated": False,
+        "busy": False,
+        "retryAfterSeconds": None,
+        "items": [
             {
                 "line": 3000,
                 "raw": "ntdll!NtCreateFile(FileHandle=0x0, Status=0xC0000034) "
                 "// Process Name:a.exe PID:3568 TID:4100",
             }
         ],
-        "nextFromLine": 3000,
-        "scannedTo": 3000,
-        "totalCount": 1500000,
-        "done": False,
-        "truncated": False,
-        "busy": False,
+        "total": None,
+        "page": 1,
+        "pageSize": 200,
+        "next": "/public-api/submissions/sub-789/syscalls/search?search=NtCreateFile&afterLine=3000&page=2&pageSize=200",
     }
 
 

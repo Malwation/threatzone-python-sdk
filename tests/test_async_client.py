@@ -1670,7 +1670,7 @@ class TestAsyncBehaviourIndexAndSyscallSearch:
                     page_size=50,
                 )
         assert isinstance(result, SyscallSearchResult)
-        assert result.lines[0].line == 3000
+        assert result.items[0].line == 3000
         assert _call_url(mock).endswith("/submissions/sub-789/syscalls/search")
         assert _call_params(mock) == {
             "search": "NtCreateFile",

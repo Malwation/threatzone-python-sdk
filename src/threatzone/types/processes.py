@@ -5,11 +5,12 @@ Mirrors the `processes.response.dto.ts` DTO in the Threat.Zone Public API.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ListEnvelopeFields
+from .common import ListEnvelopeFields, NetworkProtocol
 
 ProcessEventType = Literal["file", "api_calls", "sysctl", "kernel", "memory", "registry", "mutex"]
 ProcessEventMode = Literal[
@@ -49,8 +50,8 @@ class ProcessNetworkItem(BaseModel):
 
     ip: str
     port: int
-    protocol: Literal["tcp", "udp", "dns", "http", "tls"] | str
-    """Protocol in lower case. A newer server can send another value."""
+    protocol: NetworkProtocol | None = None
+    """Protocol in lower case. ``None`` when the sandbox did not record it."""
     ip_version: int | None = Field(default=None, alias="ipVersion")
     """IP version of ``ip``: ``4`` or ``6``. ``None`` when unknown."""
 
@@ -106,12 +107,11 @@ class Process(BaseModel):
     method: ProcessMethod | None = None
     """How the process came into the process tree. ``None`` when the sandbox did not record
     it."""
-    timestamp: float | None = None
-    """Process start time in unix seconds. The value can have a fraction. ``None`` when the
-    sandbox did not record it."""
-    exit_timestamp: float | None = Field(default=None, alias="exitTimestamp")
-    """Process exit time in unix seconds. ``None`` when the process did not exit during the
-    analysis or the sandbox did not record it."""
+    started_at: datetime | None = Field(default=None, alias="startedAt")
+    """Process start time (UTC). ``None`` when the sandbox did not record it."""
+    exited_at: datetime | None = Field(default=None, alias="exitedAt")
+    """Process exit time (UTC). ``None`` when the process did not exit during the analysis or
+    the sandbox did not record it."""
     network: ProcessNetwork
     events: ProcessEvents
 

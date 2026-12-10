@@ -2382,9 +2382,9 @@ class ThreatZone:
         Search the raw syscall log for lines that contain a text.
 
         The scan reads the log in line order. One request scans a limited number of lines
-        for a limited time. To get the next page, send ``next_from_line`` of the result as
-        ``after_line``. This is a heavy route (a limited number of requests per minute for
-        each API token).
+        for a limited time. While ``next`` of the result is not ``None``, send its
+        ``scanned_to`` as ``after_line`` to get the next page. This is a heavy route (a
+        limited number of requests per minute for each API token).
 
         Args:
             uuid: Submission UUID.
@@ -2399,8 +2399,8 @@ class ThreatZone:
             page_size: Maximum number of hits (default 200, maximum 500).
 
         Returns:
-            The hits and the scan position. ``busy`` is ``True`` when the server did not
-            scan; send the same request again later.
+            The hits in ``items`` and the scan position. ``total`` is ``None``. ``busy`` is
+            ``True`` when the server did not scan; send the same request again later.
 
         Raises:
             ReportUnavailableError: When the dynamic report is not yet available.
@@ -3355,9 +3355,9 @@ class ThreatZone:
             first: Flows of the page (1-200). The server default is 50.
 
         Returns:
-            The flows, the totals and the alert groups of the host. An unknown host returns
-            an empty page. ``next`` is the link of the next page, or ``None`` on the last
-            page. iter_network_host_flows() follows it.
+            The flows in ``items``, the totals and the alert groups of the host. An unknown
+            host returns an empty page. ``total`` is ``None``. ``next`` is the link of the
+            next page, or ``None`` on the last page. iter_network_host_flows() follows it.
 
         Raises:
             RateLimitError: When the token sent too many heavy-route requests.
@@ -3388,7 +3388,7 @@ class ThreatZone:
 
         def fetch(query: Mapping[str, Any]) -> Rows[NetworkHostFlow]:
             page = self._host_flows_page(path, query)
-            return Rows(page.flows, page.next)
+            return Rows(page.items, page.next)
 
         return iterate(fetch, params)
 

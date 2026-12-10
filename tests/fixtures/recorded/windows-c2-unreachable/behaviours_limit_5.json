@@ -2,10 +2,14 @@
  "items": [
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3073,
    "eventCount": 1,
@@ -24,10 +28,14 @@
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3074,
    "eventCount": 1,
@@ -46,10 +54,14 @@
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3075,
    "eventCount": 1,
@@ -68,10 +80,14 @@
   },
   {
    "type": "process",
-   "pid": 596,
+   "process": {
+    "pid": 596,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 3676,
-   "pidGen": 91,
-   "processName": "redacted",
    "operation": "api_call",
    "eventId": 3076,
    "eventCount": 1,
@@ -90,10 +106,14 @@
   },
   {
    "type": "process",
-   "pid": 3676,
+   "process": {
+    "pid": 3676,
+    "pidGen": 90,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "ppid": 4952,
-   "pidGen": 90,
-   "processName": "redacted",
    "operation": "spawn",
    "eventId": 3086,
    "eventCount": 1,

@@ -16,8 +16,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007275.810112,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T13:07:55.810Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {

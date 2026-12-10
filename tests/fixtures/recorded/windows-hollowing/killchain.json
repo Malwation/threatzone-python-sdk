@@ -16,8 +16,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007639.021702,
-   "exitTimestamp": 1795007714.14302,
+   "startedAt": "2026-11-18T13:13:59.021Z",
+   "exitedAt": "2026-11-18T13:15:14.143Z",
    "events": {
     "items": [
      {
@@ -63,8 +63,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007674.654017,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T13:14:34.654Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {
@@ -123,8 +123,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007719.272795,
-   "exitTimestamp": 1795007724.581144,
+   "startedAt": "2026-11-18T13:15:19.272Z",
+   "exitedAt": "2026-11-18T13:15:24.581Z",
    "events": {
     "items": [
      {
@@ -170,8 +170,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007719.357039,
-   "exitTimestamp": 1795007724.586967,
+   "startedAt": "2026-11-18T13:15:19.357Z",
+   "exitedAt": "2026-11-18T13:15:24.586Z",
    "events": {
     "items": [
      {
@@ -217,8 +217,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795007720.172368,
-   "exitTimestamp": 1795007723.662039,
+   "startedAt": "2026-11-18T13:15:20.172Z",
+   "exitedAt": "2026-11-18T13:15:23.662Z",
    "events": {
     "items": [
      {
@@ -257,16 +257,19 @@
  ],
  "droppedFiles": [
   {
-   "pid": 1624,
-   "pidGen": 90,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 1624,
+    "pidGen": 90,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
      "sizeBytes": 3005,
-     "timestamp": 1795007725.976986,
+     "droppedAt": "2026-11-18T13:15:25.976Z",
      "artifactId": "65f0aa000000000000000003",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -280,7 +283,7 @@
      "path": "redacted",
      "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
      "sizeBytes": 2791,
-     "timestamp": 1795007801.452202,
+     "droppedAt": "2026-11-18T13:16:41.452Z",
      "artifactId": "65f0aa000000000000000002",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -294,7 +297,7 @@
      "path": "redacted",
      "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
      "sizeBytes": 3005,
-     "timestamp": 1795007729.131896,
+     "droppedAt": "2026-11-18T13:15:29.131Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
@@ -308,7 +311,7 @@
      "path": "redacted",
      "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
      "sizeBytes": 2791,
-     "timestamp": 1795007803.928418,
+     "droppedAt": "2026-11-18T13:16:43.928Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,

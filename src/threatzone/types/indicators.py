@@ -7,6 +7,7 @@ overview /summary endpoint.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,6 +25,7 @@ from .ioc_rows import (
     IoCState,
 )
 from .network import NetworkAvailability, NetworkSourceScope
+from .processes import ProcessRef
 from .submissions import FAMILIES_DESCRIPTION, SubmissionFamily
 from .verdict import DynamicVerdictBrief
 
@@ -556,9 +558,8 @@ class ArtifactWriter(BaseModel):
 
     guest_path: str = Field(alias="guestPath")
     """Path of the written file in the guest."""
-    pid: int
-    process_name: str = Field(alias="processName")
-    """Image name of the writer."""
+    process: ProcessRef
+    """The writer process. ``process.name`` is its image name."""
 
 
 class ArtifactDumpOrigin(BaseModel):
@@ -566,14 +567,14 @@ class ArtifactDumpOrigin(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    pid: int | None = None
-    process_name: str | None = Field(default=None, alias="processName")
+    process: ProcessRef
+    """The process that the region belongs to."""
     offset_start: str | None = Field(default=None, alias="offsetStart")
     """Start address of the region (hex)."""
     offset_end: str | None = Field(default=None, alias="offsetEnd")
     """End address of the region (hex)."""
-    timestamp: float | None = None
-    """Capture time in unix seconds."""
+    dumped_at: datetime | None = Field(default=None, alias="dumpedAt")
+    """Capture time (UTC). ``None`` when the sandbox did not record it."""
 
 
 class ArtifactHashes(BaseModel):
@@ -614,16 +615,6 @@ class Artifact(BaseModel):
     dump_origins: list[ArtifactDumpOrigin] = Field(default_factory=list, alias="dumpOrigins")
     """The process memory regions of a ``memory_dump`` artifact. One dump can come from more
     than one process. Empty for other types."""
-    protection: str | None = None
-    """Memory protection of the dumped region."""
-    region_detail: str | None = Field(default=None, alias="regionDetail")
-    """Detail of the dumped region as the sandbox reports it."""
-    trigger: str | None = None
-    """What made the sandbox take the dump."""
-    reason: str | None = None
-    """Why the sandbox took the dump."""
-    pid_gen: int | None = Field(default=None, alias="pidGen")
-    """Incarnation number of the dumped process. ``(pid, pid_gen)`` identifies one process."""
 
 
 class ArtifactsResponse(ListEnvelopeFields):
@@ -712,13 +703,14 @@ class SummaryNetwork(BaseModel):
     availability: NetworkAvailability | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
     exfil_request_count: int | None = Field(default=None, alias="exfilRequestCount")
-    """Chat bot and webhook requests. ``None`` on older servers."""
+    """Chat bot and webhook requests."""
     windows_background_count: int | None = Field(default=None, alias="windowsBackgroundCount")
-    """Rows of known Windows background traffic, left out of the counts above. ``None`` on
-    older servers."""
+    """Rows of known Windows background traffic, left out of the counts above."""
     host_app_background_count: int | None = Field(default=None, alias="hostAppBackgroundCount")
     """Rows of the application that opened the sample to its own known services, left out of
-    the counts above. ``None`` on older servers."""
+    the counts above."""
+    typed_credential_count: int | None = Field(default=None, alias="typedCredentialCount")
+    """The number of rows of ``get_typed_credentials()``."""
 
 
 class OverviewSummary(BaseModel):

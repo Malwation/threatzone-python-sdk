@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
+from .processes import ProcessRef
 
 BehaviourOs = Literal["windows", "linux", "android", "macos"] | str
 
@@ -63,12 +64,10 @@ class BehaviourEvent(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     type: str
-    pid: int
+    process: ProcessRef
+    """The process of the event. ``(process.pid, process.pid_gen)`` identifies one process when
+    the OS reuses a PID."""
     ppid: int
-    pid_gen: int | None = Field(default=None, alias="pidGen")
-    """Process generation. ``(pid, pid_gen)`` identifies one process when the OS reuses a
-    PID. ``None`` when the report does not record it and on older servers."""
-    process_name: str | None = Field(default=None, alias="processName")
     operation: str
     event_id: int = Field(alias="eventId")
     event_count: int = Field(alias="eventCount")
@@ -114,9 +113,8 @@ class BehaviourProcessCount(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    process_id: int = Field(alias="processId")
-    process_name: str = Field(alias="processName")
-    """The process name of the first event of the process."""
+    process: ProcessRef
+    """The process. ``process.name`` is the process name of its first event."""
     count: int
     first_timestamp: float | None = Field(default=None, alias="firstTimestamp")
     """Time of the first event of the process, in unix seconds."""

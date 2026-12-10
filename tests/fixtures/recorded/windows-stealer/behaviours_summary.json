@@ -40,36 +40,61 @@
  ],
  "byProcess": [
   {
-   "processId": 3172,
-   "processName": "redacted",
+   "process": {
+    "pid": 3172,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 35500,
    "firstTimestamp": 1795014697.811037,
    "lastTimestamp": 1795014713.504543
   },
   {
-   "processId": 4256,
-   "processName": "redacted",
+   "process": {
+    "pid": 4256,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 26214,
    "firstTimestamp": 1795014663.37465,
    "lastTimestamp": 1795014804.842117
   },
   {
-   "processId": 2604,
-   "processName": "redacted",
+   "process": {
+    "pid": 2604,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 20845,
    "firstTimestamp": 1795014627.400109,
    "lastTimestamp": 1795014663.435511
   },
   {
-   "processId": 3064,
-   "processName": "redacted",
+   "process": {
+    "pid": 3064,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 9029,
    "firstTimestamp": 1795014709.5062,
    "lastTimestamp": 1795014713.202641
   },
   {
-   "processId": 5108,
-   "processName": "redacted",
+   "process": {
+    "pid": 5108,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
    "count": 3437,
    "firstTimestamp": 1795014702.742332,
    "lastTimestamp": 1795014704.139342

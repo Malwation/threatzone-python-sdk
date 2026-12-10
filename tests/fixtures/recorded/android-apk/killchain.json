@@ -16,8 +16,8 @@
    "cmd": "redacted",
    "method": "fork",
    "cwd": "",
-   "timestamp": 1795014745,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T15:12:25.000Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {

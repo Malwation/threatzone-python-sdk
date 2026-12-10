@@ -6,7 +6,7 @@
    "ips": [],
    "ports": [],
    "protocols": [
-    "dns"
+    "DNS"
    ],
    "source": "sample",
    "firstTimeshiftMs": 29480,
@@ -29,7 +29,7 @@
     53
    ],
    "protocols": [
-    "dns"
+    "DNS"
    ],
    "source": "sensor_only",
    "firstTimeshiftMs": 29480,

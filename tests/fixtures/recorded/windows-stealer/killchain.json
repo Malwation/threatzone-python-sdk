@@ -16,8 +16,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795014627.403158,
-   "exitTimestamp": 1795014663.435511,
+   "startedAt": "2026-11-18T15:10:27.403Z",
+   "exitedAt": "2026-11-18T15:11:03.435Z",
    "events": {
     "items": [
      {
@@ -94,8 +94,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795014663.378246,
-   "exitTimestamp": null,
+   "startedAt": "2026-11-18T15:11:03.378Z",
+   "exitedAt": null,
    "events": {
     "items": [
      {
@@ -172,8 +172,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795014697.817225,
-   "exitTimestamp": 1795014713.504543,
+   "startedAt": "2026-11-18T15:11:37.817Z",
+   "exitedAt": "2026-11-18T15:11:53.504Z",
    "events": {
     "items": [
      {
@@ -219,8 +219,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795014697.928051,
-   "exitTimestamp": 1795014713.51286,
+   "startedAt": "2026-11-18T15:11:37.928Z",
+   "exitedAt": "2026-11-18T15:11:53.512Z",
    "events": {
     "items": [
      {
@@ -266,8 +266,8 @@
    "cmd": "redacted",
    "method": "NtCreateUserProcess",
    "cwd": "redacted",
-   "timestamp": 1795014698.406991,
-   "exitTimestamp": 1795014701.084193,
+   "startedAt": "2026-11-18T15:11:38.406Z",
+   "exitedAt": "2026-11-18T15:11:41.084Z",
    "events": {
     "items": [
      {
@@ -306,16 +306,19 @@
  ],
  "droppedFiles": [
   {
-   "pid": 2604,
-   "pidGen": 91,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 2604,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014662.6585,
+     "droppedAt": "2026-11-18T15:11:02.658Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -329,7 +332,7 @@
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014662.82869,
+     "droppedAt": "2026-11-18T15:11:02.828Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -343,7 +346,7 @@
      "path": "redacted",
      "sha256": null,
      "sizeBytes": 0,
-     "timestamp": 1795014662.576908,
+     "droppedAt": "2026-11-18T15:11:02.576Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
@@ -357,7 +360,7 @@
      "path": "redacted",
      "sha256": null,
      "sizeBytes": 0,
-     "timestamp": 1795014662.700003,
+     "droppedAt": "2026-11-18T15:11:02.700Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
@@ -370,16 +373,19 @@
    ]
   },
   {
-   "pid": 4256,
-   "pidGen": 92,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 4256,
+    "pidGen": 92,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014698.300649,
+     "droppedAt": "2026-11-18T15:11:38.300Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -393,7 +399,7 @@
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014701.24124,
+     "droppedAt": "2026-11-18T15:11:41.241Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -407,7 +413,7 @@
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014702.700686,
+     "droppedAt": "2026-11-18T15:11:42.700Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -421,7 +427,7 @@
      "path": "redacted",
      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
      "sizeBytes": 3592920,
-     "timestamp": 1795014704.272807,
+     "droppedAt": "2026-11-18T15:11:44.272Z",
      "artifactId": "65f0aa000000000000000001",
      "analysisStatus": "analyzed",
      "analysisReason": null,
@@ -435,7 +441,7 @@
      "path": "redacted",
      "sha256": null,
      "sizeBytes": 0,
-     "timestamp": 1795014697.539915,
+     "droppedAt": "2026-11-18T15:11:37.539Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
@@ -448,16 +454,19 @@
    ]
   },
   {
-   "pid": 3064,
-   "pidGen": 97,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 3064,
+    "pidGen": 97,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": null,
      "sizeBytes": 0,
-     "timestamp": 1795014711.002422,
+     "droppedAt": "2026-11-18T15:11:51.002Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
@@ -470,16 +479,19 @@
    ]
   },
   {
-   "pid": 3172,
-   "pidGen": 93,
-   "processName": "redacted",
-   "executablePath": "redacted",
+   "process": {
+    "pid": 3172,
+    "pidGen": 93,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
    "files": [
     {
      "path": "redacted",
      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
      "sizeBytes": 26100,
-     "timestamp": 1795014713.453121,
+     "droppedAt": "2026-11-18T15:11:53.453Z",
      "artifactId": null,
      "analysisStatus": "not_applicable",
      "analysisReason": null,
