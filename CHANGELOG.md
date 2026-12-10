@@ -5,9 +5,9 @@ All notable changes to the Threat.Zone Python SDK are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.5.0] - <API release date>
+## [1.5.0] - 2026-12-11
 
-SDK 1.5.0 models the Public API of Threat.Zone <release version>. It does not parse older API releases, and SDK 1.4.0 does not parse this API release. Upgrade the SDK and the server on the same day.
+SDK 1.5.0 models the Public API of Threat.Zone 3.10.0. It does not parse older API releases, and SDK 1.4.0 does not parse this API release. Upgrade the SDK and the server on the same day.
 
 ### Breaking
 
