@@ -45,8 +45,8 @@ UrlScoreIndicatorDispositionFilter = Literal[
     "other_url",
 ]
 """Request filter of ``get_url_analysis_indicators(disposition=...)``."""
-UrlScoreIndicatorLevel = Literal["malicious", "suspicious", "benign"] | str
-UrlScoreVerdict = Literal["unknown", "benign", "suspicious", "malicious"] | str
+UrlScoreIndicatorLevel = ThreatLevel | str
+UrlScoreVerdict = ThreatLevel | str
 UrlScoreCreditScope = Literal["heuristic", "all"] | str
 UrlScoreEvidenceState = Literal["available", "unavailable"] | str
 UrlAnalysisBrowserSectionName = Literal["overview", "findings", "tls", "network-summary"]
@@ -60,6 +60,13 @@ UrlDownloadedFileState = (
 UrlDownloadInitiator = Literal["navigation", "script", "unknown"] | str
 UrlDownloadLimitReason = Literal["too_large", "run_bytes_exceeded", "file_count_exceeded"] | str
 UrlScoreEvidenceFactKind = Literal["observed", "would_confirm"] | str
+UrlDownloadCapturedBy = Literal["browser"] | str
+"""What captured a downloaded file. A newer server can send another value."""
+UrlAnalystActionKind = Literal["pointer", "keyboard", "wheel"] | str
+"""Input kind of an analyst action. A newer server can send another value."""
+SimilarUrlDimension = Literal["dom", "phash", "favicon", "title", "form", "js", "kit"] | str
+"""Page fingerprint dimension of a similar URL analysis. A newer server can send another
+value."""
 UrlAnalysisPrivacyUnavailableReason = (
     Literal["collection_failed", "no_network", "page_not_loaded"] | str
 )
@@ -149,7 +156,8 @@ class UrlAnalysisThreatOverviewItem(BaseModel):
     """Source ID, for example ``threatfox_domain`` or ``virustotal_ip``. New source IDs can
     appear."""
     source_label: str | None = Field(default=None, alias="sourceLabel")
-    """Display name of the source. ``None`` when the source has no display name."""
+    """Display name of the source. The text can change. ``None`` when the source is not
+    known."""
     title: str
     description: str
     verdict: ThreatLevel | str
@@ -225,6 +233,8 @@ class UrlAnalysisThreatAnalysis(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
+    blacklist: bool | None = None
+    """``True`` when any checked URL is on at least two blacklist feeds."""
     url_results: list[UrlAnalysisUrlResult] = Field(default_factory=list, alias="urlResults")
     """Tree of checked URLs. The node with ``parent_id=None`` holds the verdicts and details
     of the submitted URL."""
@@ -262,7 +272,7 @@ class UrlAnalysisDownloadedFile(BaseModel):
     none."""
     frame_url: str | None = Field(default=None, alias="frameUrl")
     """URL of the frame that started the download. ``None`` when unknown."""
-    captured_by: str | None = Field(default=None, alias="capturedBy")
+    captured_by: UrlDownloadCapturedBy | None = Field(default=None, alias="capturedBy")
     """What captured the file, for example ``browser``."""
     child_submission_uuid: str | None = Field(default=None, alias="childSubmissionUuid")
     """UUID of the submission that analyzes the file. ``None`` when no submission was made."""
@@ -354,6 +364,8 @@ class UrlAnalysisIntelDetection(BaseModel):
     source: str
     """Source ID, for example ``malware_feed`` (a malware URL feed) or ``phishing_feed``.
     New source IDs can appear."""
+    source_label: str | None = Field(default=None, alias="sourceLabel")
+    """Display name of the source. ``None`` when the source has no display name."""
     detection_type: str = Field(alias="detectionType")
     level: ThreatLevel | str
     """Threat level of the detection."""
@@ -366,8 +378,8 @@ class UrlAnalysisNavigation(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     url: str | None = None
-    timestamp: datetime | None = None
-    """Time when the navigation committed."""
+    committed_at: datetime | None = Field(default=None, alias="committedAt")
+    """Time when the navigation committed (UTC)."""
 
 
 class UrlAnalysisAnalystAction(BaseModel):
@@ -375,15 +387,10 @@ class UrlAnalysisAnalystAction(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str | None = None
-    """Client ID of the action. The server stores a retry with the same ID once."""
-    run_id: str | None = Field(default=None, alias="runId")
-    """The interactive run that recorded the action."""
-    at: datetime | None = None
-    """Time of the action on the server clock."""
-    kind: str | None = None
+    kind: UrlAnalystActionKind | None = None
     """Input kind: ``pointer``, ``keyboard`` or ``wheel``."""
-    detail: str | None = None
+    occurred_at: datetime | None = Field(default=None, alias="occurredAt")
+    """Time of the input on the server clock (UTC)."""
 
 
 class UrlAnalysisSession(BaseModel):
@@ -566,8 +573,8 @@ class UrlScoreIndicator(BaseModel):
     disposition: UrlScoreIndicatorDisposition
     level: UrlScoreIndicatorLevel | None = None
     """``malicious`` or ``suspicious`` when the rule matched, ``benign`` when it was measured
-    with no match. ``None`` when the rule was not measured or was unavailable, and on older
-    explanations and servers."""
+    with no match. The type lists every level; the server sends only these three. ``None`` when
+    the rule was not measured or was unavailable, or when the explanation does not record it."""
     artifact_ids: list[str] | None = Field(default=None, alias="artifactIds")
     """Artifact IDs of the downloaded files that the indicator is about. ``None`` on older
     explanations and servers."""
@@ -682,7 +689,10 @@ class UrlAnalysisBrowserSection(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     section: UrlAnalysisBrowserSectionName | str
-    revision: str
+    manifest_hash: str = Field(alias="manifestHash")
+    """SHA-256 hash of the browser snapshot manifest. It changes when the snapshot changes.
+    ``UrlScoreBrowserSnapshot.manifest_hash`` has the same value when the score used this
+    snapshot."""
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
     # Free-form: the section data follows the report page and can add fields.
     data: dict[str, Any] = Field(default_factory=dict)
@@ -702,6 +712,8 @@ class SimilarUrlAnalysis(BaseModel):
     """Current level of the similar report."""
     scored_at: datetime | None = Field(default=None, alias="scoredAt")
     """Time of the last score of the similar report."""
-    matched_dimensions: list[str] = Field(default_factory=list, alias="matchedDimensions")
+    matched_dimensions: list[SimilarUrlDimension] = Field(
+        default_factory=list, alias="matchedDimensions"
+    )
     """The fingerprint dimensions that match: ``dom``, ``phash``, ``favicon``, ``title``,
     ``form``, ``js`` or ``kit``."""

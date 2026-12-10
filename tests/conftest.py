@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import json
 import math
+import types
+import typing
 from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import datetime
 from types import SimpleNamespace
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 import httpx
 import pytest
+from pydantic import BaseModel
 
 from threatzone import AsyncThreatZone, ThreatZone
 from threatzone.testing import FakeThreatZoneAPI, _responses, scenarios
@@ -270,7 +274,7 @@ def sample_user_info() -> dict[str, Any]:
             "subsTime": "yearly",
             "fileLimits": {
                 "extensions": [".exe", ".dll", ".pdf"],
-                "sizeBytes": 104857600,
+                "fileSizeBytes": 104857600,
             },
             "submissionLimits": {
                 "apiLimit": 1000,
@@ -457,8 +461,6 @@ def sample_submission_list_item(
         "indicators": sample_indicators_rollup,
         "createdAt": "2024-01-15T10:30:00Z",
         "lifecycle": "done",
-        "finalized": True,
-        "finalizedAt": "2024-01-15T11:00:00Z",
     }
 
 
@@ -1640,6 +1642,9 @@ def sample_strings_page() -> dict[str, Any]:
             {"value": "kernel32.dll", "fromSource": "utf16", "blacklist": False, "hint": None},
         ],
         "total": 1423,
+        "page": 1,
+        "pageSize": 2,
+        "next": "/submissions/uuid-1/static-scan/strings/items?start=2&end=4",
         "start": 0,
         "end": 2,
         "downloadLink": "/public-api/submissions/uuid-1/static-scan/strings",
@@ -1950,7 +1955,7 @@ def url_analysis_evidence_payload() -> dict[str, Any]:
 def url_analysis_browser_section_payload() -> dict[str, Any]:
     return {
         "section": "tls",
-        "revision": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
+        "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
         "updatedAt": "2025-10-09T08:53:20.000Z",
         "data": {
             "tls": {"protocol": "TLS 1.3", "issuer": "Example CA", "sanList": ["example.com"]}
@@ -1962,18 +1967,20 @@ def url_analysis_browser_section_payload() -> dict[str, Any]:
 def device_presets_payload() -> list[dict[str, Any]]:
     return [
         {
-            "id": "68b0000000000000000000a2",
+            "value": "68b0000000000000000000a2",
             "name": "Desktop",
             "category": "desktop",
             "baseKey": "desktop-chrome",
             "default": True,
+            "accessible": True,
         },
         {
-            "id": "68b0000000000000000000a1",
+            "value": "68b0000000000000000000a1",
             "name": "iPhone 15 Pro",
             "category": "mobile",
             "baseKey": "iphone-15-pro",
             "default": False,
+            "accessible": True,
         },
     ]
 
@@ -1989,14 +1996,12 @@ def sample_media_files() -> list[dict[str, Any]]:
         {
             "id": "media-1",
             "name": "screenshot_001.png",
-            "contentType": "image/png",
             "sizeBytes": 50000,
             "kind": "screenshot",
         },
         {
             "id": "media-2",
             "name": "video.mp4",
-            "contentType": "video/mp4",
             "sizeBytes": 5000000,
             "kind": "video",
         },
@@ -2214,8 +2219,13 @@ def sample_verdict() -> dict[str, Any]:
                 {
                     "seq": 3,
                     "tOffsetSeconds": 1.2,
-                    "pid": 1924,
-                    "image": "invoice.exe",
+                    "process": {
+                        "pid": 1924,
+                        "pidGen": None,
+                        "name": "invoice.exe",
+                        "image": None,
+                        "cwd": None,
+                    },
                     "text": "Read the clipboard.",
                 }
             ],
@@ -2472,3 +2482,40 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     monkeypatch.setattr("threatzone._async_client.time", fake_time)
     monkeypatch.setattr("threatzone._async_client.asyncio", SimpleNamespace(sleep=fake.async_sleep))
     return fake
+
+
+def _minimum_value(annotation: Any) -> Any:
+    origin = typing.get_origin(annotation)
+    if origin is typing.Annotated:
+        return _minimum_value(typing.get_args(annotation)[0])
+    if origin is Literal:
+        return typing.get_args(annotation)[0]
+    if origin in (typing.Union, types.UnionType):
+        arms = [arm for arm in typing.get_args(annotation) if arm is not type(None)]
+        return _minimum_value(arms[0])
+    if origin in (list, set, frozenset, tuple):
+        return []
+    if origin is dict:
+        return {}
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return required_minimum(annotation)
+    scalars: dict[Any, Any] = {
+        str: "x",
+        int: 0,
+        float: 0.0,
+        bool: False,
+        datetime: "2026-01-01T00:00:00Z",
+    }
+    if annotation in scalars:
+        return scalars[annotation]
+    raise TypeError(f"no minimum value for {annotation!r}")
+
+
+def required_minimum(model: type[BaseModel]) -> dict[str, Any]:
+    """Build the smallest wire payload of ``model``: one value for each required field, keyed
+    by its alias."""
+    return {
+        field.alias or name: _minimum_value(field.annotation)
+        for name, field in model.model_fields.items()
+        if field.is_required()
+    }

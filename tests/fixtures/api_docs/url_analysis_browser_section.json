@@ -1,7 +1,7 @@
 {
   "section": "network-summary",
-  "revision": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
-  "updatedAt": 1760000000000,
+  "manifestHash": "9f2c4a6e8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a",
+  "updatedAt": "2025-10-09T08:53:20.000Z",
   "data": {
     "redirects": [
       {
@@ -14,6 +14,7 @@
     "domainTable": [
       {
         "domain": "example.com",
+        "host": "example.com",
         "requests": 3,
         "bytes": 1200,
         "ips": [
@@ -31,9 +32,11 @@
         "domains": [
           "example.com"
         ],
+        "isIpv6": false,
         "country": null,
         "countryCode": null,
-        "org": null
+        "org": null,
+        "asn": null
       }
     ]
   }

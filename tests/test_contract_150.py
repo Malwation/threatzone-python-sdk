@@ -316,14 +316,16 @@ class TestFamiliesAndRows:
 
 
 class TestLifecycle:
-    @pytest.mark.parametrize("model", [Submission, SubmissionListItem])
-    def test_detail_list_and_search_rows_carry_the_lifecycle_fields(
-        self, model: type[Submission] | type[SubmissionListItem]
-    ) -> None:
-        fields = model.model_fields
+    def test_detail_carries_the_lifecycle_fields(self) -> None:
+        fields = Submission.model_fields
         assert fields["finalized"].default is False
         assert fields["finalized_at"].alias == "finalizedAt"
         assert fields["lifecycle"].default is None
+
+    def test_list_and_search_rows_carry_only_the_lifecycle(self) -> None:
+        fields = SubmissionListItem.model_fields
+        assert fields["lifecycle"].default is None
+        assert {"finalized", "finalized_at"}.isdisjoint(fields)
 
     def test_wait_for_completion_takes_no_fixed_default_timeout(self) -> None:
         for client in (ThreatZone, AsyncThreatZone):
@@ -767,14 +769,13 @@ class TestUrlAnalysis:
         assert {"rule_id", "original_rule_score", "weighted_points", "suppressed_by"}.isdisjoint(
             UrlScoreIndicator.model_fields
         )
-        assert {"overview", "blacklist", "threat_details"}.isdisjoint(
-            UrlAnalysisThreatAnalysis.model_fields
-        )
+        assert {"overview", "threat_details"}.isdisjoint(UrlAnalysisThreatAnalysis.model_fields)
         assert "threat_status" not in UrlAnalysisIpInfo.model_fields
         assert {"job_id", "revision"}.isdisjoint(UrlAnalysisBrowserSnapshot.model_fields)
         assert "job_id" not in UrlScoreBrowserSnapshot.model_fields
         assert "job_id" not in UrlAnalysisBrowserSection.model_fields
-        assert "revision" in UrlAnalysisBrowserSection.model_fields
+        assert "manifest_hash" in UrlAnalysisBrowserSection.model_fields
+        assert "revision" not in UrlAnalysisBrowserSection.model_fields
         assert "session_config" not in UrlAnalysisSession.model_fields
 
     def test_removed_types(self) -> None:
@@ -1167,7 +1168,6 @@ class TestUnits:
             KillchainDumpFile,
             KillchainDroppedFile,
             CdrSanitizedFileInfo,
-            FileLimits,
             SubmissionListItem,
         ):
             field = model.model_fields["size_bytes"]
@@ -1175,7 +1175,9 @@ class TestUnits:
             assert field.annotation == int | None, model.__name__
         assert {"filesize", "size"}.isdisjoint(StaticScanOneNoteEmbeddedFile.model_fields)
         assert "filesize" not in StaticScanFileInfo.model_fields
-        assert {"file_size", "file_size_bytes"}.isdisjoint(FileLimits.model_fields)
+        limit = FileLimits.model_fields["file_size_bytes"]
+        assert (limit.alias, limit.annotation) == ("fileSizeBytes", int | None)
+        assert {"file_size", "size_bytes"}.isdisjoint(FileLimits.model_fields)
         assert KillchainDroppedFile.model_fields["guest_size_bytes"].alias == "guestSizeBytes"
 
     def test_durations_are_seconds(self) -> None:
@@ -1192,9 +1194,9 @@ class TestUnits:
         for model in (PlanInfo, ModuleInfo):
             assert {"start_time", "end_time"}.isdisjoint(model.model_fields)
 
-    def test_fake_user_info_reads_size_bytes(self, sync_client: ThreatZone) -> None:
+    def test_fake_user_info_reads_file_size_bytes(self, sync_client: ThreatZone) -> None:
         limits = sync_client.get_user_info().plan.file_limits
-        assert limits.size_bytes == 104857600
+        assert limits.file_size_bytes == 104857600
 
     def test_iso_times_parse(self, url_analysis_session_payload: dict[str, Any]) -> None:
         session = UrlAnalysisSession.model_validate(
@@ -1232,8 +1234,8 @@ class TestUnits:
                     "verified": True,
                     "verifyDescription": "Signed",
                     "publisher": "Example Publisher",
-                    "dateSigned": "2024-01-15T10:30:00.000Z",
-                    "verificationTime": "2026-11-12T09:30:00.000Z",
+                    "signedAt": "2024-01-15T10:30:00.000Z",
+                    "verifiedAt": "2026-11-12T09:30:00.000Z",
                     "signers": [
                         {
                             "name": "Example Publisher",
@@ -1250,7 +1252,7 @@ class TestUnits:
         )
         assert row.artifact_id == "65f0aa000000000000000001"
         assert (row.data.signed, row.data.verified) == (True, True)
-        assert row.data.date_signed == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
+        assert row.data.signed_at == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
         assert row.data.signers[0].serial_number == "01"
         assert isinstance(row.data.signers[0].valid_to, datetime)
         assert "artifact" not in SignatureCheckResult.model_fields
@@ -1392,8 +1394,8 @@ class TestNames:
         assert bad == _STATIC_SCAN_ENGINE_FILE_TYPE_KEYS.get(model.__name__, [])
 
     def test_file_info_names(self) -> None:
-        assert {"mime_type", "file_type", "size_bytes"} <= set(FileInfo.model_fields)
-        assert {"mimetype", "extension"}.isdisjoint(FileInfo.model_fields)
+        assert {"mime_type", "size_bytes"} <= set(FileInfo.model_fields)
+        assert {"mimetype", "extension", "file_type"}.isdisjoint(FileInfo.model_fields)
         assert "filename" not in Submission.model_fields
 
     def test_file_info_reads_camel_case_keys(self) -> None:
@@ -1401,23 +1403,11 @@ class TestNames:
             {
                 "name": "a.exe",
                 "mimeType": "application/x-dosexec",
-                "fileType": "PE32",
                 "isMimetypeChecked": True,
                 "source": {"type": "upload"},
             }
         )
-        assert (info.mime_type, info.file_type) == ("application/x-dosexec", "PE32")
-        assert (
-            FileInfo.model_validate(
-                {
-                    "name": "a",
-                    "mimeType": "x",
-                    "isMimetypeChecked": False,
-                    "source": {"type": "upload"},
-                }
-            ).file_type
-            is None
-        )
+        assert info.mime_type == "application/x-dosexec"
 
     def test_list_item_and_url_download_mime_type(self) -> None:
         assert SubmissionListItem.model_fields["mime_type"].alias == "mimeType"
@@ -1694,32 +1684,23 @@ class TestAdditive:
     def test_session_navigations_and_analyst_actions(self) -> None:
         session = UrlAnalysisSession.model_validate(
             session_payload(
-                navigations=[{"url": "https://example.org/", "timestamp": 1765100000000}],
-                analystActions=[
-                    {
-                        "id": "a1",
-                        "runId": "r1",
-                        "at": "2025-12-07T09:33:20.000Z",
-                        "kind": "pointer",
-                        "detail": None,
-                    }
+                navigations=[
+                    {"url": "https://example.org/", "committedAt": "2025-12-07T09:33:20.000Z"}
                 ],
+                analystActions=[{"kind": "pointer", "occurredAt": "2025-12-07T09:33:20.000Z"}],
             )
         )
         expected = datetime(2025, 12, 7, 9, 33, 20, tzinfo=timezone.utc)
         assert session.navigations[0].url == "https://example.org/"
-        assert session.navigations[0].timestamp == expected
-        assert session.analyst_actions[0].at == expected
-        assert (session.analyst_actions[0].run_id, session.analyst_actions[0].kind) == (
-            "r1",
-            "pointer",
-        )
+        assert session.navigations[0].committed_at == expected
+        assert session.analyst_actions[0].occurred_at == expected
+        assert session.analyst_actions[0].kind == "pointer"
         bare = UrlAnalysisSession.model_validate(
             _without(session_payload(), "navigations", "analystActions")
         )
         assert (bare.navigations, bare.analyst_actions) == ([], [])
         assert UrlAnalysisNavigation.model_validate({}).url is None
-        assert UrlAnalysisAnalystAction.model_validate({}).id is None
+        assert UrlAnalysisAnalystAction.model_validate({}).kind is None
 
     def test_media_file_url_and_ordinal(self) -> None:
         row = {"id": "m", "name": "page.png"}
@@ -1825,17 +1806,12 @@ class TestAdditive:
         bare = StringObservable.model_validate(row)
         assert (bare.artifact_id, bare.offset) == (None, None)
 
-    def test_mitre_tactic_and_technique_names(
-        self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
-    ) -> None:
+    def test_mitre_tactic_names(self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone) -> None:
         item = sync_client.get_mitre_techniques(fake_api.default_uuid).items[0]
-        assert item.technique_name == item.name
-        assert item.tactic_name
+        assert item.tactic_names and item.tactic_names[0]
         bare = item.model_dump(by_alias=True)
-        bare.pop("tacticName")
-        bare.pop("techniqueName")
-        parsed = MitreTechniqueUsage.model_validate(bare)
-        assert (parsed.tactic_name, parsed.technique_name) == (None, None)
+        bare.pop("tacticNames")
+        assert MitreTechniqueUsage.model_validate(bare).tactic_names == []
 
     def test_new_models_have_optional_fields(self) -> None:
         for model in (

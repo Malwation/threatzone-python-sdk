@@ -1,6 +1,7 @@
 {
   "uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "type": "file",
+  "url": null,
   "hashes": {
     "md5": "d41d8cd98f00b204e9800998ecf8427e",
     "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
@@ -24,12 +25,25 @@
         "malware_sample.exe",
         "invoice.exe"
       ],
-      "lastReceivedAt": 1718008200000
+      "lastReceivedAt": "2024-06-10T08:30:00.000Z"
     }
   },
   "level": "malicious",
+  "levelReasons": [],
   "score": 78.5,
   "family": "AsyncRAT",
+  "families": [
+    {
+      "name": "AsyncRAT",
+      "source": "config_extractor",
+      "artifacts": [
+        "507f1f77bcf86cd799439015"
+      ],
+      "rules": []
+    }
+  ],
+  "configExtracted": true,
+  "configCount": 1,
   "private": false,
   "tags": [
     {
@@ -61,7 +75,20 @@
         "timeout": {
           "value": 120,
           "label": "120 Seconds"
+        },
+        "trace_profile": {
+          "value": "heavy",
+          "label": "Heavy"
+        },
+        "region_preset": {
+          "value": "tr",
+          "label": "Türkiye"
         }
+      },
+      "region": {
+        "key": "tr",
+        "label": "Türkiye",
+        "countryCode": "TR"
       },
       "declineReason": null
     }
@@ -81,7 +108,8 @@
     "levels": {
       "malicious": 5,
       "suspicious": 3,
-      "benign": 1
+      "benign": 0,
+      "informative": 1
     },
     "artifactCount": 12
   },
@@ -93,8 +121,10 @@
   "createdAt": "2024-06-15T10:30:00Z",
   "updatedAt": "2024-06-15T10:45:00Z",
   "finalized": true,
+  "finalizedAt": "2024-06-15T10:50:00Z",
+  "lifecycle": "done",
   "scoreBreakdown": {
-    "level": "Malicious",
+    "level": "malicious",
     "score": 78.5,
     "cap": 90,
     "contributors": [
@@ -113,7 +143,9 @@
     "runNotes": [
       {
         "code": "sample_exited_early",
-        "text": "The submitted program exited on its own 1.1 s after it started."
+        "text": "The submitted program exited on its own 1.1 s after it started.",
+        "atSeconds": 1.1,
+        "untilSeconds": null
       }
     ]
   }

@@ -7,22 +7,37 @@
    {
     "seq": 3086,
     "tOffsetSeconds": 0,
-    "pid": 596,
-    "image": "redacted",
+    "process": {
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 4239,
     "tOffsetSeconds": 22.4,
-    "pid": 596,
-    "image": "redacted",
+    "process": {
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    },
    {
     "seq": 11044,
     "tOffsetSeconds": 24.8,
-    "pid": 596,
-    "image": "redacted",
+    "process": {
+     "pid": 596,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    }
   ],

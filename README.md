@@ -236,7 +236,7 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     "https://suspicious-landing.example.com/update.php",
     private=True,
-    metafields={"timeout": 240, "device_preset": mobile.id},
+    metafields={"timeout": 240, "device_preset": mobile.value},
     configurations={"networkConfig": "<network-config-id>"},
 )
 
@@ -315,7 +315,7 @@ if explanation.snapshot is not None:
                 print(evidence.text)  # pretty-printed JSON, 8192 characters or fewer
 
 tls = client.get_url_analysis_browser_section(created.uuid, "tls")
-print(tls.revision, tls.data)
+print(tls.manifest_hash, tls.data)
 ```
 
 - `get_url_analysis_indicators(uuid, *, disposition=None)` returns `state` (`"available"`,
@@ -426,7 +426,7 @@ limit.
 
 ```python
 with client.download_url("https://cdn.example.com/tools/setup.exe") as download:
-    print(download.file_name, download.detected_type, download.file_size, download.sha256)
+    print(download.file_name, download.detected_type, download.size_bytes, download.sha256)
     print(download.final_url, download.tls_error)
     download.save(download.filename)  # "<file_name>.zip"
 ```

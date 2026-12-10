@@ -6,10 +6,28 @@ Mirrors the `signature-check.response.dto.ts` DTO in the Threat.Zone Public API.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ListEnvelopeFields
+
+SignatureVerificationStatus = (
+    Literal[
+        "verified",
+        "unsigned",
+        "invalid_signature",
+        "revoked_certificate",
+        "expired_certificate",
+        "self_signed_certificate",
+        "untrusted_certificate",
+        "not_verified",
+        "failed",
+        "unknown",
+    ]
+    | str
+)
+"""Result of the signature verification. A newer server can send another value."""
 
 
 class SignatureCheckCertificate(BaseModel):
@@ -33,24 +51,37 @@ class SignatureCheckData(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    signed: bool = False
-    """``True`` when the file has a signature."""
-    verified: bool = False
-    """``True`` when the signature verified."""
+    signed: bool | None = None
+    """``True`` when the file carries a digital signature, also when the signature is not
+    valid. ``None`` when the response has no value."""
+    verified: bool | None = None
+    """``True`` only when the engine verified the signature and its certificate chain.
+    ``None`` when the response has no value."""
+    verification_status: SignatureVerificationStatus | None = Field(
+        default=None, alias="verificationStatus"
+    )
+    """Result of the verification: ``verified``, ``unsigned``, a reason that the verification
+    did not pass (``invalid_signature``, ``revoked_certificate``, ``expired_certificate``,
+    ``self_signed_certificate``, ``untrusted_certificate``), ``not_verified``, ``failed`` or
+    ``unknown``."""
     verify_description: str | None = Field(default=None, alias="verifyDescription")
     publisher: str | None = None
     company: str | None = None
     description: str | None = None
     product: str | None = None
-    prod_version: str | None = Field(default=None, alias="prodVersion")
+    product_version: str | None = Field(default=None, alias="productVersion")
     file_version: str | None = Field(default=None, alias="fileVersion")
     binary_version: str | None = Field(default=None, alias="binaryVersion")
     original_name: str | None = Field(default=None, alias="originalName")
     internal_name: str | None = Field(default=None, alias="internalName")
     copyright: str | None = None
     comments: str | None = None
-    date_signed: datetime | None = Field(default=None, alias="dateSigned")
-    verification_time: datetime | None = Field(default=None, alias="verificationTime")
+    signed_at: datetime | None = Field(default=None, alias="signedAt")
+    """Signing time (UTC, to the minute). ``None`` for an unsigned file and when the engine
+    recorded no time."""
+    verified_at: datetime | None = Field(default=None, alias="verifiedAt")
+    """Time of the verification (UTC, to the minute). ``None`` when the engine recorded no
+    time."""
     signers: list[SignatureCheckCertificate] = Field(default_factory=list)
     counter_signers: list[SignatureCheckCertificate] = Field(
         default_factory=list, alias="counterSigners"

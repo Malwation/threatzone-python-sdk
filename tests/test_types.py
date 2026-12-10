@@ -178,9 +178,8 @@ class TestCommonTypes:
         assert h.sha1 == "b"
         assert h.sha256 == "c"
 
-    def test_hashes_missing_field_raises(self) -> None:
-        with pytest.raises(ValidationError):
-            Hashes.model_validate({"md5": "a", "sha1": "b"})
+    def test_hashes_missing_hash_is_none(self) -> None:
+        assert Hashes.model_validate({"md5": "a", "sha1": "b"}).sha256 is None
 
     def test_tag_model(self) -> None:
         t = Tag.model_validate({"type": "malware", "value": "trojan"})
@@ -2116,7 +2115,7 @@ class TestUrlAnalysisIndicatorsTypes:
     def test_browser_section(self, url_analysis_browser_section_payload: dict[str, Any]) -> None:
         section = UrlAnalysisBrowserSection.model_validate(url_analysis_browser_section_payload)
         assert section.section == "tls"
-        assert section.revision.startswith("9f2c")
+        assert section.manifest_hash.startswith("9f2c")
         assert section.updated_at == datetime(2025, 10, 9, 8, 53, 20, tzinfo=timezone.utc)
         assert section.data["tls"]["protocol"] == "TLS 1.3"
 
@@ -2143,7 +2142,8 @@ class TestMessageType:
 class TestConfigTypes:
     def test_device_preset_option(self, device_presets_payload: list[dict[str, Any]]) -> None:
         preset = DevicePresetOption.model_validate(device_presets_payload[1])
-        assert preset.id == "68b0000000000000000000a1"
+        assert preset.value == "68b0000000000000000000a1"
+        assert preset.accessible is True
         assert preset.name == "iPhone 15 Pro"
         assert preset.category == "mobile"
         assert preset.base_key == "iphone-15-pro"
@@ -2194,12 +2194,13 @@ class TestDownloadTypes:
     def test_media_file(self, sample_media_files: list[dict[str, Any]]) -> None:
         media = MediaFile.model_validate(sample_media_files[0])
         assert media.id == "media-1"
-        assert media.content_type == "image/png"
+        assert media.size_bytes is not None
 
     def test_media_file_round_trip(self, sample_media_files: list[dict[str, Any]]) -> None:
         first = MediaFile.model_validate(sample_media_files[0])
         dumped = first.model_dump(by_alias=True)
-        assert "contentType" in dumped
+        assert "sizeBytes" in dumped
+        assert MediaFile.model_validate(dumped) == first
 
     def test_media_file_kind(self, sample_media_files: list[dict[str, Any]]) -> None:
         screenshot = MediaFile.model_validate(sample_media_files[0])
@@ -2231,7 +2232,7 @@ class TestMeTypes:
     def test_plan_info(self, sample_user_info: dict[str, Any]) -> None:
         plan = PlanInfo.model_validate(sample_user_info["plan"])
         assert plan.plan_name == "Professional"
-        assert plan.file_limits.size_bytes == 104857600
+        assert plan.file_limits.file_size_bytes == 104857600
         assert plan.submission_limits.api_limit == 1000
 
     def test_module_info(self, sample_user_info: dict[str, Any]) -> None:
@@ -2714,14 +2715,11 @@ class TestAiReportTypes:
         assert report.report.ioc_review.summary is not None
         assert report.report.ioc_review.summary.reviewed_by_model is None
 
-    def test_regenerate_result_is_a_pending_report(
-        self, sample_ai_report_regenerate: dict[str, Any]
-    ) -> None:
+    def test_regenerate_result_is_queued(self, sample_ai_report_regenerate: dict[str, Any]) -> None:
         result = AiReportRegenerateResult.model_validate(sample_ai_report_regenerate)
-        assert isinstance(result, AiReportPending)
+        assert not isinstance(result, AiReportPending)
         assert result.status == "queued"
         assert result.message == "AI report regeneration queued"
-        assert result.stage is None
 
     def test_regenerate_result_keeps_unknown_status(self) -> None:
         result = AiReportRegenerateResult.model_validate({"status": "deduplicated"})
@@ -3526,8 +3524,8 @@ class TestUrlDownloadFile:
         assert download.file_name == "résumé.exe"
         assert download.filename == "résumé.exe.zip"
         assert download.detected_type == "exe"
-        assert download.mimetype == "application/vnd.microsoft.portable-executable"
-        assert download.file_size == 123456
+        assert download.mime_type == "application/vnd.microsoft.portable-executable"
+        assert download.size_bytes == 123456
         assert download.size == 6
         assert download.sha256 == "ab" * 32
         assert download.final_url == "https://cdn.example.com/r%C3%A9sum%C3%A9.exe"
@@ -3547,7 +3545,7 @@ class TestUrlDownloadFile:
 
     def test_bad_size_header_is_none(self) -> None:
         download = UrlDownloadFile(_zip_response({**_URL_DOWNLOAD_HEADERS, "x-file-size": "n/a"}))
-        assert download.file_size is None
+        assert download.size_bytes is None
 
     def test_without_a_file_name_header_the_filename_comes_from_content_disposition(
         self,
@@ -3562,7 +3560,7 @@ class TestUrlDownloadFile:
         download = AsyncUrlDownloadFile(_zip_response(_URL_DOWNLOAD_HEADERS))
         assert download.file_name == "résumé.exe"
         assert download.filename == "résumé.exe.zip"
-        assert download.file_size == 123456
+        assert download.size_bytes == 123456
         assert await download.read() == b"PK-ZIP"
 
 
@@ -4029,8 +4027,12 @@ class TestRequestAndResponseLiterals:
                 {"create", "delete", "set", "read", "write", "execve", "fork", "sysctl", "other"},
             ),
             (PlanInfo, "subs_time", {"monthly", "annual", "infinite", "custom"}),
-            (ModuleInfo, "module_name", {"sandbox", "static", "cdr", "url_analysis"}),
-            (Tag, "type", {"unknown", "informative", "benign", "suspicious", "malicious"}),
+            (ModuleInfo, "module_name", {"csi", "cdr", "unknown"}),
+            (
+                Tag,
+                "type",
+                {"user", "unknown", "informative", "benign", "suspicious", "malicious", "general"},
+            ),
             (
                 StaticScanResponse,
                 "level",

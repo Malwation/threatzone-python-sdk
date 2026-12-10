@@ -7,8 +7,13 @@
    {
     "seq": 0,
     "tOffsetSeconds": -0.6,
-    "pid": 6415,
-    "image": "redacted",
+    "process": {
+     "pid": 6415,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
     "text": "redacted"
    }
   ],

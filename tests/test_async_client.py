@@ -438,7 +438,7 @@ class TestAsyncDevicePresets:
             async with AsyncThreatZone(api_key=api_key) as client:
                 presets = await client.get_device_presets()
         assert all(isinstance(p, DevicePresetOption) for p in presets)
-        assert [p.id for p in presets] == [
+        assert [p.value for p in presets] == [
             "68b0000000000000000000a2",
             "68b0000000000000000000a1",
         ]
@@ -3162,7 +3162,7 @@ class TestAsyncDownloadUrl:
                 assert download.file_name == "setup v2.exe"
                 assert download.filename == "setup v2.exe.zip"
                 assert download.detected_type is None
-                assert download.file_size == 123456
+                assert download.size_bytes == 123456
                 assert download.tls_error == "CERT_HAS_EXPIRED"
                 saved = await download.save(tmp_path / download.filename)
         assert saved.read_bytes() == b"PK-ZIP-BYTES"

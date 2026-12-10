@@ -31,6 +31,36 @@ unknown to this SDK version."""
 NetworkProtocol = Literal["tcp", "udp", "dns", "http", "tls", "other"] | str
 """Network protocol of a row, in lower case. ``other`` is a protocol outside the five named
 ones. A newer server can send another value."""
+LevelReason = (
+    Literal[
+        "did_not_run",
+        "no_registered_program",
+        "equation_editor_missing",
+        "missing_companion_file",
+        "sample_crash_location",
+        "sample_crashed",
+        "url_unresolved",
+        "url_not_found",
+        "sample_exited_early",
+        "exit_after_checks",
+        "exit_after_checkin",
+        "environment_check_exit",
+        "region_check_exit",
+        "hosting_check_exit",
+        "usage_exit",
+        "sleep_request",
+        "console_input_wait",
+        "gui_input_wait",
+        "c2_unreachable",
+        "c2_not_reached",
+        "bot_key_refused",
+        "platform_disabled_sample",
+        "analysis_cut_short",
+        "ended_without_behaviour",
+    ]
+    | str
+)
+"""Code that explains a submission level. A newer server can send another value."""
 OperatingSystemPlatform = Literal["windows", "linux", "android", "macos"] | str
 TagOrigin = (
     Literal[
@@ -47,6 +77,11 @@ TagOrigin = (
     | str
 )
 TagAuthor = Literal["system", "user"] | str
+TagType = (
+    Literal["user", "unknown", "informative", "benign", "suspicious", "malicious", "general"] | str
+)
+"""Source and tone of a tag, not a level: ``user`` for a tag of a workspace member, a level
+name for an engine tag, or ``general``. A newer server can send another value."""
 SessionStateValue = (
     Literal[
         "running", "unavailable", "starting", "queued", "finished", "error", "capacity", "stopped"
@@ -87,6 +122,11 @@ MetafieldMap = dict[str, MetafieldEntry]
 
 def _empty_map_for_null(value: object) -> object:
     return {} if value is None else value
+
+
+NullableStrMap = Annotated[dict[str, str], BeforeValidator(_empty_map_for_null)]
+"""Field type of a ``dict[str, str]`` that the server can send as ``null``. A ``null`` reads as
+``{}``."""
 
 
 NullableMetafieldMap = Annotated[MetafieldMap, BeforeValidator(_empty_map_for_null)]
@@ -165,13 +205,13 @@ class Message(BaseModel):
 
 
 class Hashes(BaseModel):
-    """File hash values."""
+    """File hash values. A hash that the server does not have is ``None``."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    md5: str
-    sha1: str
-    sha256: str
+    md5: str | None = None
+    sha1: str | None = None
+    sha256: str | None = None
 
 
 class FileEntrypoint(BaseModel):
@@ -224,8 +264,6 @@ class FileInfo(BaseModel):
     """File size in bytes."""
     mime_type: str = Field(alias="mimeType")
     """MIME type of the file."""
-    file_type: str | None = Field(default=None, alias="fileType")
-    """File type that the server detected, for example ``PE32``. ``None`` when not known."""
     is_mimetype_checked: bool = Field(alias="isMimetypeChecked")
     declared_extension: str | None = Field(default=None, alias="declaredExtension")
     real_extension: str | None = Field(default=None, alias="realExtension")
@@ -245,7 +283,7 @@ class Tag(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    type: ThreatLevel | str
+    type: TagType
     value: str
     origins: list[TagOrigin] = Field(default_factory=list)
     """Engines that set the tag. Empty when no engine set it, for example a user tag."""

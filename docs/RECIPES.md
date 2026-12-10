@@ -187,7 +187,7 @@ mobile = next(p for p in presets if p.category == "mobile")
 created = client.create_url_submission(
     url,
     private=True,
-    metafields={"timeout": 240, "device_preset": mobile.id},
+    metafields={"timeout": 240, "device_preset": mobile.value},
     configurations={"networkConfig": "<network-config-id>"},
 )
 
@@ -936,7 +936,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
 
         with client.download_url("https://cdn.example.com/tools/setup.exe") as download:
             path = download.save(download.filename)
-            print(f"{download.file_name} ({download.file_size} bytes) -> {path}")
+            print(f"{download.file_name} ({download.size_bytes} bytes) -> {path}")
     except UrlFetchError as exc:
         print(f"Fetch failed: {exc.code} {exc.details}")
     except FileTooLargeError as exc:
@@ -948,7 +948,7 @@ with ThreatZone(api_key="<your-api-key>") as client:
 - The server follows at most 10 redirects, stops after 60 seconds, and refuses private
   targets on every hop.
 - `download_url()` stores nothing and creates no submission. The ZIP is AES-256 with the
-  password `infected`. `file_size` and `sha256` describe the fetched file, not the ZIP.
+  password `infected`. `size_bytes` and `sha256` describe the fetched file, not the ZIP.
 - `tls_error` is the certificate error code of the first TLS hop that failed verification,
   for example `CERT_HAS_EXPIRED`. The server still fetches the file.
 - The SDK never sends these `POST` requests again after a read or write timeout.

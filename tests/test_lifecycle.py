@@ -76,11 +76,10 @@ class TestFakeLifecycle:
     def test_list_and_search_rows_carry_the_lifecycle(self) -> None:
         uuid = self.fake.default_uuid
         row = self.client.list_submissions().items[0]
-        assert (row.uuid, row.lifecycle, row.finalized) == (uuid, "done", True)
-        assert row.finalized_at is not None
+        assert (row.uuid, row.lifecycle) == (uuid, "done")
         assert row.sha256 is not None
         found = self.client.search_by_sha256(row.sha256).items[0]
-        assert (found.lifecycle, found.finalized) == ("done", True)
+        assert found.lifecycle == "done"
 
     def test_a_submission_with_no_reports_stays_queued(self) -> None:
         sub = self.client.get_submission(self.fake.no_reports_uuid)

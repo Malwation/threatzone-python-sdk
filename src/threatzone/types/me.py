@@ -8,7 +8,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 PlanSubsTime = Literal["monthly", "annual", "infinite", "custom"]
-ModuleName = Literal["sandbox", "static", "cdr", "url_analysis"]
+ModuleName = Literal["csi", "cdr", "unknown"]
+"""Name of a workspace module record, in lower case. ``unknown`` when the module record is
+missing."""
 
 
 class WorkspaceBasicInfo(BaseModel):
@@ -53,7 +55,7 @@ class FileLimits(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     extensions: list[str]
-    size_bytes: int | None = Field(default=None, alias="sizeBytes")
+    file_size_bytes: int | None = Field(default=None, alias="fileSizeBytes")
     """Largest file size the plan accepts, in bytes. The value is 0 when the plan sets no
     file size limit."""
 

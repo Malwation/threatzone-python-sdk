@@ -59,7 +59,11 @@
       "initiator": "navigation",
       "state": "completed",
       "limitReason": null,
-      "capturedAt": "2026-11-11T10:00:00.000Z"
+      "capturedAt": "2026-11-11T10:00:00.000Z",
+      "suggestedFilename": "invoice.exe",
+      "frameUrl": "https://phish.example.com/",
+      "childSubmissionUuid": "a1b2c3d4-e5f6-4890-abcd-ef1234567890",
+      "capturedBy": "browser"
     },
     {
       "id": "c4e2a9b7-5d1f-4a3e-8b6c-2f1e0d9c8b7a",
@@ -74,10 +78,15 @@
       "initiator": "script",
       "state": "incomplete",
       "limitReason": null,
-      "capturedAt": "2026-11-11T10:01:30.000Z"
+      "capturedAt": "2026-11-11T10:01:30.000Z",
+      "suggestedFilename": null,
+      "frameUrl": null,
+      "childSubmissionUuid": null,
+      "capturedBy": "browser"
     }
   ],
   "threatAnalysis": {
+    "blacklist": true,
     "urlResults": [
       {
         "id": "3f1a9c0d5e7b2a64",
@@ -89,6 +98,7 @@
         "overview": [
           {
             "source": "phishtank",
+            "sourceLabel": "phishtank",
             "title": "Verified phishing site",
             "description": "URL reported as phishing by 3 independent reporters.",
             "verdict": "malicious"
@@ -98,6 +108,7 @@
         "threatDetails": [
           {
             "source": "phishtank",
+            "sourceLabel": "phishtank",
             "details": { "submissionId": 9123, "verified": true }
           }
         ],
@@ -108,8 +119,8 @@
           "sslCertificate": {
             "subject": "CN=phish.example.com",
             "issuer": "CN=Example CA",
-            "validTo": "2027-01-15T08:00:00.000Z",
             "validFrom": "2023-11-14T22:13:20.000Z",
+            "validTo": "2027-01-15T08:00:00.000Z",
             "fingerprint": "aa:bb:cc:dd:ee:ff:00:11"
           }
         }
@@ -145,11 +156,27 @@
       "detail": "5 tracker requests observed"
     }
   ],
+  "privacyUnavailableReason": null,
+  "privacyProvisional": false,
+  "privacyContext": {
+    "region": "DE",
+    "consentState": "before_consent",
+    "excludedAfterConsent": 3
+  },
   "impersonationTarget": {
-    "brandName": "PayPal",
+    "brandName": "paypal",
+    "displayName": "PayPal",
     "canonicalDomain": "paypal.com",
     "signals": ["favicon_match", "logo_brand"],
-    "confidence": "high"
+    "confidence": "high",
+    "evidence": [
+      {
+        "source": "typosquat",
+        "technique": "homoglyph",
+        "matchedToken": "paypal",
+        "comparedDomain": "paypal.com"
+      }
+    ]
   },
   "completeness": {
     "measuredSources": ["dns", "tls", "intel"],
@@ -170,8 +197,10 @@
     }
   ],
   "metafields": {
-    "timeout": { "value": 240, "label": "240 Seconds" },
-    "record_session": { "value": true, "label": null }
+    "timeout": { "value": 120, "label": "120 Seconds" },
+    "device_preset": { "value": "desktop", "label": "Desktop" },
+    "record_session": { "value": true, "label": "Enabled" },
+    "network_config": { "value": "tor_exit", "label": "Tor exit", "source": "submit" }
   },
   "scoredAt": "2026-08-27T10:00:00.000Z"
 }

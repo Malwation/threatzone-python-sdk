@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ListEnvelopeFields, ThreatLevel
+from .common import LevelReason, ListEnvelopeFields, ThreatLevel
 from .ioc_rows import (
     IoCBinding,
     IoCGrade,
@@ -33,8 +33,27 @@ IndicatorLevel = Literal["unknown", "informative", "benign", "suspicious", "mali
 """Indicator level. Any other string is also accepted, so a new server value does not fail
 the parse."""
 
-IndicatorOutcome = Literal["observed", "returned"] | str
-"""Result of an indicator behaviour. ``returned`` rows carry ``return_value``."""
+IndicatorOutcome = Literal["observed", "returned", "succeeded", "threw", "failed", "unknown"] | str
+"""Result of an indicator behaviour: ``observed``, ``returned``, ``succeeded``, ``threw``,
+``failed`` (the sandbox could not complete the action) or ``unknown`` (a stored result that names
+none of these values). ``returned`` rows carry ``return_value``."""
+
+IndicatorSource = (
+    Literal[
+        "ioc_extractor",
+        "yara_scanner",
+        "yara_generator",
+        "config_extractor",
+        "dynamic_scan",
+        "static_scan",
+        "signature_checker",
+        "cdr",
+        "eml_analyzer",
+        "url_analysis",
+    ]
+    | str
+)
+"""Engine of an indicator row. A newer server can send another value."""
 
 
 class IndicatorLevels(BaseModel):
@@ -109,7 +128,7 @@ class Indicator(BaseModel):
     """Row id. An overview row (YARA, signature check, configuration and URL analysis) has the
     id of the dynamic row it links to, or a 24-character hex id that stays the same while the
     analysis runs. Servers before Threat.Zone v3.9.0 send ``""`` for overview rows."""
-    source: str | None = None
+    source: IndicatorSource | None = None
     """Engine of the row: ``dynamic_scan`` for every dynamic row, else the engine of an overview
     row (for example ``static_scan`` or ``yara_scanner``). ``None`` when the row does not record
     one and on older servers."""
@@ -721,7 +740,7 @@ class OverviewSummary(BaseModel):
     score: float | None = None
     level: ThreatLevel | str | None = None
     """Submission level, the same value as ``Submission.level``."""
-    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    level_reasons: list[LevelReason] = Field(default_factory=list, alias="levelReasons")
     """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
     families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)

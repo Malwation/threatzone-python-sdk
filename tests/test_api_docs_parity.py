@@ -1,8 +1,8 @@
-"""The models keep every field of the documented v1 response examples of Threat.Zone v3.9.6.
+"""The models keep every field of the documented v1 response examples.
 
 Each file in ``fixtures/api_docs/`` is a verbatim copy of one response example of the Public
-API guide (``apps/public-api-service/docs/api/*.md`` at the ``v3.9.6`` tag). Copy the example
-again when the guide changes.
+API guide (``apps/public-api-service/docs/api/*.md``) of the API release that this SDK models.
+Copy the example again when the guide changes.
 """
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def test_browser_examples_parse_without_a_job_id() -> None:
     section = UrlAnalysisBrowserSection.model_validate(_example("url_analysis_browser_section"))
     indicators = UrlAnalysisIndicators.model_validate(_example("url_analysis_indicators"))
 
-    assert section.revision
+    assert section.manifest_hash
     assert indicators.snapshot is not None
     assert indicators.snapshot.browser_snapshot is not None
     assert indicators.snapshot.aggregation.high_score == 20

@@ -7,10 +7,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .ai_report import AiConfidence, AiReportStatus
+from .ai_report import AiConfidence, AiReportListStatus
 from .common import (
     FileInfo,
     Hashes,
+    LevelReason,
     ListEnvelopeFields,
     ReportStatus,
     ReportStatusValue,
@@ -178,7 +179,7 @@ class SubmissionAiReportBrief(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    status: AiReportStatus
+    status: AiReportListStatus
     level: ThreatLevel | str | None = None
     confidence: AiConfidence | None = None
 
@@ -202,7 +203,7 @@ class SubmissionListItem(BaseModel):
     score: float | None = None
     """Threat score (0-100). ``None`` when no score is available."""
     level: SubmissionLevel
-    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    level_reasons: list[LevelReason] = Field(default_factory=list, alias="levelReasons")
     """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
     """The first malware family that a configuration named, or ``None``."""
@@ -227,10 +228,6 @@ class SubmissionListItem(BaseModel):
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
     lifecycle: SubmissionLifecycle | None = Field(default=None, description=LIFECYCLE_DESCRIPTION)
-    finalized: bool = Field(default=False, description=FINALIZED_DESCRIPTION)
-    finalized_at: datetime | None = Field(
-        default=None, alias="finalizedAt", description=FINALIZED_AT_DESCRIPTION
-    )
 
 
 class SubmissionMetrics(BaseModel):
@@ -304,7 +301,7 @@ class Submission(BaseModel):
     A pure URL submission returns ``None`` until the final URL verdict. ``None``
     also when no score is available.
     """
-    level_reasons: list[str] = Field(default_factory=list, alias="levelReasons")
+    level_reasons: list[LevelReason] = Field(default_factory=list, alias="levelReasons")
     """Codes that explain ``level``. Empty when the server gives no reason."""
     family: str | None = None
     families: list[SubmissionFamily] = Field(default_factory=list, description=FAMILIES_DESCRIPTION)

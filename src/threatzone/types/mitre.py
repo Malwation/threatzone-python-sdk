@@ -25,12 +25,11 @@ class MitreTechniqueUsage(BaseModel):
     """Technique ID (``T####`` or ``T####.###``)."""
     name: str
     """Technique name from the ATT&CK catalog that ships with the platform."""
-    technique_name: str | None = Field(default=None, alias="techniqueName")
-    """Technique name from the ATT&CK catalog. ``None`` when the catalog has no name."""
-    tactic_name: str | None = Field(default=None, alias="tacticName")
-    """Tactic name from the ATT&CK catalog. ``None`` when the catalog has no name."""
     tactic_ids: list[str] = Field(alias="tacticIds")
     """Every tactic ID (``TA####``) of the technique, in ATT&CK matrix order."""
+    tactic_names: list[str | None] = Field(default_factory=list, alias="tacticNames")
+    """ATT&CK tactic names, in the order of ``tactic_ids``. An item is ``None`` when the ATT&CK
+    catalog of the platform has no tactic with that ID."""
     score: float
     """Highest score (0 to 100) of the indicators that carry the technique."""
     in_verdict_chain: bool = Field(alias="inVerdictChain")

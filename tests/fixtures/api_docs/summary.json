@@ -1,12 +1,26 @@
 {
   "score": 78.5,
+  "level": "malicious",
+  "levelReasons": [],
   "family": "AsyncRAT",
+  "families": [
+    {
+      "name": "AsyncRAT",
+      "source": "config_extractor",
+      "artifacts": [
+        "507f1f77bcf86cd799439015"
+      ],
+      "rules": []
+    }
+  ],
+  "configExtracted": true,
   "indicators": {
     "total": 9,
     "levels": {
       "malicious": 5,
       "suspicious": 3,
-      "benign": 1
+      "benign": 0,
+      "informative": 1
     }
   },
   "behaviorEventCount": 1342,
@@ -23,6 +37,10 @@
     "tcpCount": 28,
     "udpCount": 5,
     "threatCount": 3,
+    "exfilRequestCount": 0,
+    "typedCredentialCount": 0,
+    "windowsBackgroundCount": 4,
+    "hostAppBackgroundCount": 0,
     "countsAvailable": true,
     "availability": null,
     "sourceScope": null

@@ -38,7 +38,7 @@ def main(client: ThreatZone, url: str, output_dir: Path) -> UrlDownloadSubmissio
 
         with client.download_url(url) as download:
             path = download.save(output_dir / download.filename)
-            print(f"{download.file_name} ({download.file_size} bytes) -> {path}")
+            print(f"{download.file_name} ({download.size_bytes} bytes) -> {path}")
     except UrlFetchError as exc:
         print(f"Fetch failed: {exc.code} {exc.details}")
         raise

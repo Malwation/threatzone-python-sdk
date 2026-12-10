@@ -19,7 +19,7 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .common import ThreatLevel
+from .common import ListEnvelopeFields, ThreatLevel
 
 StringObservableKind = (
     Literal[
@@ -945,14 +945,16 @@ class StringItem(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     value: str
-    from_source: str = Field(alias="fromSource")
-    """Where the engine found the string, for example ``ascii`` or ``utf16``."""
+    from_source: str | None = Field(default=None, alias="fromSource")
+    """Where the engine found the string, for example ``ascii`` or ``utf16``. ``None`` when the
+    engine recorded none."""
     blacklist: bool
     hint: str | None = None
 
 
-class StringsPage(BaseModel):
-    """Response of ``GET /submissions/{uuid}/static-scan/strings/items``."""
+class StringsPage(ListEnvelopeFields):
+    """Response of ``GET /submissions/{uuid}/static-scan/strings/items``, in the list
+    envelope."""
 
     model_config = ConfigDict(populate_by_name=True)
 

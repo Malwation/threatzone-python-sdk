@@ -53,7 +53,7 @@ def main(client: ThreatZone, url: str) -> UrlAnalysisResponse:
 
     metafields: dict[str, object] = {"timeout": 240}
     if mobile is not None:
-        metafields["device_preset"] = mobile.id
+        metafields["device_preset"] = mobile.value
         print(f"Using device preset {mobile.name}")
 
     created = client.create_url_submission(

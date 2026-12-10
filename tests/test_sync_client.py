@@ -424,7 +424,7 @@ class TestDevicePresets:
         with ctx, ThreatZone(api_key=api_key) as client:
             presets = client.get_device_presets()
         assert all(isinstance(p, DevicePresetOption) for p in presets)
-        assert [p.id for p in presets] == [
+        assert [p.value for p in presets] == [
             "68b0000000000000000000a2",
             "68b0000000000000000000a1",
         ]
@@ -2537,7 +2537,7 @@ class TestRegenerateAiReport:
         with ctx, ThreatZone(api_key=api_key) as client:
             result = client.regenerate_ai_report("sub-789")
         assert isinstance(result, AiReportRegenerateResult)
-        assert isinstance(result, AiReportPending)
+        assert not isinstance(result, AiReportPending)
         assert result.status == "queued"
         assert _call_method(mock) == "POST"
         assert _call_url(mock).endswith("/submissions/sub-789/ai-report/regenerate")
@@ -3247,7 +3247,7 @@ class TestDownloadUrl:
             assert dl.file_name == "setup v2.exe"
             assert dl.filename == "setup v2.exe.zip"
             assert dl.detected_type == "exe"
-            assert dl.file_size == 123456
+            assert dl.size_bytes == 123456
             assert dl.sha256 == "ab" * 32
             assert dl.final_url == "https://cdn.example.com/setup%20v2.exe"
             assert dl.tls_error is None

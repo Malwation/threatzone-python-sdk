@@ -163,7 +163,7 @@ def test_every_approved_browser_section(
     result = sync_client.get_url_analysis_browser_section(uuid, section)
     assert isinstance(result, UrlAnalysisBrowserSection)
     assert result.section == section
-    assert result.revision
+    assert result.manifest_hash
     assert result.data
 
 

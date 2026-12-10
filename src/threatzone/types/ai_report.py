@@ -12,11 +12,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AiVerdict = Literal["malicious", "suspicious", "benign", "unknown"] | str
+AiVerdict = Literal["unknown", "informative", "benign", "suspicious", "malicious"] | str
 AiConfidence = Literal["high", "medium", "low"] | str
 AiReportStatusFilter = Literal["completed", "stale", "failed", "skipped_quota", "in_progress"]
 """AI report status of the ``ai_report_status`` filter of ``list_submissions()``."""
 AiReportStatus = AiReportStatusFilter | str
+AiReportListStatus = Literal["in_progress", "completed", "failed", "stale"] | str
+"""AI report state on a submission list row. A newer server can send another value."""
+AiReportRegenerateStatus = Literal["queued"] | str
 AiReportPendingStatus = Literal["in_progress", "waiting_for_analysis", "queued"] | str
 AiReportProgressStage = Literal["collecting", "screenshots", "writing"] | str
 AiReportQueueReason = Literal["finalized", "regenerate", "stale_refresh"] | str
@@ -351,7 +354,7 @@ class AiReportPending(BaseModel):
     stage: AiReportProgressStage | None = None
 
 
-class AiReportRegenerateResult(AiReportPending):
+class AiReportRegenerateResult(BaseModel):
     """Answer of ``POST /submissions/{uuid}/ai-report/regenerate`` (HTTP 202).
 
     ``status`` is ``queued``. A second request in the next 10 minutes returns
@@ -359,4 +362,7 @@ class AiReportRegenerateResult(AiReportPending):
     ``get_ai_report()`` for the result.
     """
 
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: AiReportRegenerateStatus
     message: str | None = None

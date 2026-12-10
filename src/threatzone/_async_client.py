@@ -368,7 +368,7 @@ class AsyncThreatZone:
     async def get_device_presets(self) -> list[DevicePresetOption]:
         """List the browser device presets your plan can select.
 
-        Pass a preset `id` as the `device_preset` metafield on
+        Pass a preset `value` as the `device_preset` metafield on
         create_url_submission().
         """
         response = await self._http.get("/config/device-presets")
@@ -2847,10 +2847,10 @@ class AsyncThreatZone:
             uuid: Submission UUID.
 
         Returns:
-            AiReportRegenerateResult with ``status == "queued"`` (HTTP 202). It
-            is an AiReportPending. A second request in the next 10 minutes
-            returns the same result and does not queue a second report. Poll
-            get_ai_report() for the new report.
+            AiReportRegenerateResult with ``status == "queued"`` (HTTP 202). A
+            second request in the next 10 minutes returns the same result and
+            does not queue a second report. Poll get_ai_report() for the new
+            report.
 
         Raises:
             BadRequestError: When AI reports are disabled on the platform
@@ -3496,7 +3496,7 @@ class AsyncThreatZone:
 
         Returns:
             AsyncUrlDownloadFile for streaming or saving the ZIP. ``file_name``,
-            ``detected_type``, ``mimetype``, ``file_size``, ``sha256``, ``final_url``
+            ``detected_type``, ``mime_type``, ``size_bytes``, ``sha256``, ``final_url``
             and ``tls_error`` describe the fetched file.
 
         Raises:

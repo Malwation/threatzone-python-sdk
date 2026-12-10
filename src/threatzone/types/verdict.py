@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .common import ThreatLevel
+from .processes import ProcessRef
 
 VerdictStoryCategory = (
     Literal[
@@ -46,8 +47,10 @@ class VerdictSequenceEntry(BaseModel):
     """Framework evidence sequence number of the action."""
     t_offset_seconds: float | None = Field(default=None, alias="tOffsetSeconds")
     """Seconds from the sample start."""
-    pid: int | None = None
-    image: str | None = None
+    process: ProcessRef | None = None
+    """The process of the action. ``name`` is the image name that the framework records;
+    ``pid_gen``, ``image`` and ``cwd`` are always ``None``. ``None`` when the action names no
+    process."""
     text: str
 
 

@@ -462,7 +462,7 @@ def _me(**plan_overrides: Any) -> dict[str, Any]:
         "startsAt": "2026-10-15T10:55:26.100Z",
         "endsAt": None,
         "subsTime": "infinite",
-        "fileLimits": {"extensions": [], "sizeBytes": 3221225472},
+        "fileLimits": {"extensions": [], "fileSizeBytes": 3221225472},
         "submissionLimits": {
             "apiLimit": 1000000,
             "dailyLimit": 10000,
@@ -507,7 +507,7 @@ class TestMeFields:
         me = UserInfo.model_validate(_me())
         assert me.plan.starts_at == datetime(2026, 10, 15, 10, 55, 26, 100000, tzinfo=timezone.utc)
         assert me.plan.ends_at is None
-        assert me.plan.file_limits.size_bytes == 3221225472
+        assert me.plan.file_limits.file_size_bytes == 3221225472
         assert me.modules[0].starts_at == datetime(2026, 10, 1, tzinfo=timezone.utc)
         assert me.modules[0].ends_at == datetime(2027, 10, 1, tzinfo=timezone.utc)
 
@@ -516,9 +516,9 @@ class TestMeFields:
         for key in ("startsAt", "endsAt"):
             del payload["plan"][key]
             del payload["modules"][0][key]
-        del payload["plan"]["fileLimits"]["sizeBytes"]
+        del payload["plan"]["fileLimits"]["fileSizeBytes"]
         me = UserInfo.model_validate(payload)
-        assert (me.plan.starts_at, me.plan.file_limits.size_bytes) == (None, None)
+        assert (me.plan.starts_at, me.plan.file_limits.file_size_bytes) == (None, None)
 
 
 class TestRegressionShapes:

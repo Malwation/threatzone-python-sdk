@@ -11,9 +11,9 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 
 ### Breaking
 
-- The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown`.
+- The AI report field `verdict` is now `level` on `AiReport` and `AiReportSummary`. `AiVerdict` drops `inconclusive` and adds `unknown` and `informative`.
 - `Tag.origin` is now `Tag.origins`, a list. A tag that no engine set has an empty list.
-- `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown` or `mitre_techniques`.
+- `search_by_sha256()` returns `ListEnvelope[SubmissionListItem]`. It shares one row type with `list_submissions()`. The row has no `file`, `score_breakdown`, `mitre_techniques` or `finalized`; read `lifecycle`, or call `get_submission()` for `finalized`.
 - `wait_for_completion()` waits until the result is final: `finalized` is `True`, or `lifecycle` is `done` or `failed`. It returns later than in 1.4.0, which returned when every report was `completed` or `error`. A `failed` submission is returned, not raised.
 - `wait_for_completion(timeout=None)` is the new default. The deadline is the requested analysis time of the dynamic report plus 600 seconds (`WAIT_PADDING_SECONDS`), or 600 seconds when the submission has no dynamic report or no requested time. The `AnalysisTimeoutError` message has the last `lifecycle`.
 - `Submission.is_complete()` returns `True` when `finalized` is `True`, or `lifecycle` is `done` or `failed`. The report statuses do not count, so a submission with no reports is not complete.
@@ -63,7 +63,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `ReportStatus.operating_system` is sent on `dynamic` rows only.
 - `RunNotes.is_dump_collector_activated` is now `RunNotes.dump_collector_enabled` (wire name `dumpCollectorEnabled`). `Killchain.dump_collector_active` is now `Killchain.dump_collector_enabled`.
 - `requested_analysis_seconds()` reads the `timeout` entry of `ReportStatus.metafields`.
-- Every file size is now `size_bytes` (wire name `sizeBytes`, `int | None`): `FileInfo.size`, `SubmissionListItem.size`, `UrlDownloadSubmission.size`, `IoCFile.size`, `Artifact.size`, `MediaFile.size`, `EmlAnalysisAttachment.size`, `RunJavaOutput.size`, `UrlAnalysisDownloadedFile.size`, `StaticScanOneNoteEmbeddedFile.size`, `KillchainDumpFile.file_size`, `KillchainDroppedFile.file_size`, `CdrSanitizedFileInfo.file_size` and `FileLimits.file_size_bytes`.
+- Every file size is now `size_bytes` (wire name `sizeBytes`, `int | None`): `FileInfo.size`, `SubmissionListItem.size`, `UrlDownloadSubmission.size`, `IoCFile.size`, `Artifact.size`, `MediaFile.size`, `EmlAnalysisAttachment.size`, `RunJavaOutput.size`, `UrlAnalysisDownloadedFile.size`, `StaticScanOneNoteEmbeddedFile.size`, `KillchainDumpFile.file_size`, `KillchainDroppedFile.file_size` and `CdrSanitizedFileInfo.file_size`.
 - `StaticScanFileInfo.filesize` (display text) is now `size_bytes` (`int | None`, wire name `sizeBytes`).
 - `KillchainDroppedFile.guest_size` is now `guest_size_bytes` (wire name `guestSizeBytes`).
 - `ReportStatus.duration` and `SubmissionOverview.duration` are now `duration_seconds` (wire name `durationSeconds`).
@@ -72,7 +72,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - These times are now `datetime | None` (ISO 8601 UTC on the wire), not Unix milliseconds or text: `FileHistory.last_received_at`, `DynamicSession.expires_at`, `UrlAnalysisSession` `started_at`, `recording_started_at`, `ready_at`, `expires_at`, `finished_at` and `stop_requested_at`, `UrlAnalysisSessionStop.expires_at`, `UrlAnalysisBrowserSection.updated_at`, `UrlScoreExplanation.scored_at` and `NetworkConfigListItem` `created_at` and `updated_at`.
 - `get_url_analysis_indicator_evidence()` keyword `scored_at` is a `datetime`. The SDK sends it in UTC with milliseconds, for example `2026-11-12T09:30:00.000Z`.
 - `SignatureCheckResult.artifact` is now `artifact_id` (wire name `artifactId`), and `SignatureCheckResult.data` is the typed `SignatureCheckData`, not a dict.
-- `BehaviourExit.status` is `BehaviourExitStatus` (`succeeded`, `failed`, `signalled`, `unknown`). `Indicator.outcome` is `IndicatorOutcome` (`observed`, `returned`).
+- `BehaviourExit.status` is `BehaviourExitStatus` (`succeeded`, `failed`, `signalled`, `unknown`). `Indicator.outcome` is `IndicatorOutcome` (`observed`, `returned`, `succeeded`, `threw`, `failed`, `unknown`).
 - `FileInfo.mimetype`, `SubmissionListItem.mimetype` and `UrlDownloadSubmission.mimetype` are now `mime_type` (wire name `mimeType`).
 - `StaticScanResponse.report_format` is now `format` (wire name `format`).
 - `KillchainProcess.process_name` and `work_dir` are now `name` and `cwd`, the same names as on `Process`.
@@ -106,11 +106,19 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - Every `limit=` keyword is now `page_size=` and is sent as `pageSize`.
 - `get_dns_queries()`, `get_http_requests()`, `get_tcp_connections()`, `get_udp_connections()`, `get_network_threats()` and `get_network_exfil_requests()` return `ListEnvelope[Row]`. Read the rows from `.items`.
 - A list response that is not an envelope raises `ThreatZoneError`.
-- `MitreResponse`, `SignatureCheckResponse`, `BehaviourFacets`, `BehaviourMatches`, `NetworkHttpPackets` and `NetworkFlowPackets` carry the envelope fields. `MitreResponse.items` is required.
+- `MitreResponse`, `SignatureCheckResponse`, `BehaviourFacets`, `BehaviourMatches`, `NetworkHttpPackets`, `NetworkFlowPackets` and `StringsPage` carry the envelope fields. `MitreResponse.items` is required. `StringsPage.page_size` is the window size (`end - start`) and `StringsPage.next` is the path of the next window.
 - `BehaviourSummary.total_count` is now `total`, and `StringsPage.items_count` is now `total`.
 - `NetworkThreatTls.ja3s_hash` and `ja3s_string` are `str | None`. The server sends `null`, not `""`, when the capture has no server hello. The same applies to `Process.cwd`, `KillchainProcess.cwd` and `Indicator.outcome`.
 - `FakeThreatZoneAPI` sends the static-scan `imports` section in the API shape `{files, entries}`, not a list of `{library, functions}`.
 - `FakeThreatZoneAPI.register_url_analysis()` keyword `safe_browsing` is now `session_started`.
+- `DevicePresetOption.id` is now `DevicePresetOption.value` (wire name `value`), the option slug to send as the `device_preset` metafield.
+- `UrlAnalysisBrowserSection.revision` is now `manifest_hash` (wire name `manifestHash`), the SHA-256 hash of the browser snapshot manifest.
+- `VerdictSequenceEntry.pid` and `image` are now `VerdictSequenceEntry.process` (`ProcessRef` or `None`). `process.name` is the image name that the framework records.
+- `UrlDownloadFile.mimetype` and `file_size` (also on `AsyncUrlDownloadFile`) are now `mime_type` and `size_bytes`, the names of `UrlDownloadSubmission`. They still read the `X-File-Mimetype` and `X-File-Size` headers.
+- `AiReportRegenerateResult` is no longer a subclass of `AiReportPending` and has no `stage`. Its `status` is `AiReportRegenerateStatus` (`queued`).
+- `ModuleInfo.module_name` is `csi`, `cdr` or `unknown` (the module record is missing), in lower case.
+- These fields are now `str | None`: `Hashes.md5`, `sha1` and `sha256`, `EmlAnalysisHeaders.message_id`, `subject`, `date` and `from_email`, `EmlAnalysisAttachment.filename`, `extension` and `mime_type`, `EmlAnalysisQrResult.data` and `filename`, and `StringItem.from_source`. A `null` from the server reads as `None`. `EmlAnalysisAttachment.hash` reads a `null` as `{}`.
+- `UrlAnalysisThreatAnalysis.blacklist` is `bool | None`: `True` when any checked URL is on at least two blacklist feeds.
 
 ### Added
 
@@ -148,19 +156,18 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `SubmissionListItem` carries `score`, `level_reasons`, `family`, `families`, `config_extracted`, `config_count`, `updated_at`, `hashes` and `ai_report` (`SubmissionAiReportBrief`: `status`, `level`, `confidence`).
 - `family` (repeatable) and `config_extracted` parameters on `list_submissions()` and `iter_submissions()`.
 - `FakeThreatZoneAPI.coper_octo_uuid`: one Android APK with two configurations, Coper and Octo.
-- `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`), `finalized` and `finalized_at` on `Submission` and `SubmissionListItem` (list and SHA-256 search rows).
+- `lifecycle` (`SubmissionLifecycle`: `queued`, `running`, `finalizing`, `done`, `failed`) on `Submission` and `SubmissionListItem` (list and SHA-256 search rows). `finalized` and `finalized_at` on `Submission`.
 - `requested_analysis_seconds(submission)` in `threatzone.types`: the requested analysis time of the dynamic report in seconds, or `None`.
 - `FakeThreatZoneAPI` walks a submission through `queued`, `running`, `finalizing` and `done`, and adds the lazy scenarios `finalizing_uuid`, `failed_uuid`, `stuck_uuid_timeout_300`, `stuck_static_uuid`, `future_lifecycle_uuid` and `no_reports_uuid`.
 - `disposition` parameter on `get_url_analysis_indicators()` (`Sequence[UrlScoreIndicatorDispositionFilter]`, sent comma-separated).
 - `UrlScoreExplanation.revision`, the revision of the explanation (32 hex characters).
-- `source_label` on `UrlAnalysisThreatOverviewItem` and `UrlAnalysisThreatDetailItem`: the display name of the source.
+- `source_label` on `UrlAnalysisThreatOverviewItem`, `UrlAnalysisThreatDetailItem` and `UrlAnalysisIntelDetection`: the display name of the source.
 - `MetafieldEntry` (`value`, `label`, `source`) and `MetafieldMap` (`dict[str, MetafieldEntry]`).
 - `SessionStateValue`: `running`, `unavailable`, `starting`, `queued`, `finished`, `error`, `capacity` and `stopped`. `UrlAnalysisSession.state` and `DynamicSession.state` use it.
 - `FakeThreatZoneAPI` serves the URL evidence route by `revision`, filters URL indicators by `disposition` and sends a URL report certificate.
 - `BehaviourExit.exit_code`, `Indicator.return_value`, and `md5`, `sha1` and `download_link` on `CdrSanitizedFileInfo`.
-- `SignatureCheckData` (`signed`, `verified`, the file version facts, `date_signed`, `verification_time`, `signers`, `counter_signers`, `tags`) and `SignatureCheckCertificate`.
+- `SignatureCheckData` (`signed`, `verified`, `verification_status`, the file version facts with `product_version`, `signed_at`, `verified_at`, `signers`, `counter_signers`, `tags`) and `SignatureCheckCertificate`. `signed` and `verified` are `bool | None`. `verification_status` is `SignatureVerificationStatus` (`verified`, `unsigned`, `invalid_signature`, `revoked_certificate`, `expired_certificate`, `self_signed_certificate`, `untrusted_certificate`, `not_verified`, `failed`, `unknown`).
 - `BehaviourExitStatus` and `IndicatorOutcome` in `threatzone.types`.
-- `FileInfo.file_type` (wire name `fileType`), the detected file type, for example `PE32`.
 - `ProcessMethod`, the type of `Process.method` and `KillchainProcess.method`.
 - `create_url_submission()`, `create_open_in_browser_submission()`, `analyze_artifact()` and `create_url_download_submission()` send an `Idempotency-Key` header: a new UUID4 per call, or the new `idempotency_key=` keyword. An error raised by these calls carries the key as `idempotency_key`. `download_url()` sends no key.
 - `UnprocessableEntityError` (HTTP 422) and its subclass `IdempotencyKeyReusedError` (`422 IDEMPOTENCY_KEY_REUSED`): a key sent again with a different request.
@@ -170,7 +177,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `FakeThreatZoneAPI` serves the canonical paths and keeps the old paths as aliases. It stores the first response of each `Idempotency-Key` on the url-analysis, open-in-browser, url-download (submit mode) and artifact analyze routes, returns it for the same request and answers `422 IDEMPOTENCY_KEY_REUSED` for a different one.
 - `stream_media_file(uuid, file_id, *, source=None)` on both clients returns a `DownloadResponse` (`AsyncDownloadResponse` on the async client). Use it for a large video. `get_media_file()` and `get_screenshot()` still return `bytes`.
 - Closed request types: `MediaSource` (`source` of the media routes), `SubmissionSort` and `SortOrder` (`sort` and `order` of `list_submissions()` and `iter_submissions()`), `SubmissionTypeFilter` (`type` of the same methods) `NetworkAttributionFilter` (`attribution` of the network routes), `IoCSourceFilter` (`source` of `get_iocs()`), `ArtifactSourceFilter` (`source` of `get_artifacts()`) and `NetworkHostGroupFilter` (`group` of `get_network_endpoints()`).
-- `NetworkConfigListItem.type` and `protocol`, `ProcessEventItem.type` and `mode`, `PlanInfo.subs_time`, `ModuleInfo.module_name`, `Tag.type` and `StaticScanResponse.level` are typed as `Literal[...] | str`.
+- `NetworkConfigListItem.type` and `protocol`, `ProcessEventItem.type` and `mode`, `PlanInfo.subs_time`, `ModuleInfo.module_name`, `Tag.type` and `StaticScanResponse.level` are typed as `Literal[...] | str`. `Tag.type` is `TagType` (`user`, `unknown`, `informative`, `benign`, `suspicious`, `malicious`, `general`): the source and tone of the tag, not a level.
 - Typed static-scan models: `StaticScanResponse.pe` (`exe`, `dotnet`), `.elf`, `.office`, `.pdf` and `.apk` return `StaticScanPe`, `StaticScanElf`, `StaticScanOffice`, `StaticScanPdf` and `StaticScanApk`, or `None` for another format. The keys of other formats stay in `.model_extra`.
 - `get_submission_metrics()` on both clients (`GET /submissions/metrics`) returns `SubmissionMetrics` (`total`, `levels`). It takes the filters of `list_submissions()` without `page`, `page_size`, `sort` and `order`.
 - `scope`, `report_type`, `report_status`, `environment`, `ai_report_status`, `search`, `min_score` and `max_score` parameters on `list_submissions()` and `iter_submissions()`, sent as `scope`, `reportType`, `reportStatus`, `environment`, `aiReportStatus`, `search`, `minScore` and `maxScore`. `SubmissionScopeFilter`, `ReportTypeFilter`, `ReportStatusFilter` and `AiReportStatusFilter` are their closed types.
@@ -180,9 +187,9 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `RunNotes.human_simulation` (`HumanSimulation`: `on`, `identity`, `extension_seconds`, `login_detection`, `pointer_moves`, `actions`; `HumanSimulationIdentity`: `name`, `email`, `password`, `culture`; `HumanSimulationAction`: `code`, `text`, `at_seconds`). The API returns the identity that the run typed, including the password.
 - `RunNote.at_seconds` and `RunNote.until_seconds`.
 - `HttpRequest.answered`: `False` for a request that the sample tried in a run without internet access.
-- `MitreTechniqueUsage.technique_name` and `tactic_name`.
+- `MitreTechniqueUsage.tactic_names`: the ATT&CK tactic names in the order of `tactic_ids`. An item is `None` when the catalog has no tactic with that ID.
 - `UrlAnalysisDownloadedFile` `suggested_filename`, `frame_url`, `captured_by` and `child_submission_uuid`.
-- `UrlAnalysisSession.navigations` (`UrlAnalysisNavigation`) and `analyst_actions` (`UrlAnalysisAnalystAction`).
+- `UrlAnalysisSession.navigations` (`UrlAnalysisNavigation`: `url`, `committed_at`) and `analyst_actions` (`UrlAnalysisAnalystAction`: `kind`, `occurred_at`).
 - `MediaFile.url` and `MediaFile.ordinal`.
 - `DynamicSession.remaining_seconds` (whole seconds left at the time of the response), `extensions_used` and `extensions_max`.
 - `EmlAnalysis.authentication` (`EmlAuthentication`: `spf`, `dkim`, `dmarc`), `links` (`EmlLink`: `url`, `text`) and `sender_domain`, and `EmlAnalysisAttachment.artifact_id`.
@@ -190,6 +197,8 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `add_submission_tag()`, `remove_submission_tag()`, `set_submission_private()` and `delete_submission()` on both clients (`POST` and `DELETE /submissions/{uuid}/tags`, `PATCH` and `DELETE /submissions/{uuid}`). The tag methods return `ListEnvelope[Tag]`. `delete_submission()` returns `None`.
 - `TagLimitReachedError` (`409 TAG_LIMIT_REACHED`, subclass of `APIError`): a submission holds at most 3 user tags.
 - `FakeThreatZoneAPI` serves `GET /submissions/metrics`, `GET /submissions/{uuid}/network/typed-credentials`, `GET /submissions/{uuid}/url-analysis/similar` and `GET /submissions/{uuid}/download/archive`, and sends the new response fields.
+- `DevicePresetOption.accessible`: `True` when the plan of the caller can select the preset.
+- Open types of response values in `threatzone.types`: `AiReportListStatus` (`SubmissionAiReportBrief.status`: `in_progress`, `completed`, `failed`, `stale`), `AiReportRegenerateStatus`, `TagType`, `LevelReason` (the 24 codes of `level_reasons` on `Submission`, `SubmissionListItem` and `OverviewSummary`), `IndicatorSource` (`Indicator.source`), `EnvironmentArchitecture` and `EnvironmentFormat` (`EnvironmentOption.architecture`, `formats` and `default_for`), `MediaKind` (`MediaFile.kind`: `video`, `screenshot`, `interaction`, `page`, `linked_visit`), `SignatureVerificationStatus`, `UrlAnalystActionKind`, `UrlDownloadCapturedBy` (`UrlAnalysisDownloadedFile.captured_by`) and `SimilarUrlDimension` (`SimilarUrlAnalysis.matched_dimensions`).
 
 ### Changed
 
@@ -201,6 +210,9 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - The two url_download methods use a 120 second timeout.
 - `NetworkThreat.timeshift_seconds` is the alert time from the run start, or `None` when unknown.
 - `NetworkEndpoint.max_alert_severity_level` is `int | None`, on the scale of `NetworkThreat.priority`.
+- `UrlScoreVerdict` and `UrlScoreIndicatorLevel` list the five levels `unknown`, `informative`, `benign`, `suspicious` and `malicious`.
+- `MetafieldOption.default` and the option `value` accept a `float`.
+- `FakeThreatZoneAPI` sends no `finalized` or `finalizedAt` on list and SHA-256 search rows.
 
 ### Removed
 
@@ -226,10 +238,10 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `VerdictNarrative.headline`, `tier_reason` and `text`. Read `Verdict.summary`.
 - `Indicator.summary`, `what_happened`, `why_it_matters` and `why_matched`. Read `description`.
 - `IndicatorRelated.t_offset_s` and `IndicatorRelated.actor`, and the `IndicatorRelatedActor` model. There is no replacement.
-- `UrlAnalysisResponse.job_id`, `UrlAnalysisBrowserSnapshot.job_id` and `revision`, `UrlScoreBrowserSnapshot.job_id`, `UrlAnalysisBrowserSection.job_id` and `UrlScoreExplanation.job_id`. Read `UrlScoreExplanation.revision` for the evidence route and `UrlAnalysisBrowserSection.revision` for a browser section.
+- `UrlAnalysisResponse.job_id`, `UrlAnalysisBrowserSnapshot.job_id` and `revision`, `UrlScoreBrowserSnapshot.job_id`, `UrlAnalysisBrowserSection.job_id` and `UrlScoreExplanation.job_id`. Read `UrlScoreExplanation.revision` for the evidence route and `UrlAnalysisBrowserSection.manifest_hash` for a browser section.
 - `UrlScoreExplanation.schema_version`, `scoring_version` and `pass_`, and `UrlScorePass`. There is no replacement.
 - `UrlScoreIndicator.rule_id`, `original_rule_score`, `weighted_points` and `suppressed_by`. Read `id`, `source`, `level` and `disposition`.
-- `UrlAnalysisThreatAnalysis.overview`, `blacklist` and `threat_details`. Read the `url_results` node with `parent_id=None`.
+- `UrlAnalysisThreatAnalysis.overview` and `threat_details`. Read the `url_results` node with `parent_id=None`.
 - `UrlAnalysisIpInfo.threat_status` and `UrlAnalysisThreatStatus`. Read `UrlAnalysisResponse.threat_analysis`.
 - `UrlAnalysisResponse.extracted_file` and `UrlAnalysisExtractedFile`. Read `downloaded_files`.
 - `UrlAnalysisResponse.verdict_provenance` and `UrlAnalysisVerdictProvenance`. There is no replacement.
@@ -253,7 +265,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `IndicatorAuthor`. Its only user was `Indicator.author`.
 - The `type`, `pid`, `operation` and `process_name` parameters of `get_behaviours()`. Use `types`, `pids`, `operations` and `process_name_contains`.
 - `PlanInfo.start_time`, `PlanInfo.end_time`, `ModuleInfo.start_time` and `ModuleInfo.end_time` (display text). Read `starts_at` and `ends_at`.
-- `FileLimits.file_size` (display text). Read `FileLimits.size_bytes`.
+- `FileLimits.file_size` (display text). Read `FileLimits.file_size_bytes`.
 - `StaticScanOneNoteEmbeddedFile.filesize` (display text). Read `size_bytes`.
 - `Submission.filename`. Read `Submission.file.name`; `file` is `None` for a URL submission.
 - `FileInfo.extension`. Read `declared_extension` and `real_extension`.
@@ -268,6 +280,7 @@ SDK 1.5.0 models the Public API of Threat.Zone <PR (4) release version>. It does
 - `ReportStatus.metafield_values` and `ReportStatus.metafield_value_labels`. Read `ReportStatus.metafields`: each entry has `value` and `label`.
 - `MetafieldValue`, the value type of `ReportStatus.metafield_values`. There is no replacement alias; `MetafieldEntry.value` holds the value.
 - `ReportStatus.execution_duration_seconds`. Call `requested_analysis_seconds(submission)`.
+- `MediaFile.content_type`. The API does not send it.
 
 ## [1.4.0] - 2026-11-28
 

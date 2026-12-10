@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
+from urllib.parse import urlencode
 
 from threatzone.types import (
     LEVEL_PRIORITY,
@@ -138,7 +139,6 @@ def _file_info_for(state: SubmissionState) -> dict[str, Any]:
         "name": state.filename,
         "sizeBytes": 1024,
         "mimeType": "application/octet-stream",
-        "fileType": None,
         "isMimetypeChecked": True,
         "declaredExtension": extension,
         "realExtension": extension,
@@ -332,7 +332,7 @@ def _submission_list_item_payload(state: SubmissionState) -> dict[str, Any]:
     breakdown = _live_score_breakdown(state)
     return {
         **_family_fields(state),
-        **_lifecycle_fields(state),
+        "lifecycle": state.lifecycle(),
         "uuid": state.uuid,
         "score": breakdown["score"] if breakdown is not None else None,
         "hashes": _hashes_for(state) if state.type == "file" else None,
@@ -962,9 +962,8 @@ def _mitre_items(state: SubmissionState) -> list[dict[str, Any]]:
             {
                 "techniqueId": technique_id,
                 "name": name,
-                "techniqueName": name,
-                "tacticName": _MITRE_TACTIC_NAMES.get(tactic_ids[0]),
                 "tacticIds": tactic_ids,
+                "tacticNames": [_MITRE_TACTIC_NAMES.get(tactic_id) for tactic_id in tactic_ids],
                 "score": max((_indicator_score(seed) for _, seed in carriers), default=0),
                 "inVerdictChain": any(seed.level == "malicious" for _, seed in carriers),
                 "attempted": False,
@@ -1127,10 +1126,19 @@ def build_static_scan_strings_page(
     window_start = start if start is not None else 0
     window_limit = window_start + STRINGS_WINDOW_MAX_SPAN
     window_end = max(window_start, min(end if end is not None else window_limit, window_limit))
+    span = window_end - window_start
+    page_size = max(span, 1)
+    next_query = {**({"search": search} if search else {}), "start": window_end}
+    next_query["end"] = window_end + page_size
     return StringsPage.model_validate(
         {
             "items": matched[window_start:window_end],
             "total": len(matched),
+            "page": window_start // page_size + 1,
+            "pageSize": page_size,
+            "next": f"/submissions/{state.uuid}/static-scan/strings/items?{urlencode(next_query)}"
+            if span > 0 and window_end < len(matched)
+            else None,
             "start": window_start,
             "end": window_end,
             "downloadLink": f"/public-api/submissions/{state.uuid}/static-scan/strings",
@@ -1200,7 +1208,12 @@ def build_signature_check_response(state: SubmissionState) -> SignatureCheckResp
     items: list[dict[str, Any]] = [
         {
             "artifactId": artifact,
-            "data": {"signed": False, "verified": False, "tags": ["unsigned"]},
+            "data": {
+                "signed": False,
+                "verified": False,
+                "verificationStatus": "unsigned",
+                "tags": ["unsigned"],
+            },
         }
     ]
     return SignatureCheckResponse.model_validate(all_rows(items))
@@ -2467,6 +2480,7 @@ def build_url_analysis_response(state: SubmissionState) -> UrlAnalysisResponse:
         "responseHeaders": {"server": "fake"},
         "downloadedFiles": _url_downloaded_files(state, target_url),
         "threatAnalysis": {
+            "blacklist": state.level == "malicious",
             "urlResults": [
                 {
                     "id": hashlib.sha256(target_url.encode("utf-8")).hexdigest()[:16],
@@ -2722,7 +2736,7 @@ def build_url_analysis_session(state: SubmissionState) -> UrlAnalysisSession:
         if live
         else None,
         "expired": not live,
-        "navigations": [{"url": state.url or "https://example.com", "timestamp": started_at}]
+        "navigations": [{"url": state.url or "https://example.com", "committedAt": started_at}]
         if active
         else [],
         "analystActions": [],
@@ -3032,7 +3046,7 @@ def build_url_analysis_browser_section(
     return UrlAnalysisBrowserSection.model_validate(
         {
             "section": section,
-            "revision": _browser_manifest_hash(state),
+            "manifestHash": _browser_manifest_hash(state),
             "updatedAt": state.updated_at,
             "data": data,
         }
@@ -3046,18 +3060,20 @@ def build_message(text: str) -> Message:
 
 DEVICE_PRESETS: list[dict[str, Any]] = [
     {
-        "id": "68b0000000000000000000a2",
+        "value": "68b0000000000000000000a2",
         "name": "Desktop",
         "category": "desktop",
         "baseKey": "desktop-chrome",
         "default": True,
+        "accessible": True,
     },
     {
-        "id": "68b0000000000000000000a1",
+        "value": "68b0000000000000000000a1",
         "name": "iPhone 15 Pro",
         "category": "mobile",
         "baseKey": "iphone-15-pro",
         "default": False,
+        "accessible": True,
     },
 ]
 
@@ -3076,7 +3092,7 @@ def _device_preset_field(preset_id: str | None, key: str) -> str | None:
     if preset_id is None:
         return None
     for item in DEVICE_PRESETS:
-        if item["id"] == preset_id:
+        if item["value"] == preset_id:
             return str(item[key])
     return None
 
@@ -3094,7 +3110,6 @@ def build_media_files(state: SubmissionState, source: str | None = None) -> list
             {
                 "id": mid,
                 "name": f"{mid}.png",
-                "contentType": "image/png",
                 "sizeBytes": 68,
                 "kind": "screenshot",
                 "downloadLink": f"/public-api/submissions/{state.uuid}/media/{mid}{query}",
@@ -3133,7 +3148,7 @@ def build_user_info() -> UserInfo:
             "subsTime": "monthly",
             "fileLimits": {
                 "extensions": ["exe", "dll", "pdf"],
-                "sizeBytes": 104857600,
+                "fileSizeBytes": 104857600,
             },
             "submissionLimits": {
                 "apiLimit": 1000,
@@ -3153,7 +3168,7 @@ def build_user_info() -> UserInfo:
         },
         "modules": [
             {
-                "moduleName": "Dynamic Analysis",
+                "moduleName": "csi",
                 "startsAt": "2024-01-01T00:00:00.000Z",
                 "endsAt": "2099-01-01T00:00:00.000Z",
             }
@@ -3307,8 +3322,13 @@ def build_verdict(state: SubmissionState) -> Verdict:
                     {
                         "seq": 3,
                         "tOffsetSeconds": 1.2,
-                        "pid": 1508,
-                        "image": "malware.exe",
+                        "process": {
+                            "pid": 1508,
+                            "pidGen": None,
+                            "name": "malware.exe",
+                            "image": None,
+                            "cwd": None,
+                        },
                         "text": "Connected to 192.0.2.10:443.",
                     }
                 ],

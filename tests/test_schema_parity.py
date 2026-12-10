@@ -67,7 +67,7 @@ def test_documented_response_parses_the_new_fields(documented_response: dict[str
     )
     assert report.ssl_certificate.valid_to == datetime(2027, 1, 15, 8, tzinfo=timezone.utc)
     assert report.intel_detections[0].level == "malicious"
-    assert report.metafields["timeout"].value == 240
+    assert report.metafields["timeout"].value == 120
     assert report.completeness is not None
     assert report.completeness.browser_collection_note is not None
     assert report.browser_snapshot is not None
