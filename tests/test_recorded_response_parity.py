@@ -1,7 +1,7 @@
 """Every key of a recorded Public API response survives the SDK model.
 
-``fixtures/recorded/<run>/<route>.json`` holds real staging responses of five runs (three
-Windows file runs, an Android APK and a URL analysis) with only the shape kept: names, paths,
+``fixtures/recorded/<run>/<route>.json`` holds real staging responses (API 3.10.0) of five
+runs (two Windows file runs, a Java archive, an Android APK and a URL analysis) with only the shape kept: names, paths,
 hosts, sentences, hashes, IDs and addresses are replaced, lists are cut. Keys, nesting, value
 types and short code values such as the DNS ``type`` ``"-"`` are as the API sent them.
 
@@ -31,7 +31,7 @@ from threatzone import types as T
 FIXTURES = Path(__file__).parent / "fixtures" / "recorded"
 
 _ROUTES: dict[str, type[BaseModel]] = {
-    "network_dns_limit_5": T.ListEnvelope[T.DnsQuery],
+    "network_dns_limit_20": T.ListEnvelope[T.DnsQuery],
     "network_http_limit_5": T.ListEnvelope[T.HttpRequest],
     "network_tcp_limit_5": T.ListEnvelope[T.Connection],
     "network_udp_limit_3": T.ListEnvelope[T.Connection],
@@ -56,6 +56,7 @@ _ROUTES: dict[str, type[BaseModel]] = {
     "killchain": T.Killchain,
     "behaviours_limit_5": T.BehavioursResponse,
     "behaviours_summary": T.BehaviourSummary,
+    "behaviours_facets_operation_first_5": T.BehaviourFacets,
     "syscalls_limit_3": T.SyscallsResponse,
     "verdict": T.Verdict,
     "run": T.RunNotes,
@@ -64,6 +65,10 @@ _ROUTES: dict[str, type[BaseModel]] = {
     "url-analysis": T.UrlAnalysisResponse,
     "url-analysis_indicators": T.UrlAnalysisIndicators,
     "url-analysis_session": T.UrlAnalysisSession,
+    "url-analysis_browser_overview": T.UrlAnalysisBrowserSection,
+    "url-analysis_browser_findings": T.UrlAnalysisBrowserSection,
+    "url-analysis_browser_tls": T.UrlAnalysisBrowserSection,
+    "url-analysis_browser_network-summary": T.UrlAnalysisBrowserSection,
 }
 
 
@@ -100,7 +105,7 @@ def test_fixtures_cover_every_route() -> None:
 def test_unknown_dns_type_is_null() -> None:
     rows = [
         row
-        for path in FIXTURES.glob("*/network_dns_limit_5.json")
+        for path in FIXTURES.glob("*/network_dns_limit_20.json")
         for row in json.loads(path.read_text(encoding="utf-8"))["items"]
     ]
     assert not any(row["type"] == "-" for row in rows)

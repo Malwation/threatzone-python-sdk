@@ -1,9 +1,95 @@
 {
- "total": 0,
- "attackVersion": "20.0",
- "domain": "redacted",
- "items": [],
+ "items": [
+  {
+   "techniqueId": "T1406",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0030"
+   ],
+   "tacticNames": [
+    "redacted"
+   ],
+   "score": 5,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000008"
+   ]
+  },
+  {
+   "techniqueId": "redacted",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0030"
+   ],
+   "tacticNames": [
+    "redacted"
+   ],
+   "score": 69,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000003"
+   ]
+  },
+  {
+   "techniqueId": "T1407",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0030"
+   ],
+   "tacticNames": [
+    "redacted"
+   ],
+   "score": 69,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000003",
+    "65f0aa000000000000000009"
+   ]
+  },
+  {
+   "techniqueId": "redacted",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0031",
+    "TA0035"
+   ],
+   "tacticNames": [
+    "redacted",
+    "Collection"
+   ],
+   "score": 5,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000010"
+   ]
+  },
+  {
+   "techniqueId": "T1418",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0032"
+   ],
+   "tacticNames": [
+    "Discovery"
+   ],
+   "score": 100,
+   "inVerdictChain": true,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000002",
+    "65f0aa000000000000000004",
+    "65f0aa000000000000000011"
+   ]
+  }
+ ],
+ "total": 17,
  "page": 1,
- "pageSize": 0,
- "next": null
+ "pageSize": 17,
+ "next": null,
+ "attackVersion": "20.0",
+ "domain": "redacted"
 }

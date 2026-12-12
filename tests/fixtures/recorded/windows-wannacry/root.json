@@ -1,0 +1,269 @@
+{
+ "uuid": "00000000-0000-4000-8000-000000000001",
+ "type": "file",
+ "url": null,
+ "hashes": {
+  "md5": "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+  "sha1": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+  "sha256": "1919191919191919191919191919191919191919191919191919191919191919"
+ },
+ "level": "malicious",
+ "levelReasons": [],
+ "score": 100,
+ "family": "redacted",
+ "families": [
+  {
+   "name": "WannaCryptor",
+   "source": "yara",
+   "artifacts": [
+    "65f0aa000000000000000015",
+    "65f0aa000000000000000001",
+    "65f0aa000000000000000016"
+   ],
+   "rules": [
+    "WannaDecryptor",
+    "WannaCry",
+    "Wanna_Cry_Ransomware_Generic",
+    "WannaCry_Ransomware",
+    "WannaCry_Ransomware_Dropper"
+   ]
+  },
+  {
+   "name": "Petya",
+   "source": "yara",
+   "artifacts": [
+    "65f0aa000000000000000016"
+   ],
+   "rules": [
+    "ransomware_windows_petya_variant_1",
+    "WannaCry_RansomNote"
+   ]
+  }
+ ],
+ "configExtracted": false,
+ "configCount": 0,
+ "private": false,
+ "tags": [
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "yara"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "suspicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "suspicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "yara"
+   ]
+  }
+ ],
+ "reports": [
+  {
+   "type": "dynamic",
+   "status": "completed",
+   "level": "malicious",
+   "score": 100,
+   "durationSeconds": 215.1,
+   "format": "regular",
+   "operatingSystem": {
+    "name": "redacted",
+    "platform": "windows"
+   },
+   "declineReason": null,
+   "metafields": {
+    "private": {
+     "value": false,
+     "label": "redacted"
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "redacted"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "redacted"
+    },
+    "timeout": {
+     "value": 120,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "redacted"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "redacted"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "redacted"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "redacted"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "redacted"
+    },
+    "dump_collector": {
+     "value": true,
+     "label": "redacted"
+    },
+    "trace_profile": {
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "region_preset": {
+     "value": "",
+     "label": "redacted"
+    },
+    "human_simulation": {
+     "value": false,
+     "label": "redacted"
+    }
+   },
+   "region": null
+  },
+  {
+   "type": "static",
+   "status": "completed",
+   "level": "malicious",
+   "score": 100,
+   "durationSeconds": 11.4,
+   "format": "exe",
+   "declineReason": null,
+   "metafields": null,
+   "region": null
+  }
+ ],
+ "overview": {
+  "status": "completed",
+  "jobs": {
+   "total": 201,
+   "succeeded": 201,
+   "failed": 0,
+   "skipped": 0,
+   "finished": 201
+  },
+  "durationSeconds": 215.1
+ },
+ "indicators": {
+  "levels": {
+   "malicious": 4,
+   "suspicious": 6,
+   "benign": 45,
+   "informative": 0
+  },
+  "artifactCount": 980
+ },
+ "mitreTechniques": [
+  "redacted",
+  "T1033",
+  "redacted",
+  "T1071",
+  "T1082"
+ ],
+ "createdAt": "2026-12-12T12:47:26.035Z",
+ "updatedAt": "2026-12-12T13:02:22.936Z",
+ "file": {
+  "name": "redacted",
+  "sizeBytes": 3485190,
+  "declaredExtension": "zip",
+  "realExtension": "zip",
+  "isMimetypeMismatched": false,
+  "mimeType": "redacted",
+  "isMimetypeChecked": true,
+  "entrypoint": {
+   "filename": "redacted",
+   "fileLimitReached": false,
+   "totalFiles": null,
+   "analyzedFiles": null
+  },
+  "source": {
+   "type": "upload",
+   "url": null
+  },
+  "history": null
+ },
+ "scoreBreakdown": {
+  "level": "malicious",
+  "score": 100,
+  "cap": 100,
+  "contributors": [
+   {
+    "source": "dynamic_scan",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "yara_scanner",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "yara_scanner",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "dynamic_scan",
+    "title": "redacted",
+    "score": 70,
+    "level": "malicious"
+   },
+   {
+    "source": "dynamic_scan",
+    "title": "redacted",
+    "score": 53,
+    "level": "suspicious"
+   }
+  ]
+ },
+ "finalized": true,
+ "finalizedAt": "2026-12-12T13:02:22.936Z",
+ "lifecycle": "done",
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 100,
+  "summary": "redacted",
+  "runNotes": []
+ },
+ "dynamicSkipped": null
+}

@@ -1,0 +1,715 @@
+{
+ "items": [
+  {
+   "type": "domain",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "config",
+   "sources": [
+    "config"
+   ],
+   "state": "configured",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "not_seen_in_run",
+     "text": "redacted",
+     "effect": "note",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000007",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000008",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000009",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "config",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": "redacted"
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": "redacted"
+  },
+  {
+   "type": "domain",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "config",
+   "sources": [
+    "config"
+   ],
+   "state": "configured",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "not_seen_in_run",
+     "text": "redacted",
+     "effect": "note",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000007",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000008",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000009",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "config",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": "redacted"
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": "redacted"
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "static",
+   "sources": [
+    "static"
+   ],
+   "state": "static",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "family_cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "win_cryptbot_auto",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Windows_Trojan_Cryptbot_489a6562",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "MALWARE_Win_CryptBot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000009",
+     "pid": null,
+     "image": null,
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "1414141414141414141414141414141414141414141414141414141414141414",
+    "sha1": "1515151515151515151515151515151515151515",
+    "md5": "16161616161616161616161616161616",
+    "sha512": null,
+    "class": "extracted",
+    "artifactId": "65f0aa000000000000000009",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [],
+    "sizeBytes": 937984
+   },
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "static",
+   "sources": [
+    "static"
+   ],
+   "state": "static",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "family_cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "win_cryptbot_auto",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Windows_Trojan_Cryptbot_489a6562",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "MALWARE_Win_CryptBot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000008",
+     "pid": null,
+     "image": null,
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "1717171717171717171717171717171717171717171717171717171717171717",
+    "sha1": "1818181818181818181818181818181818181818",
+    "md5": "19191919191919191919191919191919",
+    "sha512": null,
+    "class": "extracted",
+    "artifactId": "65f0aa000000000000000008",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [],
+    "sizeBytes": 937984
+   },
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "file",
+   "sources": [
+    "file",
+    "static"
+   ],
+   "state": "submitted",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "submitted_file",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": "65f0aa000000000000000007",
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "family_cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Cryptbot",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "win_cryptbot_auto",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Windows_Trojan_Cryptbot_489a6562",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000007",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000003",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000015",
+     "pid": null,
+     "image": null,
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+    "sha1": "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+    "md5": "1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c",
+    "sha512": null,
+    "class": "submitted",
+    "artifactId": "65f0aa000000000000000007",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [],
+    "sizeBytes": 937472
+   },
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "config_hash",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "cdd13af5d42b8d6e",
+   "source": "config",
+   "sources": [
+    "config"
+   ],
+   "state": null,
+   "binding": null,
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_hash",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000007",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000008",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000009",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "config",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": "redacted"
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": "redacted"
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "f38bc83a6c55e417",
+   "source": "file",
+   "sources": [
+    "file",
+    "static"
+   ],
+   "state": "written",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "low",
+   "reasons": [
+    {
+     "code": "crash_reporter",
+     "text": "redacted",
+     "effect": "lowers",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 4572,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "crash_reporter",
+     "text": "redacted",
+     "effect": "lowers",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": 4.1850059032440186,
+   "networkRefs": [],
+   "process": {
+    "pid": 4572,
+    "image": "redacted",
+    "role": "child"
+   },
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000001",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "process",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": 4572,
+     "image": "redacted",
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "sha1": "2222222222222222222222222222222222222222",
+    "md5": "11111111111111111111111111111111",
+    "sha512": null,
+    "class": "collected",
+    "artifactId": "65f0aa000000000000000001",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [
+     "redacted"
+    ],
+    "sizeBytes": 45134
+   },
+   "resolvedIps": [],
+   "family": null
+  }
+ ],
+ "total": 19,
+ "page": 1,
+ "pageSize": 50,
+ "next": null,
+ "labelledCount": 0
+}

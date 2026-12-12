@@ -1,0 +1,63 @@
+{
+ "observables": [
+  {
+   "kind": "wallet",
+   "value": "redacted",
+   "count": 1,
+   "host": null,
+   "detail": "Bitcoin",
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000001",
+   "offset": null
+  },
+  {
+   "kind": "wallet",
+   "value": "redacted",
+   "count": 1,
+   "host": null,
+   "detail": "Bitcoin",
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000001",
+   "offset": null
+  },
+  {
+   "kind": "wallet",
+   "value": "redacted",
+   "count": 1,
+   "host": null,
+   "detail": "Bitcoin",
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000001",
+   "offset": null
+  },
+  {
+   "kind": "command",
+   "value": "redacted",
+   "count": 1,
+   "host": null,
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000001",
+   "offset": null
+  }
+ ],
+ "facts": [
+  {
+   "code": "service-install",
+   "value": "redacted",
+   "capability": "service-control",
+   "matches": [
+    "CreateServiceA",
+    "StartServiceA"
+   ],
+   "count": 2,
+   "names": []
+  }
+ ],
+ "total": 6406,
+ "truncated": false
+}

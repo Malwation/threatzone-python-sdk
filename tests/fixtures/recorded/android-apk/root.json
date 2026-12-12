@@ -1,74 +1,144 @@
 {
- "uuid": "00000000-0000-4000-8000-000000000002",
+ "uuid": "00000000-0000-4000-8000-000000000001",
  "type": "file",
- "level": "suspicious",
- "score": 62,
- "family": null,
- "private": true,
- "tags": [],
+ "url": null,
+ "hashes": {
+  "md5": "11111111111111111111111111111111",
+  "sha1": "2222222222222222222222222222222222222222",
+  "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+ },
+ "level": "malicious",
+ "levelReasons": [
+  "c2_unreachable"
+ ],
+ "score": 100,
+ "family": "redacted",
+ "families": [
+  {
+   "name": "Coper",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ],
+   "rules": []
+  },
+  {
+   "name": "Octo",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ],
+   "rules": []
+  }
+ ],
+ "configExtracted": true,
+ "configCount": 2,
+ "private": false,
+ "tags": [
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "config_extractor"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "config_extractor"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "suspicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  }
+ ],
  "reports": [
   {
    "type": "dynamic",
    "status": "completed",
-   "level": "benign",
-   "durationSeconds": 235.8,
+   "level": "malicious",
+   "score": 100,
+   "durationSeconds": 177.6,
    "format": "regular",
    "operatingSystem": {
     "name": "redacted",
     "platform": "android"
    },
-   "score": 0,
+   "declineReason": null,
    "metafields": {
     "ai_report": {
      "value": false,
-     "label": "False"
+     "label": "redacted"
     },
     "timeout": {
-     "value": 180,
+     "value": 120,
      "label": "redacted"
     },
     "work_path": {
-     "value": "desktop",
-     "label": "Desktop"
+     "value": "redacted",
+     "label": "redacted"
     },
     "https_inspection": {
      "value": true,
-     "label": "True"
+     "label": "redacted"
     },
     "internet_connection": {
      "value": true,
-     "label": "True"
+     "label": "redacted"
     },
     "snapshot": {
      "value": true,
-     "label": "True"
+     "label": "redacted"
     },
     "sleep_evasion": {
      "value": false,
-     "label": "False"
+     "label": "redacted"
     },
     "smart_tracing": {
      "value": true,
-     "label": "True"
+     "label": "redacted"
     },
     "dump_collector": {
      "value": false,
-     "label": "False"
+     "label": "redacted"
     },
     "trace_profile": {
-     "value": "65f0aa000000000000000015",
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "human_simulation": {
+     "value": false,
      "label": "redacted"
     }
-   }
+   },
+   "region": null
   },
   {
    "type": "static",
    "status": "completed",
    "level": "suspicious",
-   "durationSeconds": 8.8,
-   "format": "apk",
    "score": 55,
-   "metafields": null
+   "durationSeconds": 15.5,
+   "format": "apk",
+   "declineReason": null,
+   "metafields": null,
+   "region": null
   }
  ],
  "overview": {
@@ -80,27 +150,29 @@
    "skipped": 0,
    "finished": 5
   },
-  "durationSeconds": 235.8
+  "durationSeconds": 177.6
  },
  "indicators": {
   "levels": {
-   "malicious": 0,
-   "suspicious": 1,
-   "benign": 1
+   "malicious": 5,
+   "suspicious": 2,
+   "benign": 29,
+   "informative": 0
   },
   "artifactCount": 1
  },
- "mitreTechniques": [],
- "createdAt": "2026-11-18T15:10:52.535Z",
- "updatedAt": "2026-11-18T15:17:02.028Z",
- "hashes": {
-  "md5": "11111111111111111111111111111111",
-  "sha1": "2222222222222222222222222222222222222222",
-  "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
- },
+ "mitreTechniques": [
+  "T1406",
+  "redacted",
+  "T1407",
+  "redacted",
+  "T1418"
+ ],
+ "createdAt": "2026-12-09T07:23:38.473Z",
+ "updatedAt": "2026-12-09T07:27:57.506Z",
  "file": {
   "name": "redacted",
-  "sizeBytes": 11959167,
+  "sizeBytes": 529487,
   "declaredExtension": "apk",
   "realExtension": "apk",
   "isMimetypeMismatched": false,
@@ -114,23 +186,63 @@
   "history": null
  },
  "scoreBreakdown": {
-  "level": "Suspicious",
-  "score": 62,
-  "cap": 62,
+  "level": "malicious",
+  "score": 100,
+  "cap": 100,
   "contributors": [
    {
-    "source": "yara_scanner",
+    "source": "config_extractor",
     "title": "redacted",
-    "score": 62,
-    "level": "suspicious"
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "config_extractor",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "config_extractor",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "config_extractor",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "dynamic_scan",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
    }
   ]
  },
  "finalized": true,
- "finalizedAt": "2026-11-18T15:17:02.028Z",
+ "finalizedAt": "2026-12-09T07:27:57.506Z",
  "lifecycle": "done",
- "levelReasons": [],
- "families": [],
- "configExtracted": false,
- "configCount": 0
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 100,
+  "summary": "redacted",
+  "runNotes": [
+   {
+    "code": "c2_unreachable",
+    "text": "redacted",
+    "atSeconds": null,
+    "untilSeconds": null
+   },
+   {
+    "code": "permissions_not_granted",
+    "text": "redacted",
+    "atSeconds": 4.1,
+    "untilSeconds": null
+   }
+  ]
+ },
+ "dynamicSkipped": null
 }

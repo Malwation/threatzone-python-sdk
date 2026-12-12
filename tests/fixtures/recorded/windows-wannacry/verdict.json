@@ -1,0 +1,208 @@
+{
+ "score": 100,
+ "level": "malicious",
+ "summary": "redacted",
+ "narrative": {
+  "sequence": [
+   {
+    "seq": 3111,
+    "tOffsetSeconds": 0,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 4855,
+    "tOffsetSeconds": 0.6,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 4860,
+    "tOffsetSeconds": 0.6,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 4869,
+    "tOffsetSeconds": 0.6,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 4904,
+    "tOffsetSeconds": 0.6,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   }
+  ],
+  "decisive": [
+   {
+    "indicatorId": "65f0aa000000000000000008",
+    "text": "redacted"
+   },
+   {
+    "indicatorId": "65f0aa000000000000000010",
+    "text": "redacted"
+   },
+   {
+    "indicatorId": null,
+    "text": "redacted"
+   }
+  ],
+  "notObserved": [
+   "redacted",
+   "redacted",
+   "redacted",
+   "redacted"
+  ],
+  "wouldRaise": [],
+  "wouldLower": [],
+  "coverageNote": "redacted"
+ },
+ "story": {
+  "summary": [
+   "redacted",
+   "redacted",
+   "redacted",
+   "redacted",
+   "redacted"
+  ],
+  "truncated": true,
+  "steps": [
+   {
+    "tOffsetSeconds": 0,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "execution",
+    "text": "started",
+    "count": 1,
+    "evidenceSeqs": [],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.1,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "file",
+    "text": "redacted",
+    "count": 1,
+    "evidenceSeqs": [
+     10496
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.2,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "file",
+    "text": "redacted",
+    "count": 1,
+    "evidenceSeqs": [
+     11149
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.3,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "file",
+    "text": "redacted",
+    "count": 1,
+    "evidenceSeqs": [
+     11424
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.3,
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "file",
+    "text": "redacted",
+    "count": 1,
+    "evidenceSeqs": [
+     11531
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   }
+  ],
+  "headline": null
+ }
+}

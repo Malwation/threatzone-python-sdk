@@ -2,16 +2,12 @@
  "state": "available",
  "unavailableReason": null,
  "snapshot": {
-  "revision": "40d5f66bc700c9998aa4e201d3a36e41",
-  "scoredAt": "2026-11-18T15:26:00.117Z",
-  "browserSnapshot": {
-   "manifestHash": "3333333333333333333333333333333333333333333333333333333333333333"
-  },
+  "scoredAt": "2026-12-12T12:52:00.126Z",
   "threatScore": 0,
   "verdict": "benign",
   "indicators": [
    {
-    "id": "4444444444444444444444444444444444444444444444444444444444444444",
+    "id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "source": "threatfox_url",
     "family": null,
     "title": "redacted",
@@ -19,13 +15,15 @@
     "availability": "measured",
     "confidence": "high",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": "benign",
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "5555555555555555555555555555555555555555555555555555555555555555",
+    "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     "source": "threatfox_domain",
     "family": null,
     "title": "redacted",
@@ -33,27 +31,31 @@
     "availability": "measured",
     "confidence": "high",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": "benign",
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "6666666666666666666666666666666666666666666666666666666666666666",
+    "id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "source": "virustotal",
     "family": null,
     "title": "redacted",
     "reason": "redacted",
-    "availability": "not_measured",
+    "availability": "measured",
     "confidence": "high",
-    "disposition": "not_measured",
+    "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": null,
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "7777777777777777777777777777777777777777777777777777777777777777",
+    "id": "1010101010101010101010101010101010101010101010101010101010101010",
     "source": "ctx",
     "family": null,
     "title": "redacted",
@@ -61,13 +63,15 @@
     "availability": "measured",
     "confidence": "high",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": "benign",
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "8888888888888888888888888888888888888888888888888888888888888888",
+    "id": "1111111111111111111111111111111111111111111111111111111111111111",
     "source": "blacklist",
     "family": null,
     "title": "redacted",
@@ -75,13 +79,15 @@
     "availability": "measured",
     "confidence": "high",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": "benign",
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "9999999999999999999999999999999999999999999999999999999999999999",
+    "id": "1212121212121212121212121212121212121212121212121212121212121212",
     "source": "cert_anomaly",
     "family": null,
     "title": "redacted",
@@ -89,29 +95,32 @@
     "availability": "measured",
     "confidence": "heuristic",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [
      {
       "kind": "report",
       "id": "sslCertificate",
-      "available": true
+      "available": true,
+      "label": null
      }
     ],
     "checkedUrl": "redacted",
-    "level": "benign",
-    "artifactIds": []
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
    },
    {
-    "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "id": "1313131313131313131313131313131313131313131313131313131313131313",
     "source": "redirect_risk",
-    "family": "redacted",
+    "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "heuristic",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [],
     "checkedUrl": null,
-    "level": "benign",
     "artifactIds": [],
     "evidence": [
      {
@@ -119,19 +128,49 @@
       "label": "redacted",
       "value": "redacted",
       "ref": null
+     },
+     {
+      "kind": "observed",
+      "label": "redacted",
+      "value": "redacted",
+      "ref": null
      }
     ],
-    "evidenceTotal": 1
+    "evidenceTotal": 2
    },
    {
-    "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "id": "1414141414141414141414141414141414141414141414141414141414141414",
+    "source": "credential_phishing",
+    "family": null,
+    "title": "redacted",
+    "reason": "redacted",
+    "availability": "not_measured",
+    "confidence": "heuristic",
+    "disposition": "not_measured",
+    "level": null,
+    "evidenceRefs": [
+     {
+      "kind": "finding",
+      "id": "redacted",
+      "available": true,
+      "label": null
+     }
+    ],
+    "checkedUrl": null,
+    "artifactIds": [],
+    "evidence": [],
+    "evidenceTotal": null
+   },
+   {
+    "id": "1515151515151515151515151515151515151515151515151515151515151515",
     "source": "wallet_drainer",
-    "family": "redacted",
+    "family": null,
     "title": "redacted",
     "reason": "redacted",
     "availability": "measured",
     "confidence": "heuristic",
     "disposition": "no_match",
+    "level": "benign",
     "evidenceRefs": [
      {
       "kind": "finding",
@@ -141,7 +180,6 @@
      }
     ],
     "checkedUrl": null,
-    "level": "benign",
     "artifactIds": [],
     "evidence": [
      {
@@ -166,32 +204,32 @@
     {
      "ruleId": "allowlist",
      "eligible": true,
-     "nominalScore": 30,
-     "reason": "redacted"
+     "reason": "redacted",
+     "nominalScore": 30
     },
     {
      "ruleId": "domain_age_over_1y",
-     "eligible": true,
-     "nominalScore": 10,
-     "reason": "redacted"
+     "eligible": false,
+     "reason": "redacted",
+     "nominalScore": 10
     },
     {
      "ruleId": "domain_age_over_5y",
-     "eligible": true,
-     "nominalScore": 10,
-     "reason": "redacted"
+     "eligible": false,
+     "reason": "redacted",
+     "nominalScore": 10
     },
     {
      "ruleId": "trusted_certificate",
-     "eligible": true,
-     "nominalScore": 5,
-     "reason": "redacted"
+     "eligible": false,
+     "reason": "redacted",
+     "nominalScore": 5
     },
     {
      "ruleId": "phishing_families_clean",
      "eligible": false,
-     "nominalScore": 10,
-     "reason": "redacted"
+     "reason": "redacted",
+     "nominalScore": 10
     }
    ],
    "creditScope": "all",
@@ -203,6 +241,10 @@
    "exemptScore": 0,
    "bandAdjustment": 0
   },
-  "verdictAdjustments": []
+  "verdictAdjustments": [],
+  "revision": "16161616161616161616161616161616",
+  "browserSnapshot": {
+   "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
  }
 }

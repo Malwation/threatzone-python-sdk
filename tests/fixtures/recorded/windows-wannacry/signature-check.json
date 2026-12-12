@@ -1,0 +1,143 @@
+{
+ "items": [
+  {
+   "artifactId": "65f0aa000000000000000015",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000001",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": "redacted",
+    "description": "DiskPart",
+    "product": "redacted",
+    "productVersion": "redacted",
+    "fileVersion": "redacted",
+    "binaryVersion": "redacted",
+    "originalName": "redacted",
+    "internalName": "redacted",
+    "copyright": "redacted",
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000002",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000003",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000048",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  }
+ ],
+ "total": 50,
+ "page": 1,
+ "pageSize": 50,
+ "next": null
+}

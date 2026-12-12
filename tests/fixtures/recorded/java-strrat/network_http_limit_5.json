@@ -1,0 +1,30 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000032",
+   "host": "redacted",
+   "ip": "192.0.2.2",
+   "port": 80,
+   "country": "US",
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   },
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
+  }
+ ],
+ "total": 1,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
+}

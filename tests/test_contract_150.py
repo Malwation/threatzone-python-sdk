@@ -1371,6 +1371,25 @@ _SCAN_TYPE_KEYS: dict[type[BaseModel], set[str]] = {Metafields: {"url_analysis",
 _STATIC_SCAN_ENGINE_FILE_TYPE_KEYS: dict[str, list[str]] = {"StaticScanElfHeader": ["file_type"]}
 
 
+def _detail_copies(row: dict[str, Any]) -> list[str]:
+    """Detail keys that repeat the subject, the operation or the process image of the row.
+
+    The API removes a detail only when it is such a copy. A detail with other text stays.
+    """
+    details, operation = row["details"], row["operation"].lower()
+    copies = [
+        key
+        for key in ("api", "function", "Method")
+        if isinstance(details.get(key), str)
+        and (details[key] == row["subject"] or details[key].lower() == operation)
+    ]
+    if str(details.get("semanticOperation", "")).lower() == operation:
+        copies.append("semanticOperation")
+    if "processImage" in details and details["processImage"] == row["process"]["image"]:
+        copies.append("processImage")
+    return copies
+
+
 class TestNames:
     @pytest.mark.parametrize(
         "model",
@@ -1581,7 +1600,7 @@ class TestNames:
         ]
         events = sync_client.get_behaviours(fake_api.default_uuid).items
         assert rows and events
-        assert all(copies.isdisjoint(row["details"]) for row in rows)
+        assert [copy for row in rows for copy in _detail_copies(row)] == []
         assert all(copies.isdisjoint(event.details) for event in events)
 
 

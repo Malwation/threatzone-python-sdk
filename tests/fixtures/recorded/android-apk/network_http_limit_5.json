@@ -1,41 +1,94 @@
 {
  "items": [
   {
-   "id": "65f0aa000000000000000004",
+   "id": "65f0aa000000000000000019",
    "host": "redacted",
-   "ip": "192.0.2.6",
+   "ip": "192.0.2.3",
+   "port": 443,
+   "country": "US",
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null,
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
+  },
+  {
+   "id": "65f0aa000000000000000020",
+   "host": "redacted",
+   "ip": "192.0.2.23",
+   "port": 80,
+   "country": "US",
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 5594,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   },
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
+  },
+  {
+   "id": "65f0aa000000000000000021",
+   "host": "redacted",
+   "ip": "192.0.2.24",
+   "port": 443,
+   "country": "US",
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null,
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
+  },
+  {
+   "id": "65f0aa000000000000000022",
+   "host": "redacted",
+   "ip": "192.0.2.25",
    "port": 80,
    "country": "US",
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "process": null
+   "process": null,
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
   },
   {
-   "id": "65f0aa000000000000000005",
+   "id": "65f0aa000000000000000023",
    "host": "redacted",
-   "ip": "192.0.2.7",
+   "ip": "192.0.2.9",
    "port": 443,
    "country": "US",
    "sourceScope": "submission_ip_scoped",
    "attribution": "sensor_only",
    "attributionReason": null,
-   "process": null
-  },
-  {
-   "id": "65f0aa000000000000000006",
-   "host": "redacted",
-   "ip": "192.0.2.2",
-   "port": 443,
-   "country": "US",
-   "sourceScope": "submission_ip_scoped",
-   "attribution": "sensor_only",
-   "attributionReason": null,
-   "process": null
+   "process": null,
+   "answered": true,
+   "method": null,
+   "path": null,
+   "apis": [],
+   "requestsSent": null
   }
  ],
- "total": 3,
+ "total": 5,
  "page": 1,
- "pageSize": 3,
+ "pageSize": 5,
  "next": null
 }

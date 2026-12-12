@@ -3,6 +3,20 @@
  "analysisCutShort": null,
  "networkNotes": [],
  "submissionHints": [],
- "runNotes": [],
+ "runNotes": [
+  {
+   "code": "c2_unreachable",
+   "text": "redacted",
+   "atSeconds": null,
+   "untilSeconds": null
+  },
+  {
+   "code": "permissions_not_granted",
+   "text": "redacted",
+   "atSeconds": 4.1,
+   "untilSeconds": null
+  }
+ ],
+ "humanSimulation": null,
  "dumpCollectorEnabled": false
 }

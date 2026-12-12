@@ -1,0 +1,54 @@
+{
+ "items": [
+  {
+   "rule": "WannaDecryptor",
+   "level": "malicious",
+   "tag": "ransomware",
+   "family": "redacted",
+   "artifacts": [
+    "65f0aa000000000000000015",
+    "65f0aa000000000000000001"
+   ]
+  },
+  {
+   "rule": "IsPacked",
+   "level": "benign",
+   "tag": "compiler",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  },
+  {
+   "rule": "msvc_uv_55",
+   "level": "benign",
+   "tag": "compiler",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  },
+  {
+   "rule": "msvc_60_07",
+   "level": "benign",
+   "tag": "compiler",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  },
+  {
+   "rule": "alg_crypto_crc32",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  }
+ ],
+ "total": 20,
+ "page": 1,
+ "pageSize": 20,
+ "next": null
+}

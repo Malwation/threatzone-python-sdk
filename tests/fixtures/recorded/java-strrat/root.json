@@ -1,0 +1,246 @@
+{
+ "uuid": "00000000-0000-4000-8000-000000000001",
+ "type": "file",
+ "url": null,
+ "hashes": {
+  "md5": "13131313131313131313131313131313",
+  "sha1": "1212121212121212121212121212121212121212",
+  "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+ },
+ "level": "malicious",
+ "levelReasons": [],
+ "score": 100,
+ "family": "redacted",
+ "families": [
+  {
+   "name": "Strrat",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000006"
+   ],
+   "rules": [
+    "Strrat"
+   ]
+  }
+ ],
+ "configExtracted": true,
+ "configCount": 1,
+ "private": false,
+ "tags": [
+  {
+   "author": "system",
+   "type": "malicious",
+   "value": "redacted",
+   "origins": [
+    "yara",
+    "config_extractor"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "suspicious",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  },
+  {
+   "author": "system",
+   "type": "general",
+   "value": "redacted",
+   "origins": [
+    "dynamic"
+   ]
+  }
+ ],
+ "reports": [
+  {
+   "type": "dynamic",
+   "status": "completed",
+   "level": "malicious",
+   "score": 85,
+   "durationSeconds": 173.3,
+   "format": "regular",
+   "operatingSystem": {
+    "name": "redacted",
+    "platform": "windows"
+   },
+   "declineReason": null,
+   "metafields": {
+    "private": {
+     "value": false,
+     "label": "redacted"
+    },
+    "dynamic_mimetype_check": {
+     "value": true,
+     "label": "redacted"
+    },
+    "ai_report": {
+     "value": false,
+     "label": "redacted"
+    },
+    "timeout": {
+     "value": 120,
+     "label": "redacted"
+    },
+    "work_path": {
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "https_inspection": {
+     "value": true,
+     "label": "redacted"
+    },
+    "internet_connection": {
+     "value": true,
+     "label": "redacted"
+    },
+    "snapshot": {
+     "value": true,
+     "label": "redacted"
+    },
+    "sleep_evasion": {
+     "value": false,
+     "label": "redacted"
+    },
+    "smart_tracing": {
+     "value": true,
+     "label": "redacted"
+    },
+    "dump_collector": {
+     "value": true,
+     "label": "redacted"
+    },
+    "trace_profile": {
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "region_preset": {
+     "value": "",
+     "label": "redacted"
+    },
+    "human_simulation": {
+     "value": false,
+     "label": "redacted"
+    }
+   },
+   "region": null
+  },
+  {
+   "type": "static",
+   "status": "completed",
+   "level": "malicious",
+   "score": 100,
+   "durationSeconds": 15.5,
+   "format": "regular",
+   "declineReason": null,
+   "metafields": null,
+   "region": null
+  }
+ ],
+ "overview": {
+  "status": "completed",
+  "jobs": {
+   "total": 145,
+   "succeeded": 145,
+   "failed": 0,
+   "skipped": 0,
+   "finished": 145
+  },
+  "durationSeconds": 173.3
+ },
+ "indicators": {
+  "levels": {
+   "malicious": 4,
+   "suspicious": 4,
+   "benign": 14,
+   "informative": 0
+  },
+  "artifactCount": 37
+ },
+ "mitreTechniques": [
+  "T1016",
+  "T1033",
+  "T1071",
+  "T1082",
+  "redacted"
+ ],
+ "createdAt": "2026-12-09T07:23:40.883Z",
+ "updatedAt": "2026-12-09T07:29:57.507Z",
+ "file": {
+  "name": "redacted",
+  "sizeBytes": 100068,
+  "declaredExtension": "jar",
+  "realExtension": "jar",
+  "isMimetypeMismatched": false,
+  "mimeType": "redacted",
+  "isMimetypeChecked": true,
+  "entrypoint": null,
+  "source": {
+   "type": "upload",
+   "url": null
+  },
+  "history": {
+   "filenames": [
+    "redacted",
+    "redacted",
+    "redacted"
+   ],
+   "lastReceivedAt": "2026-10-27T08:05:20.076Z"
+  }
+ },
+ "scoreBreakdown": {
+  "level": "malicious",
+  "score": 100,
+  "cap": 100,
+  "contributors": [
+   {
+    "source": "config_extractor",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "config_extractor",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "dynamic_scan",
+    "title": "redacted",
+    "score": 85,
+    "level": "malicious"
+   },
+   {
+    "source": "yara_scanner",
+    "title": "redacted",
+    "score": 100,
+    "level": "malicious"
+   },
+   {
+    "source": "yara_scanner",
+    "title": "redacted",
+    "score": 62,
+    "level": "suspicious"
+   }
+  ]
+ },
+ "finalized": true,
+ "finalizedAt": "2026-12-09T07:29:57.506Z",
+ "lifecycle": "done",
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 85,
+  "summary": "redacted",
+  "runNotes": [
+   {
+    "code": "java_output",
+    "text": "redacted",
+    "atSeconds": null,
+    "untilSeconds": null
+   }
+  ]
+ },
+ "dynamicSkipped": null
+}

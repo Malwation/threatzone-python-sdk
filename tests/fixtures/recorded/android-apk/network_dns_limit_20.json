@@ -1,0 +1,149 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000012",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.1",
+    "192.0.2.2",
+    "192.0.2.3",
+    "192.0.2.4",
+    "192.0.2.5"
+   ],
+   "answered": true,
+   "timeshiftMs": 140,
+   "timeshiftSeconds": 0.14,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  },
+  {
+   "id": "65f0aa000000000000000013",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.3",
+    "192.0.2.6",
+    "192.0.2.7",
+    "192.0.2.2",
+    "192.0.2.8"
+   ],
+   "answered": true,
+   "timeshiftMs": 280,
+   "timeshiftSeconds": 0.28,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  },
+  {
+   "id": "65f0aa000000000000000014",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.9",
+    "192.0.2.10",
+    "192.0.2.11",
+    "192.0.2.12",
+    "192.0.2.13"
+   ],
+   "answered": true,
+   "timeshiftMs": 980,
+   "timeshiftSeconds": 0.98,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  },
+  {
+   "id": "65f0aa000000000000000015",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.14",
+    "192.0.2.15",
+    "192.0.2.16",
+    "192.0.2.17",
+    "192.0.2.18"
+   ],
+   "answered": true,
+   "timeshiftMs": 1230,
+   "timeshiftSeconds": 1.23,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  },
+  {
+   "id": "65f0aa000000000000000016",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.19",
+    "192.0.2.20",
+    "192.0.2.21",
+    "192.0.2.22"
+   ],
+   "answered": true,
+   "timeshiftMs": 1310,
+   "timeshiftSeconds": 1.31,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sensor_only",
+   "attributionReason": null,
+   "process": null
+  },
+  {
+   "id": "65f0aa000000000000000017",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.23"
+   ],
+   "answered": true,
+   "timeshiftMs": 5290,
+   "timeshiftSeconds": 5.29,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 5594,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "id": "65f0aa000000000000000018",
+   "host": "redacted",
+   "type": null,
+   "rcode": "NXDOMAIN",
+   "records": [],
+   "answered": true,
+   "timeshiftMs": 5380,
+   "timeshiftSeconds": 5.38,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 5594,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  }
+ ],
+ "total": 20,
+ "page": 1,
+ "pageSize": 20,
+ "next": null
+}

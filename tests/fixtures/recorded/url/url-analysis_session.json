@@ -6,10 +6,10 @@
  "queueReason": null,
  "vncAvailable": false,
  "reportAvailable": true,
- "startedAt": "2026-11-18T15:20:36.399Z",
- "readyAt": "2026-11-18T15:20:51.046Z",
- "expiresAt": "2026-11-18T15:23:51.046Z",
- "finishedAt": "2026-11-18T15:24:00.886Z",
+ "startedAt": "2026-12-12T12:47:54.471Z",
+ "readyAt": "2026-12-12T12:48:12.738Z",
+ "expiresAt": "2026-12-12T12:51:12.738Z",
+ "finishedAt": "2026-12-12T12:51:29.944Z",
  "failureCode": null,
  "extensionsUsed": 0,
  "extensionsMax": 3,
@@ -20,16 +20,39 @@
    "label": "redacted"
   },
   "device_preset": {
-   "value": "65f0aa000000000000000011",
-   "label": "Desktop"
+   "value": "redacted",
+   "label": "redacted"
+  },
+  "private": {
+   "value": false,
+   "label": "redacted"
+  },
+  "ai_report": {
+   "value": false,
+   "label": "redacted"
+  },
+  "record_session": {
+   "value": true,
+   "label": "redacted"
+  },
+  "autonomous_interaction": {
+   "value": true,
+   "label": "redacted"
   },
   "network_config": {
-   "value": "65f0aa000000000000000014",
+   "value": "redacted",
    "label": "redacted",
    "source": "admin_default"
   }
  },
- "recordingStartedAt": "2026-11-18T15:20:51.796Z",
+ "recordingStartedAt": "2026-12-12T12:48:13.022Z",
+ "navigations": [
+  {
+   "url": "redacted",
+   "committedAt": "2026-12-12T12:48:13.990Z"
+  }
+ ],
+ "analystActions": [],
  "link": null,
  "expired": true
 }

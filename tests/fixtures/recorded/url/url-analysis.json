@@ -4,7 +4,7 @@
  "generalInfo": {
   "url": "redacted",
   "domain": "redacted",
-  "websiteTitle": null
+  "websiteTitle": "redacted"
  },
  "screenshot": {
   "available": true
@@ -13,63 +13,70 @@
   "ip": "192.0.2.1",
   "asn": "redacted",
   "city": "redacted",
-  "country": "FI",
+  "country": "US",
   "isp": "redacted",
   "organization": "redacted"
  },
  "dnsRecords": [
   {
+   "type": "MX",
+   "records": [
+    "redacted"
+   ]
+  },
+  {
+   "type": "NS",
+   "records": [
+    "redacted",
+    "redacted"
+   ]
+  },
+  {
+   "type": "AAAA",
+   "records": [
+    "2001:db8::2",
+    "2001:db8::3"
+   ]
+  },
+  {
    "type": "A",
    "records": [
-    "192.0.2.1"
+    "192.0.2.1",
+    "192.0.2.4"
    ]
   },
   {
    "type": "TXT",
    "records": [
+    "redacted",
     "redacted"
    ]
   }
  ],
- "whois": {
-  "domainName": "redacted",
-  "domainId": null,
-  "nameServers": [],
-  "creationDate": "2000-01-01T00:00:00.000Z",
-  "updatedDate": "2000-01-01T00:00:00.000Z",
-  "expirationDate": "2000-01-01T00:00:00.000Z",
-  "registrar": "redacted",
-  "registrarIanaId": "redacted",
-  "email": "redacted",
-  "phone": "redacted"
- },
+ "whois": null,
  "sslCertificate": {
   "subject": "redacted",
-  "issuer": "YE1",
-  "validFrom": "2000-01-01T00:00:00.000Z",
-  "validTo": "2000-01-01T00:00:00.000Z",
-  "serialNumber": "111111111111111111111111111111111111",
+  "issuer": "redacted",
+  "validFrom": "2026-11-24T23:48:34.000Z",
+  "validTo": "2027-02-22T23:53:08.000Z",
+  "serialNumber": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "fingerprint": "redacted"
  },
- "responseHeaders": null,
- "downloadedFiles": [
-  {
-   "id": "00000000-0000-4000-8000-000000000002",
-   "artifactId": "65f0aa000000000000000003",
-   "filename": "redacted",
-   "detectedType": "exe",
-   "mimeType": "redacted",
-   "sizeBytes": 1348869,
-   "receivedBytes": null,
-   "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
-   "sourceUrl": "redacted",
-   "initiator": "navigation",
-   "state": "completed",
-   "limitReason": null,
-   "capturedAt": "2026-11-18T15:20:57.425Z"
-  }
- ],
+ "responseHeaders": {
+  "age": "5",
+  "allow": "redacted",
+  "alt-svc": "redacted",
+  "cf-cache-status": "HIT",
+  "cf-ray": "a68cd7969a9c80a8-EWR",
+  "content-encoding": "br",
+  "content-type": "redacted",
+  "date": "redacted",
+  "last-modified": "redacted",
+  "server": "cloudflare"
+ },
+ "downloadedFiles": [],
  "threatAnalysis": {
+  "blacklist": false,
   "urlResults": [
    {
     "id": "redacted",
@@ -81,7 +88,15 @@
     "blacklist": false,
     "overview": [
      {
-      "source": "redacted",
+      "source": "blacklist_check_summary",
+      "sourceLabel": "redacted",
+      "title": "redacted",
+      "description": "redacted",
+      "verdict": "benign"
+     },
+     {
+      "source": "virustotal_domain",
+      "sourceLabel": "redacted",
       "title": "redacted",
       "description": "redacted",
       "verdict": "benign"
@@ -94,15 +109,63 @@
       "verdict": "benign"
      },
      {
-      "source": "redacted",
+      "source": "virustotal_ip",
+      "sourceLabel": "redacted",
       "title": "redacted",
       "description": "redacted",
-      "verdict": "unknown"
+      "verdict": "benign"
+     },
+     {
+      "source": "virustotal_url",
+      "sourceLabel": "redacted",
+      "title": "redacted",
+      "description": "redacted",
+      "verdict": "benign"
      }
     ],
     "threatDetails": [
      {
+      "source": "virustotal_domain",
+      "sourceLabel": "redacted",
+      "details": {
+       "malicious_count": "0",
+       "suspicious_count": "0",
+       "harmless_count": "61",
+       "undetected_count": "31",
+       "reputation": "31",
+       "flagged_by": "redacted",
+       "registrar": "redacted"
+      }
+     },
+     {
+      "source": "virustotal_ip",
+      "sourceLabel": "redacted",
+      "details": {
+       "malicious_count": "0",
+       "suspicious_count": "0",
+       "harmless_count": "55",
+       "undetected_count": "37",
+       "reputation": "-2",
+       "flagged_by": "redacted",
+       "as_owner": "redacted",
+       "asn": "redacted",
+       "network": "redacted"
+      }
+     },
+     {
+      "source": "virustotal_url",
+      "sourceLabel": "redacted",
+      "details": {
+       "malicious_count": "0",
+       "suspicious_count": "0",
+       "harmless_count": "62",
+       "undetected_count": "31",
+       "flagged_by": "redacted"
+      }
+     },
+     {
       "source": "phishing_detection",
+      "sourceLabel": "phishing_detection",
       "details": {
        "favicon": "not_measured",
        "visual": "no_match",
@@ -112,7 +175,7 @@
        "credential_exfil": "no_match",
        "brand_asset_mismatch": "no_match",
        "aitm": "no_match",
-       "cloaking": "no_match",
+       "cloaking": "not_measured",
        "clickfix": "no_match",
        "bitb": "no_match",
        "oauth_consent": "no_match",
@@ -124,230 +187,46 @@
      "url": "redacted",
      "dnsRecords": [
       {
-       "type": "A",
-       "records": [
-        "192.0.2.1"
-       ]
-      },
-      {
-       "type": "TXT",
-       "records": [
-        "redacted"
-       ]
-      }
-     ],
-     "whoisCreationDate": "2000-01-01T00:00:00.000Z",
-     "sslCertificate": {
-      "subject": "redacted",
-      "issuer": "YE1",
-      "validTo": "2000-01-01T00:00:00.000Z",
-      "validFrom": "2000-01-01T00:00:00.000Z",
-      "fingerprint": "redacted"
-     }
-    }
-   },
-   {
-    "id": "redacted",
-    "parentId": "redacted",
-    "hop": 1,
-    "via": "http_redirect",
-    "redirectStatus": 302,
-    "url": "redacted",
-    "blacklist": false,
-    "overview": [
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "threatfox",
-      "sourceLabel": "ThreatFox",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "unknown"
-     }
-    ],
-    "threatDetails": [
-     {
-      "source": "phishing_detection",
-      "details": {
-       "typosquatting": "no_match",
-       "phishing_feed": "no_match"
-      }
-     }
-    ],
-    "navigationContext": {
-     "url": "redacted",
-     "dnsRecords": [
-      {
-       "type": "NS",
-       "records": [
-        "redacted",
-        "redacted",
-        "redacted",
-        "redacted",
-        "redacted"
-       ]
-      },
-      {
        "type": "MX",
        "records": [
         "redacted"
        ]
       },
       {
+       "type": "NS",
+       "records": [
+        "redacted",
+        "redacted"
+       ]
+      },
+      {
+       "type": "AAAA",
+       "records": [
+        "2001:db8::2",
+        "2001:db8::3"
+       ]
+      },
+      {
        "type": "A",
        "records": [
-        "192.0.2.2"
+        "192.0.2.1",
+        "192.0.2.4"
        ]
       },
       {
        "type": "TXT",
        "records": [
         "redacted",
-        "redacted",
-        "redacted",
-        "redacted",
         "redacted"
        ]
       }
      ],
-     "whoisCreationDate": "2000-01-01T00:00:00.000Z",
+     "whoisCreationDate": null,
      "sslCertificate": {
       "subject": "redacted",
       "issuer": "redacted",
-      "validTo": "2000-01-01T00:00:00.000Z",
-      "validFrom": "2000-01-01T00:00:00.000Z",
-      "fingerprint": "redacted"
-     }
-    }
-   },
-   {
-    "id": "redacted",
-    "parentId": "redacted",
-    "hop": 2,
-    "via": "http_redirect",
-    "redirectStatus": 302,
-    "url": "redacted",
-    "blacklist": false,
-    "overview": [
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "threatfox",
-      "sourceLabel": "ThreatFox",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "unknown"
-     }
-    ],
-    "threatDetails": [
-     {
-      "source": "phishing_detection",
-      "details": {
-       "typosquatting": "no_match",
-       "phishing_feed": "no_match"
-      }
-     }
-    ],
-    "navigationContext": {
-     "url": "redacted",
-     "dnsRecords": [
-      {
-       "type": "A",
-       "records": [
-        "192.0.2.3",
-        "192.0.2.4",
-        "192.0.2.5",
-        "192.0.2.6"
-       ]
-      }
-     ],
-     "whoisCreationDate": "2000-01-01T00:00:00.000Z",
-     "sslCertificate": {
-      "subject": "redacted",
-      "issuer": "YR1",
-      "validTo": "2000-01-01T00:00:00.000Z",
-      "validFrom": "2000-01-01T00:00:00.000Z",
-      "fingerprint": "redacted"
-     }
-    }
-   },
-   {
-    "id": "redacted",
-    "parentId": "redacted",
-    "hop": 2,
-    "via": "browser_redirect",
-    "redirectStatus": 302,
-    "url": "redacted",
-    "blacklist": false,
-    "overview": [
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "threatfox",
-      "sourceLabel": "ThreatFox",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "benign"
-     },
-     {
-      "source": "redacted",
-      "title": "redacted",
-      "description": "redacted",
-      "verdict": "unknown"
-     }
-    ],
-    "threatDetails": [
-     {
-      "source": "phishing_detection",
-      "details": {
-       "typosquatting": "no_match",
-       "phishing_feed": "no_match"
-      }
-     }
-    ],
-    "navigationContext": {
-     "url": "redacted",
-     "dnsRecords": [
-      {
-       "type": "A",
-       "records": [
-        "192.0.2.3",
-        "192.0.2.4",
-        "192.0.2.5",
-        "192.0.2.6"
-       ]
-      }
-     ],
-     "whoisCreationDate": "2000-01-01T00:00:00.000Z",
-     "sslCertificate": {
-      "subject": "redacted",
-      "issuer": "YR1",
-      "validTo": "2000-01-01T00:00:00.000Z",
-      "validFrom": "2000-01-01T00:00:00.000Z",
+      "validFrom": "2026-11-24T23:48:34.000Z",
+      "validTo": "2027-02-22T23:53:08.000Z",
       "fingerprint": "redacted"
      }
     }
@@ -358,9 +237,16 @@
  "threatScore": 0,
  "scoreState": "scored",
  "riskBand": "minimal",
- "privacyScore": 0,
+ "privacyScore": 6,
  "privacyRiskBand": "low",
- "privacyBreakdown": null,
+ "privacyBreakdown": [
+  {
+   "factor": "policy_headers",
+   "label": "redacted",
+   "delta": 6,
+   "detail": "redacted"
+  }
+ ],
  "privacyUnavailableReason": null,
  "privacyProvisional": false,
  "privacyContext": {
@@ -373,16 +259,16 @@
   "measuredSources": [
    "threatfox_url",
    "threatfox_domain",
+   "virustotal",
    "ctx",
-   "blacklist",
-   "cert_anomaly"
+   "blacklist"
   ],
   "skippedSources": [
-   "virustotal",
-   "privacy_headers",
    "credential_phishing",
-   "javascript_findings",
-   "page_source_yara"
+   "malicious_download",
+   "domain_age",
+   "cookie_hygiene",
+   "open_redirect"
   ],
   "unavailableSources": [
    "logo_brand",
@@ -406,14 +292,30 @@
    "label": "redacted"
   },
   "device_preset": {
-   "value": "65f0aa000000000000000011",
-   "label": "Desktop"
+   "value": "redacted",
+   "label": "redacted"
+  },
+  "private": {
+   "value": false,
+   "label": "redacted"
+  },
+  "ai_report": {
+   "value": false,
+   "label": "redacted"
+  },
+  "record_session": {
+   "value": true,
+   "label": "redacted"
+  },
+  "autonomous_interaction": {
+   "value": true,
+   "label": "redacted"
   },
   "network_config": {
-   "value": "65f0aa000000000000000014",
+   "value": "redacted",
    "label": "redacted",
    "source": "admin_default"
   }
  },
- "scoredAt": "2026-11-18T15:24:02.153Z"
+ "scoredAt": "2026-12-12T12:51:29.862Z"
 }

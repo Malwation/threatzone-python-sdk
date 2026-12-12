@@ -1,0 +1,79 @@
+{
+ "score": 100,
+ "level": "malicious",
+ "levelReasons": [],
+ "finalized": true,
+ "finalizedAt": "2026-12-12T13:02:22.936Z",
+ "family": "redacted",
+ "families": [
+  {
+   "name": "WannaCryptor",
+   "source": "yara",
+   "artifacts": [
+    "65f0aa000000000000000015",
+    "65f0aa000000000000000001",
+    "65f0aa000000000000000016"
+   ],
+   "rules": [
+    "WannaDecryptor",
+    "WannaCry",
+    "Wanna_Cry_Ransomware_Generic",
+    "WannaCry_Ransomware",
+    "WannaCry_Ransomware_Dropper"
+   ]
+  },
+  {
+   "name": "Petya",
+   "source": "yara",
+   "artifacts": [
+    "65f0aa000000000000000016"
+   ],
+   "rules": [
+    "ransomware_windows_petya_variant_1",
+    "WannaCry_RansomNote"
+   ]
+  }
+ ],
+ "configExtracted": false,
+ "indicators": {
+  "total": 55,
+  "levels": {
+   "malicious": 4,
+   "suspicious": 6,
+   "benign": 45,
+   "informative": 0
+  }
+ },
+ "behaviorEventCount": 188144,
+ "behaviorEventCountAvailable": true,
+ "syscallCount": 191397,
+ "iocCount": 147,
+ "yaraRuleCount": 20,
+ "configCount": 0,
+ "artifactCount": 980,
+ "mitreTechniqueCount": 24,
+ "network": {
+  "dnsCount": 0,
+  "httpCount": 0,
+  "tcpCount": 9,
+  "udpCount": 0,
+  "threatCount": 9,
+  "exfilRequestCount": 0,
+  "typedCredentialCount": 0,
+  "windowsBackgroundCount": 5,
+  "hostAppBackgroundCount": 0,
+  "countsAvailable": true,
+  "availability": {
+   "state": "observed",
+   "reason": null,
+   "coverage": "partial"
+  },
+  "sourceScope": "submission_ip_scoped"
+ },
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 100,
+  "summary": "redacted",
+  "runNotes": []
+ }
+}

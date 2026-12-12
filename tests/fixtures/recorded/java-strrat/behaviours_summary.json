@@ -1,0 +1,135 @@
+{
+ "total": 56543,
+ "firstTimestamp": 1796801069.2607,
+ "lastTimestamp": 1796801187.542219,
+ "byType": [
+  {
+   "value": "redacted",
+   "count": 37541
+  },
+  {
+   "value": "redacted",
+   "count": 14792
+  },
+  {
+   "value": "redacted",
+   "count": 4210
+  }
+ ],
+ "byOperation": [
+  {
+   "value": "redacted",
+   "count": 32826
+  },
+  {
+   "value": "redacted",
+   "count": 9348
+  },
+  {
+   "value": "redacted",
+   "count": 5423
+  },
+  {
+   "value": "redacted",
+   "count": 3835
+  },
+  {
+   "value": "redacted",
+   "count": 2014
+  }
+ ],
+ "byProcess": [
+  {
+   "process": {
+    "pid": 4632,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 14583,
+   "firstTimestamp": 1796801069.2607,
+   "lastTimestamp": 1796801078.747632
+  },
+  {
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 14294,
+   "firstTimestamp": 1796801078.614624,
+   "lastTimestamp": 1796801187.542219
+  },
+  {
+   "process": {
+    "pid": 3984,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 4761,
+   "firstTimestamp": 1796801089.671984,
+   "lastTimestamp": 1796801090.595414
+  },
+  {
+   "process": {
+    "pid": 1612,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 4757,
+   "firstTimestamp": 1796801088.355985,
+   "lastTimestamp": 1796801089.27785
+  },
+  {
+   "process": {
+    "pid": 1020,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 4752,
+   "firstTimestamp": 1796801090.982616,
+   "lastTimestamp": 1796801091.865582
+  }
+ ],
+ "exits": [
+  {
+   "pid": 4632,
+   "eventId": 18208,
+   "status": "succeeded",
+   "exitCode": 0
+  },
+  {
+   "pid": 1108,
+   "eventId": 22673,
+   "status": "succeeded",
+   "exitCode": 0
+  },
+  {
+   "pid": 480,
+   "eventId": 22729,
+   "status": "succeeded",
+   "exitCode": 0
+  },
+  {
+   "pid": 3288,
+   "eventId": 22750,
+   "status": "succeeded",
+   "exitCode": 0
+  },
+  {
+   "pid": 1612,
+   "eventId": 40403,
+   "status": "succeeded",
+   "exitCode": 0
+  }
+ ]
+}

@@ -1,13 +1,13 @@
 {
  "nodes": [
   {
-   "pid": 6415,
+   "pid": 5594,
    "ppid": 0,
    "pidGen": 1,
    "origin": "sample",
    "name": "redacted",
    "cmd": "redacted",
-   "cwd": "",
+   "cwd": null,
    "children": []
   }
  ]

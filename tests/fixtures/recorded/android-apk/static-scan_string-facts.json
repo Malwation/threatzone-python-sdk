@@ -1,34 +1,6 @@
 {
- "observables": [
-  {
-   "kind": "domain",
-   "value": "redacted",
-   "count": 1,
-   "host": "redacted",
-   "detail": null,
-   "source": "redacted",
-   "secret": false
-  },
-  {
-   "kind": "domain",
-   "value": "redacted",
-   "count": 1,
-   "host": "redacted",
-   "detail": null,
-   "source": "redacted",
-   "secret": false
-  },
-  {
-   "kind": "domain",
-   "value": "redacted",
-   "count": 1,
-   "host": "redacted",
-   "detail": null,
-   "source": "redacted",
-   "secret": false
-  }
- ],
+ "observables": [],
  "facts": [],
- "total": 24050,
+ "total": 935,
  "truncated": false
 }

@@ -1,0 +1,30 @@
+{
+ "items": [
+  {
+   "family": "redacted",
+   "configHash": "1010101010101010101010101010101010101010101010101010101010101010",
+   "config": {
+    "license_id": "WFC9-W4KB-388F-9KY1-S6JV",
+    "plugins_url": "redacted",
+    "scheduled_task": "true",
+    "secondary_startup": "true",
+    "startup": "true"
+   },
+   "c2s": [
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": 4787,
+     "url": null
+    }
+   ],
+   "artifacts": [
+    "65f0aa000000000000000006"
+   ]
+  }
+ ],
+ "total": 1,
+ "page": 1,
+ "pageSize": 1,
+ "next": null
+}

@@ -1,160 +1,88 @@
 {
  "uuid": "00000000-0000-4000-8000-000000000001",
  "type": "url",
- "level": "suspicious",
- "score": 62,
+ "url": "redacted",
+ "hashes": null,
+ "level": "benign",
+ "levelReasons": [],
+ "score": 0,
  "family": null,
- "private": true,
+ "families": [],
+ "configExtracted": false,
+ "configCount": 0,
+ "private": false,
  "tags": [],
  "reports": [
   {
    "type": "url_analysis",
    "status": "completed",
    "level": "benign",
+   "score": 0,
    "durationSeconds": null,
    "format": "regular",
-   "score": 0,
+   "declineReason": null,
    "metafields": {
-    "private": {
-     "value": true,
-     "label": null
+    "timeout": {
+     "value": 180,
+     "label": "redacted"
     },
-    "dynamic_mimetype_check": {
-     "value": true,
-     "label": "True"
+    "device_preset": {
+     "value": "redacted",
+     "label": "redacted"
+    },
+    "private": {
+     "value": false,
+     "label": "redacted"
     },
     "ai_report": {
      "value": false,
-     "label": "False"
-    },
-    "timeout": {
-     "value": 180,
      "label": "redacted"
     },
     "record_session": {
      "value": true,
-     "label": null
-    },
-    "device_preset": {
-     "value": "desktop",
-     "label": "Desktop"
+     "label": "redacted"
     },
     "autonomous_interaction": {
      "value": true,
-     "label": "True"
-    }
-   }
-  },
-  {
-   "type": "dynamic",
-   "status": "completed",
-   "level": "benign",
-   "durationSeconds": 270.7,
-   "format": "open_in_browser",
-   "operatingSystem": {
-    "name": "redacted",
-    "platform": "windows"
-   },
-   "score": 13,
-   "metafields": {
-    "private": {
-     "value": true,
-     "label": null
-    },
-    "dynamic_mimetype_check": {
-     "value": true,
-     "label": "True"
-    },
-    "ai_report": {
-     "value": false,
-     "label": "False"
-    },
-    "timeout": {
-     "value": 180,
      "label": "redacted"
     },
-    "smart_tracing": {
-     "value": true,
-     "label": "True"
-    },
-    "trace_profile": {
-     "value": "heavy",
-     "label": "Heavy"
-    },
-    "human_simulation": {
-     "value": true,
-     "label": "True"
+    "network_config": {
+     "value": "redacted",
+     "label": "redacted",
+     "source": "admin_default"
     }
-   }
+   },
+   "region": null
   }
  ],
  "overview": {
   "status": "completed",
   "jobs": {
-   "total": 200,
-   "succeeded": 200,
+   "total": 6,
+   "succeeded": 6,
    "failed": 0,
    "skipped": 0,
-   "finished": 200
+   "finished": 6
   },
-  "durationSeconds": 270.7
+  "durationSeconds": null
  },
  "indicators": {
   "levels": {
    "malicious": 0,
-   "suspicious": 1,
-   "benign": 9
+   "suspicious": 0,
+   "benign": 0,
+   "informative": 0
   },
-  "artifactCount": 51
+  "artifactCount": 0
  },
- "mitreTechniques": [
-  "redacted"
- ],
- "createdAt": "2026-11-18T15:20:35.625Z",
- "updatedAt": "2026-11-18T15:29:02.026Z",
- "url": "redacted",
- "scoreBreakdown": {
-  "level": "Suspicious",
-  "score": 62,
-  "cap": 62,
-  "contributors": [
-   {
-    "source": "yara_scanner",
-    "title": "redacted",
-    "score": 62,
-    "level": "suspicious"
-   },
-   {
-    "source": "yara_scanner",
-    "title": "redacted",
-    "score": 30,
-    "level": "benign"
-   },
-   {
-    "source": "yara_scanner",
-    "title": "redacted",
-    "score": 30,
-    "level": "benign"
-   },
-   {
-    "source": "yara_scanner",
-    "title": "redacted",
-    "score": 30,
-    "level": "benign"
-   },
-   {
-    "source": "yara_scanner",
-    "title": "redacted",
-    "score": 30,
-    "level": "benign"
-   }
-  ]
- },
+ "mitreTechniques": [],
+ "createdAt": "2026-12-12T12:47:53.410Z",
+ "updatedAt": "2026-12-12T12:52:01.734Z",
+ "file": null,
+ "scoreBreakdown": null,
  "finalized": true,
- "finalizedAt": "2026-11-18T15:29:02.026Z",
+ "finalizedAt": "2026-12-12T12:51:29.862Z",
  "lifecycle": "done",
- "levelReasons": [],
- "families": [],
- "configExtracted": false,
- "configCount": 0
+ "dynamicVerdict": null,
+ "dynamicSkipped": null
 }

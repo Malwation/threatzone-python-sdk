@@ -1,0 +1,68 @@
+{
+ "items": [
+  {
+   "rule": "DES_Long",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000009"
+   ]
+  },
+  {
+   "rule": "RIPEMD160_Constants",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000009"
+   ]
+  },
+  {
+   "rule": "SHA1_Constants",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000009"
+   ]
+  },
+  {
+   "rule": "RijnDael_AES_CHAR",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000009"
+   ]
+  },
+  {
+   "rule": "SHA2_BLAKE2_IVs",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000009"
+   ]
+  }
+ ],
+ "total": 30,
+ "page": 1,
+ "pageSize": 20,
+ "next": "redacted"
+}

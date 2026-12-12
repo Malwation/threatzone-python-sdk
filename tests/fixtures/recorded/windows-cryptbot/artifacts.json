@@ -1,0 +1,180 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000001",
+   "filename": "redacted",
+   "sizeBytes": 45134,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "11111111111111111111111111111111",
+    "sha1": "2222222222222222222222222222222222222222",
+    "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 4572,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000002",
+   "filename": "redacted",
+   "sizeBytes": 342,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "44444444444444444444444444444444",
+    "sha1": "5555555555555555555555555555555555555555",
+    "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 4572,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000003",
+   "filename": "redacted",
+   "sizeBytes": 4988,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "77777777777777777777777777777777",
+    "sha1": "8888888888888888888888888888888888888888",
+    "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 4572,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000004",
+   "filename": "redacted",
+   "sizeBytes": 6540,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 4572,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000005",
+   "filename": "redacted",
+   "sizeBytes": 499714,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "dddddddddddddddddddddddddddddddd",
+    "sha1": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 4572,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000006",
+   "filename": "redacted",
+   "sizeBytes": 937984,
+   "type": "memory_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "10101010101010101010101010101010",
+    "sha1": "1111111111111111111111111111111111111111",
+    "sha256": "1212121212121212121212121212121212121212121212121212121212121212"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": null,
+   "dumpOrigins": [
+    {
+     "process": {
+      "pid": 2524,
+      "pidGen": null,
+      "name": "redacted",
+      "image": null,
+      "cwd": null
+     },
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "dumpedAt": "2026-12-09T07:24:19.821Z"
+    }
+   ]
+  }
+ ],
+ "total": 12,
+ "page": 1,
+ "pageSize": 12,
+ "next": null
+}

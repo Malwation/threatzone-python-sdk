@@ -3,7 +3,7 @@
   {
    "id": "65f0aa000000000000000001",
    "filename": "redacted",
-   "sizeBytes": 11959167,
+   "sizeBytes": 529487,
    "type": "sample",
    "source": "user_upload",
    "hashes": {
@@ -15,7 +15,9 @@
    "analysisStatus": "analyzed",
    "analysisTrigger": "auto",
    "analysisReason": null,
-   "downloadLink": "redacted"
+   "downloadLink": "redacted",
+   "writer": null,
+   "dumpOrigins": []
   }
  ],
  "total": 1,

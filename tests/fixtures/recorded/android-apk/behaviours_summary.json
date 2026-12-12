@@ -1,63 +1,63 @@
 {
- "total": 90,
- "firstTimestamp": 1795014745,
- "lastTimestamp": 1795014757.113,
+ "total": 3936,
+ "firstTimestamp": 1796801069,
+ "lastTimestamp": 1796801196.369,
  "byType": [
   {
    "value": "redacted",
-   "count": 68
+   "count": 3680
   },
   {
    "value": "redacted",
-   "count": 22
+   "count": 256
   }
  ],
  "byOperation": [
   {
    "value": "redacted",
-   "count": 64
+   "count": 3374
   },
   {
    "value": "redacted",
-   "count": 12
+   "count": 174
   },
   {
    "value": "redacted",
-   "count": 6
+   "count": 148
   },
   {
    "value": "redacted",
-   "count": 3
+   "count": 146
   },
   {
    "value": "redacted",
-   "count": 2
+   "count": 25
   }
  ],
  "byProcess": [
   {
    "process": {
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": null,
     "name": "redacted",
     "image": null,
     "cwd": null
    },
-   "count": 89,
-   "firstTimestamp": 1795014746.013,
-   "lastTimestamp": 1795014757.113
+   "count": 3935,
+   "firstTimestamp": 1796801070.218,
+   "lastTimestamp": 1796801196.369
   },
   {
    "process": {
     "pid": 470,
     "pidGen": null,
-    "name": "",
+    "name": null,
     "image": null,
     "cwd": null
    },
    "count": 1,
-   "firstTimestamp": 1795014745,
-   "lastTimestamp": 1795014745
+   "firstTimestamp": 1796801069,
+   "lastTimestamp": 1796801069
   }
  ],
  "exits": []

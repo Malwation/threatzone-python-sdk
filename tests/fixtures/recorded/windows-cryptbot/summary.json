@@ -1,0 +1,85 @@
+{
+ "score": 100,
+ "level": "malicious",
+ "levelReasons": [
+  "sample_crash_location",
+  "sample_crashed"
+ ],
+ "finalized": true,
+ "finalizedAt": "2026-12-09T07:29:57.529Z",
+ "family": "redacted",
+ "families": [
+  {
+   "name": "CryptBot",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000009"
+   ],
+   "rules": [
+    "family_cryptbot",
+    "Cryptbot",
+    "win_cryptbot_auto",
+    "Windows_Trojan_Cryptbot_489a6562",
+    "MALWARE_Win_CryptBot"
+   ]
+  }
+ ],
+ "configExtracted": true,
+ "indicators": {
+  "total": 10,
+  "levels": {
+   "malicious": 3,
+   "suspicious": 2,
+   "benign": 5,
+   "informative": 0
+  }
+ },
+ "behaviorEventCount": 28511,
+ "behaviorEventCountAvailable": true,
+ "syscallCount": 31757,
+ "iocCount": 19,
+ "yaraRuleCount": 30,
+ "configCount": 1,
+ "artifactCount": 12,
+ "mitreTechniqueCount": 0,
+ "network": {
+  "dnsCount": 0,
+  "httpCount": 0,
+  "tcpCount": 0,
+  "udpCount": 0,
+  "threatCount": 0,
+  "exfilRequestCount": 0,
+  "typedCredentialCount": 0,
+  "windowsBackgroundCount": 37,
+  "hostAppBackgroundCount": 0,
+  "countsAvailable": true,
+  "availability": {
+   "state": "observed",
+   "reason": null,
+   "coverage": "partial"
+  },
+  "sourceScope": "submission_ip_scoped"
+ },
+ "dynamicVerdict": {
+  "level": "unknown",
+  "score": 0,
+  "summary": "redacted",
+  "runNotes": [
+   {
+    "code": "sample_crash_location",
+    "text": "redacted",
+    "atSeconds": 11.817,
+    "untilSeconds": null
+   },
+   {
+    "code": "sample_crashed",
+    "text": "redacted",
+    "atSeconds": 0.463,
+    "untilSeconds": null
+   }
+  ]
+ }
+}

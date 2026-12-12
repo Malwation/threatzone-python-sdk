@@ -1,0 +1,330 @@
+{
+ "submission": "00000000-0000-4000-8000-000000000001",
+ "status": "completed",
+ "format": "exe",
+ "level": "malicious",
+ "score": 100,
+ "fileInfo": {
+  "md5": "1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c",
+  "sha1": "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+  "sha256": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+  "ssdeep": "redacted",
+  "mimeType": "redacted",
+  "fileType": "redacted",
+  "entropy": 6.58,
+  "sizeBytes": 937472,
+  "realFilename": null,
+  "realSha256": null
+ },
+ "strings": {
+  "totalCount": 2572
+ },
+ "dieResults": [
+  {
+   "name": "Windows",
+   "string": "redacted",
+   "type": "operation_system",
+   "version": "Vista"
+  },
+  {
+   "name": "Records",
+   "string": "redacted",
+   "type": "debug_data",
+   "version": null
+  },
+  {
+   "name": "redacted",
+   "string": "redacted",
+   "type": "language",
+   "version": null
+  },
+  {
+   "name": "redacted",
+   "string": "redacted",
+   "type": "compiler",
+   "version": "redacted"
+  },
+  {
+   "name": "redacted",
+   "string": "redacted",
+   "type": "linker",
+   "version": "redacted"
+  }
+ ],
+ "analysisTimeSeconds": 0.66194,
+ "elfHeader": null,
+ "elfSections": null,
+ "dynamicEntries": null,
+ "symbols": null,
+ "segments": null,
+ "lnkHeader": null,
+ "targets": null,
+ "lnkData": null,
+ "extras": null,
+ "objects": null,
+ "rtfEmbeddedFiles": null,
+ "scripts": null,
+ "blacklistedTags": null,
+ "base64Dumps": null,
+ "oneNoteEmbeddedFiles": null,
+ "oneNoteMetadata": null,
+ "oneNoteHeaders": null,
+ "oneNoteMacroAnalysis": null,
+ "apkInfo": null,
+ "apkReportInfo": null,
+ "manifestFileContent": null,
+ "signerCertificate": null,
+ "permissions": null,
+ "entrypoints": null,
+ "files": null,
+ "trackers": null,
+ "apiCalls": null,
+ "ids": null,
+ "pdfInfo": null,
+ "documentMetadata": null,
+ "keywords": null,
+ "javascriptCodes": null,
+ "pdfEmbeddedFiles": null,
+ "pdfReportInfo": null,
+ "actions": null,
+ "xlmMacro": null,
+ "officeInfo": null,
+ "officeExports": null,
+ "officeSections": null,
+ "officeResources": null,
+ "officeDebugInfo": null,
+ "oleStreams": null,
+ "officeEmbeddedFiles": null,
+ "officeMacroAnalysis": null,
+ "peExeInfo": {
+  "checksum": false,
+  "has_overlay": false,
+  "overlay_entropy": null,
+  "imphash": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+  "packed": false,
+  "packer": null
+ },
+ "peExeHeaders": {
+  "rich": {
+   "rich_header_hash": "2020202020202020202020202020202020202020202020202020202020202020",
+   "checksum": "redacted",
+   "comp_information": [
+    {
+     "comp_id": 17067265,
+     "resource_count": 17,
+     "linker": "redacted"
+    },
+    {
+     "comp_id": 17001729,
+     "resource_count": 24,
+     "linker": "redacted"
+    },
+    {
+     "comp_id": 17132801,
+     "resource_count": 42,
+     "linker": "redacted"
+    },
+    {
+     "comp_id": 65536,
+     "resource_count": 182,
+     "linker": "redacted"
+    }
+   ],
+   "key": "redacted",
+   "raw_data": "redacted",
+   "clear_data": "redacted"
+  },
+  "file": {
+   "machine": "IMAGE_FILE_MACHINE_I386",
+   "image_base": "redacted",
+   "entrypoint_name": "redacted",
+   "number_of_sections": 6,
+   "time_date_stamp": "redacted",
+   "pointer_to_symbol_table": 0,
+   "number_of_symbols": 0,
+   "size_of_optional_header": "redacted",
+   "compiler_flags": {
+    "is_aslr": true,
+    "is_nxcompat": true,
+    "is_seh": false,
+    "is_cfg": false,
+    "is_gs": true
+   }
+  }
+ },
+ "characteristics": {
+  "file": {
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_FILE_EXECUTABLE_IMAGE",
+    "IMAGE_FILE_32BIT_MACHINE"
+   ]
+  },
+  "dll": {
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE",
+    "IMAGE_DLLCHARACTERISTICS_NX_COMPAT",
+    "redacted"
+   ]
+  }
+ },
+ "assemblyInfo": null,
+ "deobfuscationResult": null,
+ "imports": {
+  "files": [
+   "redacted",
+   "redacted",
+   "redacted",
+   "redacted",
+   "redacted"
+  ],
+  "entries": [
+   {
+    "address": "redacted",
+    "name": "GdipAlloc",
+    "blacklist": false,
+    "filename": "redacted"
+   },
+   {
+    "address": "redacted",
+    "name": "GdiplusStartup",
+    "blacklist": false,
+    "filename": "redacted"
+   },
+   {
+    "address": "redacted",
+    "name": "GdipSaveImageToFile",
+    "blacklist": false,
+    "filename": "redacted"
+   },
+   {
+    "address": "redacted",
+    "name": "GdipFree",
+    "blacklist": false,
+    "filename": "redacted"
+   },
+   {
+    "address": "redacted",
+    "name": "GdipDisposeImage",
+    "blacklist": false,
+    "filename": "redacted"
+   }
+  ]
+ },
+ "peExeExports": [],
+ "antiMethods": null,
+ "emulationResults": [],
+ "peExeSections": [
+  {
+   "name": "redacted",
+   "virtual_address": "redacted",
+   "virtual_size": "redacted",
+   "raw_size": "redacted",
+   "entropy": 6.63,
+   "md5": "21212121212121212121212121212121",
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_SCN_CNT_CODE",
+    "IMAGE_SCN_MEM_EXECUTE",
+    "IMAGE_SCN_MEM_READ"
+   ]
+  },
+  {
+   "name": "redacted",
+   "virtual_address": "redacted",
+   "virtual_size": "redacted",
+   "raw_size": "redacted",
+   "entropy": 5.57,
+   "md5": "22222222222222222222222222222222",
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_SCN_CNT_INITIALIZED_DATA",
+    "IMAGE_SCN_MEM_READ"
+   ]
+  },
+  {
+   "name": "redacted",
+   "virtual_address": "redacted",
+   "virtual_size": "redacted",
+   "raw_size": "redacted",
+   "entropy": 1.34,
+   "md5": "23232323232323232323232323232323",
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_SCN_CNT_INITIALIZED_DATA",
+    "IMAGE_SCN_MEM_READ",
+    "IMAGE_SCN_MEM_WRITE"
+   ]
+  },
+  {
+   "name": "redacted",
+   "virtual_address": "redacted",
+   "virtual_size": "redacted",
+   "raw_size": "redacted",
+   "entropy": 4.71,
+   "md5": "24242424242424242424242424242424",
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_SCN_CNT_INITIALIZED_DATA",
+    "IMAGE_SCN_MEM_READ"
+   ]
+  },
+  {
+   "name": "redacted",
+   "virtual_address": "redacted",
+   "virtual_size": "redacted",
+   "raw_size": "redacted",
+   "entropy": 6.63,
+   "md5": "25252525252525252525252525252525",
+   "characteristics": "redacted",
+   "readable_characteristics": [
+    "IMAGE_SCN_CNT_INITIALIZED_DATA",
+    "IMAGE_SCN_MEM_DISCARDABLE",
+    "IMAGE_SCN_MEM_READ"
+   ]
+  }
+ ],
+ "peExeResources": [
+  {
+   "rtype": "RT_MANIFEST",
+   "name": null,
+   "id": "24",
+   "size": "redacted",
+   "offset": "redacted",
+   "resource_magic": "redacted",
+   "lang": "LANG_ENGLISH",
+   "sublang": "SUBLANG_ENGLISH_US",
+   "sha256": "2626262626262626262626262626262626262626262626262626262626262626",
+   "entropy": 4.91
+  }
+ ],
+ "peExeDebugInfo": [
+  {
+   "time_date_stamp": "redacted",
+   "major_version": 0,
+   "minor_version": 0,
+   "size": 768,
+   "address_of_rawdata": 873744,
+   "pointer_to_rawdata": 868112,
+   "type": "IMAGE_DEBUG_TYPE_POGO",
+   "pdb_file_name": null
+  },
+  {
+   "time_date_stamp": "redacted",
+   "major_version": 0,
+   "minor_version": 0,
+   "size": 0,
+   "address_of_rawdata": 0,
+   "pointer_to_rawdata": 0,
+   "type": "IMAGE_DEBUG_TYPE_ILTCG",
+   "pdb_file_name": null
+  }
+ ],
+ "emlGeneralInfo": null,
+ "emlAuthentication": null,
+ "emlAttachments": null,
+ "emlBodies": null,
+ "emlQrResults": null,
+ "emlEmbeddedFiles": null
+}
