@@ -1,0 +1,199 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000001",
+   "filename": "redacted",
+   "sizeBytes": 3514368,
+   "type": "compressed_file_entry",
+   "source": "user_upload",
+   "hashes": {
+    "md5": "11111111111111111111111111111111",
+    "sha1": "2222222222222222222222222222222222222222",
+    "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": null,
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000002",
+   "filename": "redacted",
+   "sizeBytes": 54359,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "44444444444444444444444444444444",
+    "sha1": "5555555555555555555555555555555555555555",
+    "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000003",
+   "filename": "redacted",
+   "sizeBytes": 780,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "77777777777777777777777777777777",
+    "sha1": "8888888888888888888888888888888888888888",
+    "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000004",
+   "filename": "redacted",
+   "sizeBytes": 47879,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000005",
+   "filename": "redacted",
+   "sizeBytes": 1440054,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "dddddddddddddddddddddddddddddddd",
+    "sha1": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "tags": [],
+   "analysisStatus": "analyzed",
+   "analysisTrigger": "auto",
+   "analysisReason": null,
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000006",
+   "filename": "redacted",
+   "sizeBytes": 65816,
+   "type": "file_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "10101010101010101010101010101010",
+    "sha1": "1111111111111111111111111111111111111111",
+    "sha256": "1212121212121212121212121212121212121212121212121212121212121212"
+   },
+   "tags": [],
+   "analysisStatus": "not_analyzed",
+   "analysisTrigger": null,
+   "analysisReason": "AUTO_ANALYSIS_LIMIT",
+   "downloadLink": "redacted",
+   "writer": {
+    "guestPath": "redacted",
+    "process": {
+     "pid": 1580,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    }
+   },
+   "dumpOrigins": []
+  },
+  {
+   "id": "65f0aa000000000000000007",
+   "filename": "redacted",
+   "sizeBytes": 4544,
+   "type": "memory_dump",
+   "source": "dynamic_report",
+   "hashes": {
+    "md5": "13131313131313131313131313131313",
+    "sha1": "1414141414141414141414141414141414141414",
+    "sha256": "1515151515151515151515151515151515151515151515151515151515151515"
+   },
+   "tags": [],
+   "analysisStatus": "not_analyzed",
+   "analysisTrigger": null,
+   "analysisReason": "AUTO_ANALYSIS_LIMIT",
+   "downloadLink": "redacted",
+   "writer": null,
+   "dumpOrigins": [
+    {
+     "process": {
+      "pid": 1580,
+      "pidGen": null,
+      "name": "redacted",
+      "image": null,
+      "cwd": null
+     },
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "dumpedAt": "2026-12-12T12:47:52.269Z"
+    }
+   ]
+  }
+ ],
+ "total": 980,
+ "page": 1,
+ "pageSize": 980,
+ "next": null
+}

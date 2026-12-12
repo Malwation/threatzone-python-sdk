@@ -1,0 +1,30 @@
+{
+ "items": [
+  {
+   "value": "redacted",
+   "count": 13594
+  },
+  {
+   "value": "redacted",
+   "count": 5943
+  },
+  {
+   "value": "redacted",
+   "count": 3475
+  },
+  {
+   "value": "redacted",
+   "count": 2352
+  },
+  {
+   "value": "redacted",
+   "count": 1158
+  }
+ ],
+ "total": 5,
+ "page": 1,
+ "pageSize": 5,
+ "next": null,
+ "complete": true,
+ "scannedRows": 0
+}

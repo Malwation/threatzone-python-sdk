@@ -5,7 +5,7 @@
    "process": {
     "pid": 470,
     "pidGen": 0,
-    "name": "",
+    "name": null,
     "image": null,
     "cwd": null
    },
@@ -14,27 +14,29 @@
    "eventId": 0,
    "eventCount": 1,
    "syscallLineNumber": 1,
-   "timestamp": 1795014745,
+   "timestamp": 1796801069,
    "subject": "redacted",
    "details": {
+    "api": "fork",
     "cmdline": "redacted",
     "command": "redacted",
     "envp": [],
     "image": "redacted",
     "module": "redacted",
-    "new_pid": 6415,
+    "new_pid": 5594,
     "cmd": "redacted",
-    "childPid": 6415,
-    "childImage": "redacted"
+    "childPid": 5594,
+    "childImage": "redacted",
+    "Method": "fork"
    }
   },
   {
    "type": "process",
    "process": {
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": 1,
     "name": "redacted",
-    "image": null,
+    "image": "redacted",
     "cwd": null
    },
    "ppid": 470,
@@ -42,7 +44,7 @@
    "eventId": 1,
    "eventCount": 1,
    "syscallLineNumber": 2,
-   "timestamp": 1795014746.013,
+   "timestamp": 1796801070.218,
    "subject": "redacted",
    "details": {
     "hook": "redacted",
@@ -51,68 +53,70 @@
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection"
+    "tid": 5594,
+    "via": "reflection",
+    "args": "redacted"
    }
   },
   {
    "type": "process",
    "process": {
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": 1,
     "name": "redacted",
-    "image": null,
+    "image": "redacted",
     "cwd": null
    },
    "ppid": 470,
-   "operation": "api_call",
+   "operation": "env_query",
    "eventId": 2,
    "eventCount": 1,
    "syscallLineNumber": 3,
-   "timestamp": 1795014746.643,
-   "subject": "redacted",
+   "timestamp": 1796801070.846,
+   "subject": null,
    "details": {
+    "action": "forged_at_start",
+    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
-    "name": "redacted",
-    "outcome": "returned",
-    "overload": "redacted",
-    "target_class": "redacted",
-    "via": "reflection"
+    "output": "shiba",
+    "tid": 5594,
+    "Method": "redacted"
    }
   },
   {
    "type": "process",
    "process": {
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": 1,
     "name": "redacted",
-    "image": null,
+    "image": "redacted",
     "cwd": null
    },
    "ppid": 470,
-   "operation": "api_call",
+   "operation": "env_query",
    "eventId": 3,
    "eventCount": 1,
    "syscallLineNumber": 4,
-   "timestamp": 1795014746.645,
-   "subject": "redacted",
+   "timestamp": 1796801070.847,
+   "subject": null,
    "details": {
+    "action": "forged_at_start",
+    "api": "redacted",
     "hook": "redacted",
     "module": "redacted",
-    "name": "redacted",
-    "outcome": "returned",
-    "overload": "redacted",
-    "target_class": "redacted",
-    "via": "reflection"
+    "output": "redacted",
+    "tid": 5594,
+    "Method": "redacted"
    }
   },
   {
    "type": "process",
    "process": {
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": 1,
     "name": "redacted",
-    "image": null,
+    "image": "redacted",
     "cwd": null
    },
    "ppid": 470,
@@ -120,7 +124,7 @@
    "eventId": 4,
    "eventCount": 1,
    "syscallLineNumber": 5,
-   "timestamp": 1795014746.647,
+   "timestamp": 1796801070.92,
    "subject": "redacted",
    "details": {
     "hook": "redacted",
@@ -129,13 +133,17 @@
     "outcome": "returned",
     "overload": "redacted",
     "target_class": "redacted",
-    "via": "reflection"
+    "tid": 5594,
+    "via": "reflection",
+    "args": "redacted"
    }
   }
  ],
- "total": 90,
- "totalExact": true,
+ "total": 3936,
  "page": 1,
  "pageSize": 5,
- "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/behaviours?pageSize=5&page=2"
+ "next": "redacted",
+ "totalExact": true,
+ "sortedBy": null,
+ "manyProcessesMatch": null
 }

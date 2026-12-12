@@ -1,0 +1,97 @@
+{
+ "observables": [
+  {
+   "kind": "domain",
+   "value": "redacted",
+   "count": 1,
+   "host": "redacted",
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000007",
+   "offset": null
+  },
+  {
+   "kind": "domain",
+   "value": "redacted",
+   "count": 1,
+   "host": "redacted",
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000007",
+   "offset": null
+  },
+  {
+   "kind": "domain",
+   "value": "redacted",
+   "count": 1,
+   "host": "redacted",
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000007",
+   "offset": null
+  },
+  {
+   "kind": "url",
+   "value": "redacted",
+   "count": 1,
+   "host": "redacted",
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000007",
+   "offset": null
+  },
+  {
+   "kind": "path",
+   "value": "redacted",
+   "count": 1,
+   "host": null,
+   "detail": null,
+   "source": "redacted",
+   "secret": false,
+   "artifactId": "65f0aa000000000000000007",
+   "offset": null
+  }
+ ],
+ "facts": [
+  {
+   "code": "anti-debug",
+   "value": "redacted",
+   "capability": "anti-analysis",
+   "matches": [
+    "IsDebuggerPresent"
+   ],
+   "count": 1,
+   "names": []
+  },
+  {
+   "code": "credential-paths",
+   "value": "redacted",
+   "capability": "credential-theft",
+   "matches": [
+    "redacted",
+    "redacted",
+    "redacted",
+    "redacted",
+    "redacted"
+   ],
+   "count": 9,
+   "names": []
+  },
+  {
+   "code": "download-execute",
+   "value": "redacted",
+   "capability": "download-execute",
+   "matches": [
+    "URLDownloadToFileW"
+   ],
+   "count": 1,
+   "names": []
+  }
+ ],
+ "total": 2572,
+ "truncated": false
+}

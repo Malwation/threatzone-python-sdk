@@ -1,0 +1,61 @@
+{
+ "dnsCount": 2,
+ "httpCount": 1,
+ "tcpCount": 2,
+ "udpCount": 2,
+ "threatCount": 5,
+ "exfilRequestCount": 0,
+ "typedCredentialCount": 0,
+ "windowsBackgroundCount": 9,
+ "hostAppBackgroundCount": 0,
+ "countsAvailable": true,
+ "availability": {
+  "state": "observed",
+  "reason": null,
+  "coverage": "partial"
+ },
+ "sourceScope": "submission_ip_scoped",
+ "pcapAvailable": true,
+ "httpsPcapAvailable": true,
+ "hasHttpsInspection": true,
+ "unattributedPcapAvailable": false,
+ "submissionOnlyAlerts": null,
+ "attributionCounts": {
+  "dns": {
+   "sample": 0,
+   "sampleChild": 2,
+   "sensorOnly": 0,
+   "windowsBackground": 4,
+   "hostAppBackground": 0
+  },
+  "http": {
+   "sample": 0,
+   "sampleChild": 1,
+   "sensorOnly": 0,
+   "windowsBackground": 1,
+   "hostAppBackground": 0
+  },
+  "tcp": {
+   "sample": 0,
+   "sampleChild": 2,
+   "sensorOnly": 0,
+   "windowsBackground": 1,
+   "hostAppBackground": 0
+  },
+  "udp": {
+   "sample": 0,
+   "sampleChild": 0,
+   "sensorOnly": 2,
+   "windowsBackground": 3,
+   "hostAppBackground": 0
+  },
+  "threats": {
+   "sample": 0,
+   "sampleChild": 5,
+   "sensorOnly": 0,
+   "windowsBackground": 0,
+   "hostAppBackground": 0
+  }
+ },
+ "unattributedCounts": null
+}

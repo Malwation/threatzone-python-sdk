@@ -1,0 +1,209 @@
+{
+ "section": "findings",
+ "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+ "updatedAt": "2026-12-12T12:51:28.839Z",
+ "data": {
+  "securityFindings": [
+   {
+    "severity": "medium",
+    "category": "redacted",
+    "title": "redacted",
+    "detail": "redacted",
+    "evidence": ""
+   },
+   {
+    "severity": "medium",
+    "category": "redacted",
+    "title": "redacted",
+    "detail": "redacted",
+    "evidence": ""
+   },
+   {
+    "severity": "low",
+    "category": "redacted",
+    "title": "redacted",
+    "detail": "redacted",
+    "evidence": ""
+   },
+   {
+    "severity": "low",
+    "category": "redacted",
+    "title": "redacted",
+    "detail": "redacted",
+    "evidence": ""
+   },
+   {
+    "severity": "low",
+    "category": "redacted",
+    "title": "redacted",
+    "detail": "redacted",
+    "evidence": ""
+   }
+  ],
+  "javascriptFindings": [
+   {
+    "severity": "low",
+    "category": "Fingerprint",
+    "description": "redacted",
+    "evidence": null,
+    "scriptUrls": [
+     "redacted"
+    ]
+   }
+  ],
+  "browserVerdicts": [
+   {
+    "name": "Trackers",
+    "result": "clean",
+    "score": null,
+    "detail": null,
+    "scope": null
+   },
+   {
+    "name": "redacted",
+    "result": "suspicious",
+    "score": null,
+    "detail": null,
+    "scope": null
+   },
+   {
+    "name": "Transport",
+    "result": "clean",
+    "score": null,
+    "detail": null,
+    "scope": null
+   },
+   {
+    "name": "redacted",
+    "result": "clean",
+    "score": null,
+    "detail": null,
+    "scope": null
+   },
+   {
+    "name": "redacted",
+    "result": "clean",
+    "score": null,
+    "detail": null,
+    "scope": null
+   }
+  ],
+  "htmlAnalysis": {
+   "forms": 0,
+   "passwordFields": null,
+   "externalScripts": 1,
+   "inlineScripts": 0,
+   "externalStylesheets": null,
+   "iframes": 0,
+   "metaTags": null,
+   "linksTotal": 2,
+   "linksExternal": null,
+   "mixedContent": 0,
+   "hasCspMeta": null,
+   "generator": null,
+   "findings": null
+  },
+  "runtimeEvents": [
+   {
+    "type": "execution-context",
+    "category": "runtime",
+    "api": "redacted",
+    "description": "redacted",
+    "timestamp": "2026-12-12T12:48:14.014Z",
+    "origin": null,
+    "frameId": null,
+    "loaderId": null,
+    "userActivation": null,
+    "payload": null,
+    "payloadSha256": null,
+    "payloadLength": null
+   }
+  ],
+  "consoleEntries": [],
+  "faviconHash": null,
+  "faviconUrl": null,
+  "screenshotPhash": "b366cc9999cc3266",
+  "renderedDocuments": [
+   {
+    "url": "redacted",
+    "title": "redacted",
+    "faviconHash": null,
+    "screenshotPhash": "b366cc9999cc3266",
+    "passwordFields": 0,
+    "forms": 0,
+    "capturedAt": "2026-12-12T12:48:14.193634+00:00",
+    "loaderId": "cccccccccccccccccccccccccccccccc",
+    "entryChain": true,
+    "clickfixClipboard": false,
+    "bitbDetected": false
+   }
+  ],
+  "cloakingDiffScore": null,
+  "clickfixClipboard": false,
+  "bitbDetected": false,
+  "tlsFingerprints": [],
+  "tlsSensorStatus": "absent",
+  "instrumentation": {
+   "state": "installed",
+   "sessionsInstalled": 1,
+   "sessionsFailed": 0,
+   "eventsDropped": 0
+  },
+  "clipboardWrites": [],
+  "clickfix": {
+   "state": "no_match",
+   "family": null,
+   "payloadSha256": null
+  },
+  "autonomousInteraction": {
+   "state": "ran",
+   "fakeEmail": "redacted",
+   "fakePassword": "redacted",
+   "actions": [],
+   "credentialSubmissions": []
+  },
+  "fingerprinting": {
+   "measured": true,
+   "canvasReadback": 0,
+   "webglDebugInfo": 0,
+   "audioFingerprint": 0,
+   "fontProbe": 0,
+   "origins": []
+  },
+  "renderedDom": {
+   "url": "redacted",
+   "loaderId": "cccccccccccccccccccccccccccccccc",
+   "sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+   "size": 2358,
+   "capturedAt": "2026-12-12T12:51:14.069Z",
+   "truncated": false
+  },
+  "recordingStartedAt": "2026-12-12T12:48:13.022Z",
+  "pageMarkers": [],
+  "cloakingProbe": null,
+  "captchaGate": {
+   "state": "none",
+   "provider": null,
+   "documentUrl": null
+  },
+  "decoyWallet": {
+   "state": "installed",
+   "address": "redacted"
+  },
+  "walletRequests": [],
+  "deviceCodeTexts": [],
+  "qrCodes": [],
+  "qrScan": {
+   "state": "ran",
+   "images": 1
+  },
+  "documentLinks": [],
+  "documentParses": [],
+  "linkedVisits": [],
+  "linkedVisitScan": {
+   "state": "ran",
+   "candidates": 0,
+   "visited": 0
+  }
+ }
+}

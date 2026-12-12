@@ -1,0 +1,709 @@
+{
+ "dumpCollectorEnabled": true,
+ "artifactInventoryCoverage": {
+  "sourceStatus": "available",
+  "sourceError": null,
+  "unretainedRowsOmitted": 0
+ },
+ "createdProcesses": [
+  {
+   "pid": 4632,
+   "pidGen": 89,
+   "origin": "sample",
+   "ppid": 0,
+   "name": "redacted",
+   "image": "redacted",
+   "cmd": "redacted",
+   "method": "spawn",
+   "cwd": "redacted",
+   "startedAt": "2026-12-09T07:24:29.266Z",
+   "exitedAt": "2026-12-09T07:24:38.748Z",
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 6355
+   },
+   "network": {
+    "items": [],
+    "count": 0
+   }
+  },
+  {
+   "pid": 480,
+   "pidGen": 90,
+   "origin": "sample",
+   "ppid": 4632,
+   "name": "redacted",
+   "image": "redacted",
+   "cmd": "redacted",
+   "method": "spawn",
+   "cwd": "redacted",
+   "startedAt": "2026-12-09T07:24:38.592Z",
+   "exitedAt": "2026-12-09T07:24:39.664Z",
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 152
+   },
+   "network": {
+    "items": [],
+    "count": 0
+   }
+  },
+  {
+   "pid": 1564,
+   "pidGen": 91,
+   "origin": "sample",
+   "ppid": 4632,
+   "name": "redacted",
+   "image": "redacted",
+   "cmd": "redacted",
+   "method": "spawn",
+   "cwd": "redacted",
+   "startedAt": "2026-12-09T07:24:38.620Z",
+   "exitedAt": null,
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 6299
+   },
+   "network": {
+    "items": [
+     {
+      "ip": "192.0.2.1",
+      "port": 4787,
+      "protocol": "tcp",
+      "ipVersion": 4
+     },
+     {
+      "ip": "192.0.2.2",
+      "port": 80,
+      "protocol": "tcp",
+      "ipVersion": 4
+     }
+    ],
+    "count": 2
+   }
+  },
+  {
+   "pid": 3288,
+   "pidGen": 92,
+   "origin": "sample",
+   "ppid": 480,
+   "name": "redacted",
+   "image": "redacted",
+   "cmd": "redacted",
+   "method": "spawn",
+   "cwd": "redacted",
+   "startedAt": "2026-12-09T07:24:38.646Z",
+   "exitedAt": "2026-12-09T07:24:39.671Z",
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 221
+   },
+   "network": {
+    "items": [],
+    "count": 0
+   }
+  },
+  {
+   "pid": 2432,
+   "pidGen": 93,
+   "origin": "sample",
+   "ppid": 1564,
+   "name": "redacted",
+   "image": "redacted",
+   "cmd": "redacted",
+   "method": "spawn",
+   "cwd": "redacted",
+   "startedAt": "2026-12-09T07:24:38.760Z",
+   "exitedAt": null,
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 208
+   },
+   "network": {
+    "items": [],
+    "count": 0
+   }
+  }
+ ],
+ "droppedFiles": [
+  {
+   "process": {
+    "pid": 4632,
+    "pidGen": 89,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "files": [
+    {
+     "path": "redacted",
+     "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+     "sizeBytes": 46,
+     "droppedAt": "2026-12-09T07:24:30.322Z",
+     "artifactId": "65f0aa000000000000000003",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 89,
+     "eventSeq": 6221,
+     "guestSizeBytes": null
+    },
+    {
+     "path": "redacted",
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "sizeBytes": 100068,
+     "droppedAt": "2026-12-09T07:24:38.409Z",
+     "artifactId": "65f0aa000000000000000006",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 89,
+     "eventSeq": 16659,
+     "guestSizeBytes": null
+    },
+    {
+     "path": "redacted",
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "sizeBytes": 100068,
+     "droppedAt": "2026-12-09T07:24:38.472Z",
+     "artifactId": "65f0aa000000000000000006",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 89,
+     "eventSeq": 17066,
+     "guestSizeBytes": null
+    },
+    {
+     "path": "redacted",
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "sizeBytes": 100068,
+     "droppedAt": "2026-12-09T07:24:38.532Z",
+     "artifactId": "65f0aa000000000000000006",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 89,
+     "eventSeq": 17465,
+     "guestSizeBytes": null
+    },
+    {
+     "path": "redacted",
+     "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+     "sizeBytes": 65536,
+     "droppedAt": "2026-12-09T07:24:38.679Z",
+     "artifactId": "65f0aa000000000000000002",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 89,
+     "eventSeq": 17939,
+     "guestSizeBytes": null
+    }
+   ]
+  },
+  {
+   "process": {
+    "pid": 1564,
+    "pidGen": 91,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "files": [
+    {
+     "path": "redacted",
+     "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "sizeBytes": 46,
+     "droppedAt": "2026-12-09T07:24:40.040Z",
+     "artifactId": "65f0aa000000000000000004",
+     "analysisStatus": "analyzed",
+     "analysisReason": null,
+     "retention": "retained",
+     "retentionDetail": null,
+     "pidGen": 91,
+     "eventSeq": 23939,
+     "guestSizeBytes": null
+    },
+    {
+     "path": "redacted",
+     "sha256": null,
+     "sizeBytes": 0,
+     "droppedAt": "2026-12-09T07:26:27.538Z",
+     "artifactId": null,
+     "analysisStatus": "not_applicable",
+     "analysisReason": null,
+     "retention": "observed_only",
+     "retentionDetail": "redacted",
+     "pidGen": 91,
+     "eventSeq": 59727,
+     "guestSizeBytes": null
+    }
+   ]
+  }
+ ],
+ "memDumps": [
+  {
+   "process": {
+    "pid": 4632,
+    "pidGen": null,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "regions": [
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+       "sizeBytes": 303104,
+       "dumpedAt": "2026-12-09T07:24:29.553Z",
+       "artifactId": "65f0aa000000000000000005",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1717171717171717171717171717171717171717171717171717171717171717",
+       "sizeBytes": 1560576,
+       "dumpedAt": "2026-12-09T07:24:35.148Z",
+       "artifactId": "65f0aa000000000000000014",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1818181818181818181818181818181818181818181818181818181818181818",
+       "sizeBytes": 180224,
+       "dumpedAt": "2026-12-09T07:24:35.148Z",
+       "artifactId": "65f0aa000000000000000015",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1919191919191919191919191919191919191919191919191919191919191919",
+       "sizeBytes": 1650688,
+       "dumpedAt": "2026-12-09T07:24:35.164Z",
+       "artifactId": "65f0aa000000000000000016",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+       "sizeBytes": 1716224,
+       "dumpedAt": "2026-12-09T07:24:35.192Z",
+       "artifactId": "65f0aa000000000000000017",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "process": {
+    "pid": 480,
+    "pidGen": null,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "regions": [
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+       "sizeBytes": 4544,
+       "dumpedAt": "2026-12-09T07:24:39.188Z",
+       "artifactId": "65f0aa000000000000000018",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c",
+       "sizeBytes": 421888,
+       "dumpedAt": "2026-12-09T07:24:39.651Z",
+       "artifactId": "65f0aa000000000000000019",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "regions": [
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+       "sizeBytes": 303104,
+       "dumpedAt": "2026-12-09T07:24:39.314Z",
+       "artifactId": "65f0aa000000000000000020",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+       "sizeBytes": 1560576,
+       "dumpedAt": "2026-12-09T07:24:44.592Z",
+       "artifactId": "65f0aa000000000000000021",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+       "sizeBytes": 180224,
+       "dumpedAt": "2026-12-09T07:24:44.592Z",
+       "artifactId": "65f0aa000000000000000022",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "2020202020202020202020202020202020202020202020202020202020202020",
+       "sizeBytes": 1626112,
+       "dumpedAt": "2026-12-09T07:24:44.607Z",
+       "artifactId": "65f0aa000000000000000023",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+       "sizeBytes": 180224,
+       "dumpedAt": "2026-12-09T07:24:44.607Z",
+       "artifactId": "65f0aa000000000000000022",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "process": {
+    "pid": 2508,
+    "pidGen": null,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "regions": [
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "2121212121212121212121212121212121212121212121212121212121212121",
+       "sizeBytes": 4544,
+       "dumpedAt": "2026-12-09T07:24:48.370Z",
+       "artifactId": "65f0aa000000000000000024",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "sizeBytes": 421888,
+       "dumpedAt": "2026-12-09T07:24:49.286Z",
+       "artifactId": "65f0aa000000000000000025",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "process": {
+    "pid": 2360,
+    "pidGen": null,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "regions": [
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "2323232323232323232323232323232323232323232323232323232323232323",
+       "sizeBytes": 4544,
+       "dumpedAt": "2026-12-09T07:24:49.687Z",
+       "artifactId": "65f0aa000000000000000026",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    },
+    {
+     "offsetStart": "redacted",
+     "offsetEnd": "redacted",
+     "protection": null,
+     "regionDetail": null,
+     "dumps": [
+      {
+       "fileName": "redacted",
+       "sha256": "2424242424242424242424242424242424242424242424242424242424242424",
+       "sizeBytes": 421888,
+       "dumpedAt": "2026-12-09T07:24:50.603Z",
+       "artifactId": "65f0aa000000000000000027",
+       "analysisStatus": "analyzed",
+       "analysisReason": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

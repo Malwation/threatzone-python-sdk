@@ -4,9 +4,9 @@
   "redacted",
   "redacted"
  ],
- "total": 90,
+ "total": 3936,
  "page": 1,
  "pageSize": 3,
- "firstLine": 1,
- "next": "/public-api/submissions/00000000-0000-4000-8000-000000000002/syscalls?pageSize=3&page=2"
+ "next": "redacted",
+ "firstLine": 1
 }

@@ -1,0 +1,85 @@
+{
+ "section": "overview",
+ "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+ "updatedAt": "2026-12-12T12:51:28.839Z",
+ "data": {
+  "schemaVersion": null,
+  "collectorVersion": null,
+  "targetUrl": null,
+  "finalUrl": "redacted",
+  "title": "redacted",
+  "startedAt": null,
+  "finishedAt": null,
+  "durationSeconds": null,
+  "device": null,
+  "tunnelMode": "proxy",
+  "pageIp": null,
+  "egressIp": null,
+  "asn": null,
+  "country": null,
+  "city": null,
+  "isp": null,
+  "requestsTotal": null,
+  "requestsFailed": 0,
+  "bytesTotal": null,
+  "domains": [],
+  "technologies": [],
+  "dataCollected": [],
+  "notes": [],
+  "narrative": "redacted",
+  "stats": {
+   "requests": 2,
+   "httpsPercent": 100,
+   "ipv6Percent": 0,
+   "domains": 1,
+   "uniqueHosts": null,
+   "subdomains": 0,
+   "ips": 1,
+   "countries": 1,
+   "transferBytes": 2021,
+   "pageBytes": 522,
+   "cookies": 0,
+   "redirects": null,
+   "links": null,
+   "forms": null,
+   "externalScripts": null,
+   "inlineScripts": null
+  },
+  "technologyDetails": [
+   {
+    "name": "Cloudflare",
+    "category": "CDN",
+    "evidence": null,
+    "confidence": "high",
+    "version": null,
+    "source": "fingerprint_snapshot"
+   },
+   {
+    "name": "redacted",
+    "category": "Miscellaneous",
+    "evidence": null,
+    "confidence": "high",
+    "version": null,
+    "source": "fingerprint_snapshot"
+   }
+  ],
+  "countriesSeen": [],
+  "completeness": null,
+  "truncation": {
+   "networkEntries": {
+    "total": 2,
+    "retained": 2,
+    "limit": 500,
+    "truncated": false
+   },
+   "consoleEntries": null,
+   "cookies": null,
+   "runtimeEvents": null,
+   "javascriptFindings": null,
+   "links": null,
+   "redirects": null
+  },
+  "captureTruncated": [],
+  "browserCollection": null
+ }
+}

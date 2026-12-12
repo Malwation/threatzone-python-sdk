@@ -7,7 +7,7 @@
  },
  "createdProcesses": [
   {
-   "pid": 6415,
+   "pid": 5594,
    "pidGen": 1,
    "origin": "sample",
    "ppid": 0,
@@ -15,8 +15,8 @@
    "image": "redacted",
    "cmd": "redacted",
    "method": "fork",
-   "cwd": "",
-   "startedAt": "2026-11-18T15:12:25.000Z",
+   "cwd": null,
+   "startedAt": "2026-12-09T07:24:29.000Z",
    "exitedAt": null,
    "events": {
     "items": [
@@ -46,7 +46,7 @@
       "mode": "redacted"
      }
     ],
-    "count": 89
+    "count": 3935
    },
    "network": {
     "items": [],

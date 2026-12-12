@@ -1,0 +1,25 @@
+{
+ "section": "tls",
+ "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+ "updatedAt": "2026-12-12T12:48:15.935Z",
+ "data": {
+  "tls": {
+   "protocol": "redacted",
+   "subjectName": "redacted",
+   "issuer": "redacted",
+   "validFrom": "2026-11-24T23:48:34.000Z",
+   "validTo": "2027-02-22T23:53:08.000Z",
+   "sanList": [
+    "redacted",
+    "redacted"
+   ],
+   "cipher": "AES_128_GCM",
+   "signedCertificateTimestampsCount": 0,
+   "available": true,
+   "note": null,
+   "sanTotal": 2,
+   "sanCoversFinalHost": true,
+   "certSource": "final_document"
+  }
+ }
+}

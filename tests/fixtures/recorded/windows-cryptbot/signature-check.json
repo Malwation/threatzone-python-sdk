@@ -1,0 +1,143 @@
+{
+ "items": [
+  {
+   "artifactId": "65f0aa000000000000000007",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000001",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000002",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000003",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  },
+  {
+   "artifactId": "65f0aa000000000000000004",
+   "data": {
+    "signed": false,
+    "verified": false,
+    "verificationStatus": "unsigned",
+    "verifyDescription": null,
+    "publisher": null,
+    "company": null,
+    "description": null,
+    "product": null,
+    "productVersion": null,
+    "fileVersion": null,
+    "binaryVersion": null,
+    "originalName": null,
+    "internalName": null,
+    "copyright": null,
+    "comments": null,
+    "signedAt": null,
+    "verifiedAt": null,
+    "signers": [],
+    "counterSigners": [],
+    "tags": [
+     "unsigned"
+    ]
+   }
+  }
+ ],
+ "total": 12,
+ "page": 1,
+ "pageSize": 12,
+ "next": null
+}

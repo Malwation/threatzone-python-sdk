@@ -1,30 +1,57 @@
 {
- "score": 62,
- "family": null,
+ "score": 100,
+ "level": "malicious",
+ "levelReasons": [
+  "c2_unreachable"
+ ],
+ "finalized": true,
+ "finalizedAt": "2026-12-09T07:27:57.506Z",
+ "family": "redacted",
+ "families": [
+  {
+   "name": "Coper",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ],
+   "rules": []
+  },
+  {
+   "name": "Octo",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ],
+   "rules": []
+  }
+ ],
+ "configExtracted": true,
  "indicators": {
-  "total": 2,
+  "total": 36,
   "levels": {
-   "malicious": 0,
-   "suspicious": 1,
-   "benign": 1
+   "malicious": 5,
+   "suspicious": 2,
+   "benign": 29,
+   "informative": 0
   }
  },
- "behaviorEventCount": 90,
+ "behaviorEventCount": 3936,
  "behaviorEventCountAvailable": true,
- "syscallCount": 90,
- "iocCount": 5,
+ "syscallCount": 3936,
+ "iocCount": 20,
  "yaraRuleCount": 1,
- "configCount": 0,
+ "configCount": 2,
  "artifactCount": 1,
- "mitreTechniqueCount": 0,
+ "mitreTechniqueCount": 17,
  "network": {
-  "dnsCount": 1,
-  "httpCount": 3,
-  "tcpCount": 16,
-  "udpCount": 3,
-  "threatCount": 3,
+  "dnsCount": 20,
+  "httpCount": 5,
+  "tcpCount": 104,
+  "udpCount": 42,
+  "threatCount": 5,
   "exfilRequestCount": 0,
-  "windowsBackgroundCount": 8,
+  "typedCredentialCount": 0,
+  "windowsBackgroundCount": 17,
   "hostAppBackgroundCount": 0,
   "countsAvailable": true,
   "availability": {
@@ -34,8 +61,23 @@
   },
   "sourceScope": "submission_ip_scoped"
  },
- "level": "suspicious",
- "levelReasons": [],
- "families": [],
- "configExtracted": false
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 100,
+  "summary": "redacted",
+  "runNotes": [
+   {
+    "code": "c2_unreachable",
+    "text": "redacted",
+    "atSeconds": null,
+    "untilSeconds": null
+   },
+   {
+    "code": "permissions_not_granted",
+    "text": "redacted",
+    "atSeconds": 4.1,
+    "untilSeconds": null
+   }
+  ]
+ }
 }

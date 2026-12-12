@@ -1,0 +1,36 @@
+{
+ "section": "network-summary",
+ "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+ "updatedAt": "2026-12-12T12:48:15.935Z",
+ "data": {
+  "redirects": [],
+  "domainTable": [
+   {
+    "domain": "redacted",
+    "host": null,
+    "requests": 2,
+    "bytes": 2021,
+    "ips": [
+     "192.0.2.1"
+    ],
+    "isThirdParty": false,
+    "isTracker": false
+   }
+  ],
+  "ipTable": [
+   {
+    "ip": "192.0.2.1",
+    "requests": 2,
+    "bytes": 2021,
+    "domains": [
+     "redacted"
+    ],
+    "isIpv6": null,
+    "country": "redacted",
+    "countryCode": "US",
+    "org": "CLOUDFLARENET",
+    "asn": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,136 @@
+{
+ "items": [
+  {
+   "type": "process",
+   "process": {
+    "pid": 4632,
+    "pidGen": 89,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "ppid": 1580,
+   "operation": "api_call",
+   "eventId": 3095,
+   "eventCount": 1,
+   "syscallLineNumber": 3096,
+   "timestamp": 1796801069.2607,
+   "subject": "NtAllocateVirtualMemory",
+   "details": {
+    "AllocationType": "redacted",
+    "FromModule": "redacted",
+    "ProcessHandle": "redacted",
+    "Protect": "redacted",
+    "RegionSize": "redacted",
+    "ZeroBits": "redacted",
+    "previous_mode": "kernel",
+    "args": "redacted"
+   }
+  },
+  {
+   "type": "process",
+   "process": {
+    "pid": 4632,
+    "pidGen": 89,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "ppid": 1580,
+   "operation": "api_call",
+   "eventId": 3096,
+   "eventCount": 1,
+   "syscallLineNumber": 3097,
+   "timestamp": 1796801069.26081,
+   "subject": "NtAllocateVirtualMemory",
+   "details": {
+    "AllocationType": "redacted",
+    "FromModule": "redacted",
+    "ProcessHandle": "redacted",
+    "Protect": "redacted",
+    "RegionSize": "redacted",
+    "ZeroBits": "redacted",
+    "previous_mode": "kernel",
+    "args": "redacted"
+   }
+  },
+  {
+   "type": "process",
+   "process": {
+    "pid": 1580,
+    "pidGen": 88,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "ppid": 3956,
+   "operation": "spawn",
+   "eventId": 3106,
+   "eventCount": 1,
+   "syscallLineNumber": 3107,
+   "timestamp": 1796801069.266071,
+   "subject": "redacted",
+   "details": {
+    "cmdline": "redacted",
+    "cwd": "redacted",
+    "image": "redacted",
+    "new_pid": 4632,
+    "new_tid": 4088,
+    "ntstatus": "redacted",
+    "cmd": "redacted",
+    "childPid": 4632,
+    "childImage": "redacted"
+   }
+  },
+  {
+   "type": "process",
+   "process": {
+    "pid": 4632,
+    "pidGen": 89,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "ppid": 1580,
+   "operation": "api_call",
+   "eventId": 3161,
+   "eventCount": 1,
+   "syscallLineNumber": 3162,
+   "timestamp": 1796801069.292764,
+   "subject": "NtProtectVirtualMemory",
+   "details": {
+    "NewProtectWin32": "PAGE_READWRITE",
+    "ProcessHandle": "redacted",
+    "args": "redacted"
+   }
+  },
+  {
+   "type": "process",
+   "process": {
+    "pid": 4632,
+    "pidGen": 89,
+    "name": "redacted",
+    "image": "redacted",
+    "cwd": null
+   },
+   "ppid": 1580,
+   "operation": "module_load",
+   "eventId": 3162,
+   "eventCount": 1,
+   "syscallLineNumber": 3163,
+   "timestamp": 1796801069.292764,
+   "subject": "redacted",
+   "details": {
+    "module_base": "redacted",
+    "path": "redacted"
+   }
+  }
+ ],
+ "total": 56543,
+ "page": 1,
+ "pageSize": 5,
+ "next": "redacted",
+ "totalExact": true,
+ "sortedBy": null,
+ "manyProcessesMatch": null
+}

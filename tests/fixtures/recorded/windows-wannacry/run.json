@@ -1,0 +1,16 @@
+{
+ "javaOutput": null,
+ "analysisCutShort": null,
+ "networkNotes": [],
+ "submissionHints": [],
+ "runNotes": [],
+ "humanSimulation": {
+  "on": false,
+  "identity": null,
+  "extensionSeconds": 0,
+  "loginDetection": null,
+  "pointerMoves": 0,
+  "actions": []
+ },
+ "dumpCollectorEnabled": true
+}

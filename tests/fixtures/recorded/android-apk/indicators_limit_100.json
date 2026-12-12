@@ -6,38 +6,150 @@
    "name": "redacted",
    "description": "redacted",
    "category": [
-    "signal"
+    "rat_c2"
    ],
-   "level": "benign",
-   "score": 0,
+   "level": "malicious",
+   "score": 100,
    "pids": [
-    6415
+    5594
    ],
-   "attackCodes": [],
-   "attemptedAttackCodes": [],
+   "attackCodes": [
+    "T1418",
+    "T1422",
+    "T1426",
+    "T1437",
+    "T1532"
+   ],
+   "attemptedAttackCodes": [
+    "T1637"
+   ],
    "eventIds": [
-    25
+    50,
+    461,
+    467,
+    493,
+    498
    ],
    "syscallLineNumbers": [
-    26
+    51,
+    462,
+    468,
+    494,
+    499
    ],
-   "inVerdictChain": false,
+   "whyThisLevel": "redacted",
+   "inVerdictChain": true,
+   "artifacts": [],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
    "pidGens": [
     1
    ],
-   "whyThisLevel": "redacted",
    "notObserved": [],
    "outcome": "observed",
-   "scoreNote": "redacted",
-   "related": [],
+   "returnValue": null,
+   "scoreNote": null,
+   "related": [
+    {
+     "eventId": 50,
+     "text": "redacted"
+    },
+    {
+     "eventId": 467,
+     "text": "redacted"
+    },
+    {
+     "eventId": 500,
+     "text": "redacted"
+    },
+    {
+     "eventId": 509,
+     "text": "redacted"
+    },
+    {
+     "eventId": 3919,
+     "text": "redacted"
+    }
+   ],
    "actor": {
     "image": "redacted",
-    "pid": 6415,
+    "pid": 5594,
     "pidGen": 1,
     "lineage": "sample"
    },
    "target": {
-    "kind": "process",
+    "kind": "other",
+    "value": "redacted"
+   },
+   "tOffsetSeconds": 1.4,
+   "spanSeconds": 125.1,
+   "occurrences": 1
+  },
+  {
+   "id": "65f0aa000000000000000003",
+   "source": "dynamic_scan",
+   "name": "redacted",
+   "description": "redacted",
+   "category": [
+    "loader"
+   ],
+   "level": "suspicious",
+   "score": 69,
+   "pids": [
+    5594
+   ],
+   "attackCodes": [
+    "redacted",
+    "T1407",
+    "T1544"
+   ],
+   "attemptedAttackCodes": [],
+   "eventIds": [
+    23,
+    27,
+    38
+   ],
+   "syscallLineNumbers": [
+    24,
+    28,
+    39
+   ],
+   "whyThisLevel": "redacted",
+   "inVerdictChain": false,
+   "artifacts": [],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
+   "pidGens": [
+    1
+   ],
+   "notObserved": [
+    "redacted"
+   ],
+   "outcome": "returned",
+   "returnValue": null,
+   "scoreNote": null,
+   "related": [
+    {
+     "eventId": 23,
+     "text": "redacted"
+    },
+    {
+     "eventId": 27,
+     "text": "redacted"
+    },
+    {
+     "eventId": 38,
+     "text": "redacted"
+    }
+   ],
+   "actor": {
+    "image": "redacted",
+    "pid": 5594,
+    "pidGen": 1,
+    "lineage": "sample"
+   },
+   "target": {
+    "kind": "file",
     "value": "redacted"
    },
    "tOffsetSeconds": 1.2,
@@ -45,31 +157,254 @@
    "occurrences": 1
   },
   {
-   "id": "",
+   "id": "65f0aa000000000000000004",
+   "source": "dynamic_scan",
+   "name": "redacted",
+   "description": "redacted",
+   "category": [
+    "signal"
+   ],
+   "level": "benign",
+   "score": 12,
+   "pids": [
+    5594
+   ],
+   "attackCodes": [
+    "T1418",
+    "T1532"
+   ],
+   "attemptedAttackCodes": [],
+   "eventIds": [
+    500,
+    545,
+    593,
+    694,
+    714
+   ],
+   "syscallLineNumbers": [
+    501,
+    546,
+    594,
+    695,
+    715
+   ],
+   "whyThisLevel": "redacted",
+   "inVerdictChain": true,
+   "artifacts": [],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
+   "pidGens": [
+    1
+   ],
+   "notObserved": [],
+   "outcome": "observed",
+   "returnValue": null,
+   "scoreNote": "redacted",
+   "related": [
+    {
+     "eventId": 545,
+     "text": "redacted"
+    },
+    {
+     "eventId": 593,
+     "text": "redacted"
+    },
+    {
+     "eventId": 694,
+     "text": "redacted"
+    },
+    {
+     "eventId": 714,
+     "text": "redacted"
+    },
+    {
+     "eventId": 844,
+     "text": "redacted"
+    }
+   ],
+   "actor": {
+    "image": "redacted",
+    "pid": 5594,
+    "pidGen": 1,
+    "lineage": "sample"
+   },
+   "target": {
+    "kind": "other",
+    "value": "redacted"
+   },
+   "tOffsetSeconds": 2.4,
+   "spanSeconds": 81.4,
+   "occurrences": 50
+  },
+  {
+   "id": "65f0aa000000000000000005",
+   "source": "dynamic_scan",
+   "name": "redacted",
+   "description": "redacted",
+   "category": [
+    "signal"
+   ],
+   "level": "benign",
+   "score": 12,
+   "pids": [
+    5594
+   ],
+   "attackCodes": [
+    "T1437"
+   ],
+   "attemptedAttackCodes": [],
+   "eventIds": [
+    1677,
+    1697,
+    1717,
+    1737,
+    1765
+   ],
+   "syscallLineNumbers": [
+    1678,
+    1698,
+    1718,
+    1738,
+    1766
+   ],
+   "whyThisLevel": "redacted",
+   "inVerdictChain": false,
+   "artifacts": [],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
+   "pidGens": [
+    1
+   ],
+   "notObserved": [],
+   "outcome": "observed",
+   "returnValue": null,
+   "scoreNote": "redacted",
+   "related": [
+    {
+     "eventId": 2558,
+     "text": "redacted"
+    },
+    {
+     "eventId": 2578,
+     "text": "redacted"
+    },
+    {
+     "eventId": 2598,
+     "text": "redacted"
+    },
+    {
+     "eventId": 2631,
+     "text": "redacted"
+    }
+   ],
+   "actor": {
+    "image": "redacted",
+    "pid": 5594,
+    "pidGen": 1,
+    "lineage": "sample"
+   },
+   "target": {
+    "kind": "endpoint",
+    "value": "redacted"
+   },
+   "tOffsetSeconds": 38.2,
+   "spanSeconds": 0.1,
+   "occurrences": 5
+  },
+  {
+   "id": "65f0aa000000000000000006",
+   "source": "dynamic_scan",
+   "name": "redacted",
+   "description": "redacted",
+   "category": [
+    "signal"
+   ],
+   "level": "benign",
+   "score": 12,
+   "pids": [
+    5594
+   ],
+   "attackCodes": [
+    "redacted"
+   ],
+   "attemptedAttackCodes": [],
+   "eventIds": [
+    3935
+   ],
+   "syscallLineNumbers": [
+    3936
+   ],
+   "whyThisLevel": "redacted",
+   "inVerdictChain": true,
+   "artifacts": [],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
+   "pidGens": [
+    1
+   ],
+   "notObserved": [],
+   "outcome": "observed",
+   "returnValue": null,
+   "scoreNote": "redacted",
+   "related": [],
+   "actor": {
+    "image": "redacted",
+    "pid": 5594,
+    "pidGen": 1,
+    "lineage": "sample"
+   },
+   "target": {
+    "kind": "other",
+    "value": "redacted"
+   },
+   "tOffsetSeconds": 126.5,
+   "spanSeconds": null,
+   "occurrences": 1
+  },
+  {
+   "id": "65f0aa000000000000000007",
    "source": "yara_scanner",
    "name": "redacted",
    "description": "redacted",
    "category": [
-    "yara_scanner"
+    "yara_scanner",
+    "evasion"
    ],
    "level": "suspicious",
    "score": 62,
    "pids": [],
    "attackCodes": [],
+   "attemptedAttackCodes": [],
    "eventIds": [],
    "syscallLineNumbers": [],
+   "whyThisLevel": "redacted",
+   "pidGens": null,
+   "notObserved": [],
+   "outcome": null,
+   "returnValue": null,
+   "scoreNote": null,
+   "related": [],
+   "actor": null,
+   "target": null,
+   "tOffsetSeconds": null,
+   "spanSeconds": null,
+   "occurrences": null,
    "artifacts": [
     "65f0aa000000000000000001"
-   ]
+   ],
+   "dynamicIndicatorId": null,
+   "urlAnalysis": null,
+   "inVerdictChain": false
   }
  ],
- "total": 2,
- "levels": {
-  "malicious": 0,
-  "suspicious": 1,
-  "benign": 1
- },
+ "total": 36,
  "page": 1,
  "pageSize": 100,
- "next": null
+ "next": null,
+ "levels": {
+  "malicious": 5,
+  "suspicious": 2,
+  "benign": 29,
+  "informative": 0
+ }
 }

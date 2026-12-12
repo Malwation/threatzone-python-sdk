@@ -1,0 +1,17 @@
+{
+ "items": [],
+ "total": 0,
+ "page": 1,
+ "pageSize": 5,
+ "next": null,
+ "truncated": false,
+ "summary": {
+  "hostCount": 0,
+  "ratedCount": 0,
+  "protocols": [],
+  "sharedCount": 0,
+  "backgroundCount": 9,
+  "backgroundWithAlerts": 1,
+  "truncated": false
+ }
+}

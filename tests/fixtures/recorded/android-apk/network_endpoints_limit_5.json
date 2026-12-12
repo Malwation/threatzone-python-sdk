@@ -3,118 +3,283 @@
   {
    "key": "redacted",
    "host": "redacted",
-   "ips": [
-    "192.0.2.6"
-   ],
-   "ports": [
-    80
-   ],
-   "protocols": [
-    "HTTP"
-   ],
-   "source": "sensor_only",
-   "firstTimeshiftMs": 0,
-   "lastTimeshiftMs": 187840,
-   "requestCount": 4,
-   "alertCount": 3,
-   "processIds": [],
-   "attributionNote": null,
-   "maxAlertSeverityLevel": 3
-  },
-  {
-   "key": "redacted",
-   "host": "redacted",
-   "ips": [
-    "192.0.2.1",
-    "192.0.2.2",
-    "192.0.2.3",
-    "192.0.2.4",
-    "192.0.2.5"
-   ],
-   "ports": [
-    443
-   ],
-   "protocols": [
-    "DNS",
-    "TLS",
-    "QUIC"
-   ],
-   "source": "sensor_only",
-   "firstTimeshiftMs": 4140,
-   "lastTimeshiftMs": 175720,
-   "requestCount": 8,
-   "alertCount": 0,
-   "processIds": [],
-   "attributionNote": null,
-   "maxAlertSeverityLevel": null
-  },
-  {
-   "key": "redacted",
-   "host": "redacted",
-   "ips": [
-    "192.0.2.7",
-    "192.0.2.8"
-   ],
-   "ports": [
-    443
-   ],
-   "protocols": [
-    "HTTP",
-    "TLS"
-   ],
-   "source": "sensor_only",
-   "firstTimeshiftMs": 2140,
-   "lastTimeshiftMs": 68120,
-   "requestCount": 3,
-   "alertCount": 0,
-   "processIds": [],
-   "attributionNote": null,
-   "maxAlertSeverityLevel": null
-  },
-  {
-   "key": "redacted",
-   "host": "redacted",
-   "ips": [
-    "192.0.2.9"
-   ],
-   "ports": [
-    53
-   ],
+   "ips": [],
+   "ports": [],
    "protocols": [
     "DNS"
    ],
-   "source": "sensor_only",
-   "firstTimeshiftMs": 4140,
-   "lastTimeshiftMs": 4140,
-   "requestCount": 2,
+   "source": "sample",
+   "requestCount": 1,
    "alertCount": 0,
-   "processIds": [],
+   "processIds": [
+    5594
+   ],
    "attributionNote": null,
-   "maxAlertSeverityLevel": null
+   "firstTimeshiftMs": 5380,
+   "lastTimeshiftMs": 5380,
+   "maxAlertSeverityLevel": null,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 5594,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": "benign",
+   "patterns": [],
+   "iocId": "f7a850c9937bfc18",
+   "rank": 0
   },
   {
    "key": "redacted",
-   "host": null,
-   "ips": [
-    "192.0.2.10"
+   "host": "redacted",
+   "ips": [],
+   "ports": [],
+   "protocols": [
+    "DNS"
    ],
-   "ports": [
-    443
-   ],
-   "protocols": [],
-   "source": "sensor_only",
-   "firstTimeshiftMs": 0,
-   "lastTimeshiftMs": 0,
+   "source": "sample",
    "requestCount": 1,
    "alertCount": 0,
-   "processIds": [],
+   "processIds": [
+    5594
+   ],
    "attributionNote": null,
-   "maxAlertSeverityLevel": null
+   "firstTimeshiftMs": 5860,
+   "lastTimeshiftMs": 5860,
+   "maxAlertSeverityLevel": null,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 5594,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": "benign",
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 1
+  },
+  {
+   "key": "redacted",
+   "host": "redacted",
+   "ips": [],
+   "ports": [],
+   "protocols": [
+    "DNS"
+   ],
+   "source": "sample",
+   "requestCount": 1,
+   "alertCount": 0,
+   "processIds": [
+    5594
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 9380,
+   "lastTimeshiftMs": 9380,
+   "maxAlertSeverityLevel": null,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 5594,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": "benign",
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 2
+  },
+  {
+   "key": "redacted",
+   "host": "redacted",
+   "ips": [],
+   "ports": [],
+   "protocols": [
+    "DNS"
+   ],
+   "source": "sample",
+   "requestCount": 1,
+   "alertCount": 0,
+   "processIds": [
+    5594
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 5390,
+   "lastTimeshiftMs": 5390,
+   "maxAlertSeverityLevel": null,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 5594,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": null,
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 3
+  },
+  {
+   "key": "redacted",
+   "host": "redacted",
+   "ips": [],
+   "ports": [],
+   "protocols": [
+    "DNS"
+   ],
+   "source": "sample",
+   "requestCount": 1,
+   "alertCount": 0,
+   "processIds": [
+    5594
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 9040,
+   "lastTimeshiftMs": 9040,
+   "maxAlertSeverityLevel": null,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 5594,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": null,
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 4
   }
  ],
- "total": 10,
- "truncated": true,
+ "total": 25,
  "page": 1,
  "pageSize": 5,
- "next": null
+ "next": "redacted",
+ "truncated": false,
+ "summary": {
+  "hostCount": 5,
+  "ratedCount": 0,
+  "protocols": [
+   "DNS"
+  ],
+  "sharedCount": 1,
+  "backgroundCount": 22,
+  "backgroundWithAlerts": 2,
+  "truncated": false
+ }
 }

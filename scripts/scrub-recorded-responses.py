@@ -4,11 +4,11 @@
 Usage: scrub-recorded-responses.py <run dir> <fixture dir>
 
 <run dir> holds one <route>.json per route of one submission, for example
-root.json and network_dns_limit_5.json. Keys, nesting, value types, numbers,
+root.json and network_dns_limit_20.json. Keys, nesting, value types, numbers,
 booleans, nulls, timestamps and short code tokens stay. Every other string (names, paths,
 hosts, URLs, sentences, hashes, IDs and addresses) is replaced. The WHOIS and certificate dates
 and the geolocation city, which can identify the analysed domain, get fixed values. Lists keep their first 5
-items plus every later item that adds a key path.
+items plus every later item that adds a key path or a null value at a key path.
 """
 
 from __future__ import annotations
@@ -57,7 +57,9 @@ def scrub_str(s: str) -> str:
 
 def key_paths(v, prefix=""):
     out = set()
-    if isinstance(v, dict):
+    if v is None:
+        out.add(prefix + "=null")
+    elif isinstance(v, dict):
         for k, x in v.items():
             out.add(prefix + "." + k)
             out |= key_paths(x, prefix + "." + k)
@@ -97,7 +99,16 @@ NAME_KEYS = {
     "packageName",
     "city",
     "registrarIanaId",
+    "cwd",
+    "target",
+    "humanSimulation",
+    "sitemapUrls",
+    "fakeEmail",
+    "fakePassword",
+    "address",
 }
+
+PROCESS_KEYS = {"pid", "cwd"}
 
 WHOIS_DATE_KEYS = {"creationDate", "updatedDate", "expirationDate", "whoisCreationDate"}
 CERT_KEYS = {"sslCertificate"}
@@ -125,13 +136,23 @@ def scrub_dates(v, key=None):
     return v
 
 
-def scrub(v, key=None):
-    if isinstance(v, str) and key in NAME_KEYS and v not in ("", "-"):
+def is_name(key, parents, siblings):
+    if key in NAME_KEYS:
+        return True
+    if key == "name":
+        return bool(PROCESS_KEYS & siblings) or parents[-1:] == ("file",)
+    return key == "label" and parents[-2:-1] == ("metafields",)
+
+
+def scrub(v, key=None, parents=(), siblings=frozenset()):
+    if isinstance(v, str) and v not in ("", "-") and is_name(key, parents, siblings):
         return "redacted"
     if isinstance(v, dict):
-        return {k: scrub(x, k) for k, x in v.items()}
+        inner = (*parents, key) if key is not None else parents
+        keys = frozenset(v)
+        return {k: scrub(x, k, inner, keys) for k, x in v.items()}
     if isinstance(v, list):
-        return [scrub(x, key) for x in pick(v)]
+        return [scrub(x, key, parents, siblings) for x in pick(v)]
     if isinstance(v, str):
         return scrub_str(v)
     return v

@@ -1,0 +1,60 @@
+{
+ "items": [
+  {
+   "rule": "Strrat",
+   "level": "malicious",
+   "tag": "payload",
+   "family": "redacted",
+   "artifacts": [
+    "65f0aa000000000000000006"
+   ]
+  },
+  {
+   "rule": "HasOverlay",
+   "level": "benign",
+   "tag": "compiler",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000005",
+    "65f0aa000000000000000013",
+    "65f0aa000000000000000019",
+    "65f0aa000000000000000020",
+    "65f0aa000000000000000025"
+   ]
+  },
+  {
+   "rule": "alg_crypto_crc32",
+   "level": "benign",
+   "tag": "crypto",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000005",
+    "65f0aa000000000000000020"
+   ]
+  },
+  {
+   "rule": "anti_dbg",
+   "level": "benign",
+   "tag": "library",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000005",
+    "65f0aa000000000000000020"
+   ]
+  },
+  {
+   "rule": "Zlib",
+   "level": "benign",
+   "tag": "library",
+   "family": null,
+   "artifacts": [
+    "65f0aa000000000000000005",
+    "65f0aa000000000000000020"
+   ]
+  }
+ ],
+ "total": 14,
+ "page": 1,
+ "pageSize": 20,
+ "next": null
+}

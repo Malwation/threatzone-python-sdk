@@ -1,0 +1,86 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000033",
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "sourceIp": "192.0.2.4",
+   "sourcePort": 49675,
+   "destinationIp": "192.0.2.2",
+   "destinationPort": 80,
+   "domain": "redacted",
+   "ptrDomain": "redacted",
+   "asn": null,
+   "country": "US",
+   "packets": {
+    "sent": 5,
+    "received": 5,
+    "empty": false
+   },
+   "appProto": "http",
+   "hostname": "redacted",
+   "pktsToServer": 5,
+   "pktsToClient": 5,
+   "bytesToServer": 470,
+   "bytesToClient": 764,
+   "packetsTotal": null,
+   "packetsOmitted": null,
+   "connectOutcome": "established",
+   "timeshiftMs": 41270,
+   "timeshiftSeconds": 41.27,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "id": "65f0aa000000000000000034",
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "sourceIp": "192.0.2.4",
+   "sourcePort": 49674,
+   "destinationIp": "192.0.2.1",
+   "destinationPort": 4787,
+   "domain": "redacted",
+   "ptrDomain": null,
+   "asn": "redacted",
+   "country": "ES",
+   "packets": {
+    "sent": 40,
+    "received": 39,
+    "empty": false
+   },
+   "appProto": null,
+   "hostname": null,
+   "pktsToServer": 40,
+   "pktsToClient": 39,
+   "bytesToServer": 5706,
+   "bytesToClient": 2118,
+   "packetsTotal": null,
+   "packetsOmitted": null,
+   "connectOutcome": "established",
+   "timeshiftMs": 41690,
+   "timeshiftSeconds": 41.69,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  }
+ ],
+ "total": 2,
+ "page": 1,
+ "pageSize": 5,
+ "next": null
+}

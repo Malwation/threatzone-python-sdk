@@ -1,11 +1,12 @@
 {
- "dnsCount": 1,
- "httpCount": 3,
- "tcpCount": 16,
- "udpCount": 3,
- "threatCount": 3,
+ "dnsCount": 20,
+ "httpCount": 5,
+ "tcpCount": 104,
+ "udpCount": 42,
+ "threatCount": 5,
  "exfilRequestCount": 0,
- "windowsBackgroundCount": 8,
+ "typedCredentialCount": 0,
+ "windowsBackgroundCount": 17,
  "hostAppBackgroundCount": 0,
  "countsAvailable": true,
  "availability": {
@@ -21,37 +22,37 @@
  "submissionOnlyAlerts": null,
  "attributionCounts": {
   "dns": {
-   "sample": 0,
+   "sample": 6,
    "sampleChild": 0,
-   "sensorOnly": 1,
-   "windowsBackground": 0,
+   "sensorOnly": 14,
+   "windowsBackground": 1,
    "hostAppBackground": 0
   },
   "http": {
-   "sample": 0,
+   "sample": 1,
    "sampleChild": 0,
-   "sensorOnly": 3,
-   "windowsBackground": 0,
+   "sensorOnly": 4,
+   "windowsBackground": 1,
    "hostAppBackground": 0
   },
   "tcp": {
-   "sample": 0,
+   "sample": 1,
    "sampleChild": 0,
-   "sensorOnly": 16,
-   "windowsBackground": 0,
+   "sensorOnly": 103,
+   "windowsBackground": 2,
    "hostAppBackground": 0
   },
   "udp": {
    "sample": 0,
    "sampleChild": 0,
-   "sensorOnly": 3,
-   "windowsBackground": 8,
+   "sensorOnly": 42,
+   "windowsBackground": 13,
    "hostAppBackground": 0
   },
   "threats": {
-   "sample": 0,
+   "sample": 1,
    "sampleChild": 0,
-   "sensorOnly": 3,
+   "sensorOnly": 4,
    "windowsBackground": 0,
    "hostAppBackground": 0
   }

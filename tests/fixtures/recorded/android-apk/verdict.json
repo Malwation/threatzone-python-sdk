@@ -1,14 +1,62 @@
 {
- "score": 0,
- "level": "benign",
+ "score": 100,
+ "level": "malicious",
  "summary": "redacted",
  "narrative": {
   "sequence": [
    {
     "seq": 0,
-    "tOffsetSeconds": -0.6,
+    "tOffsetSeconds": -0.9,
     "process": {
-     "pid": 6415,
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 23,
+    "tOffsetSeconds": 1.2,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 27,
+    "tOffsetSeconds": 1.2,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 38,
+    "tOffsetSeconds": 1.2,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "text": "redacted"
+   },
+   {
+    "seq": 50,
+    "tOffsetSeconds": 1.4,
+    "process": {
+     "pid": 5594,
      "pidGen": null,
      "name": "redacted",
      "image": null,
@@ -19,57 +67,155 @@
   ],
   "decisive": [
    {
+    "indicatorId": "65f0aa000000000000000002",
+    "text": "redacted"
+   },
+   {
+    "indicatorId": "65f0aa000000000000000003",
+    "text": "redacted"
+   },
+   {
+    "indicatorId": null,
     "text": "redacted"
    }
   ],
   "notObserved": [
-   "redacted",
-   "redacted",
+   "redacted"
+  ],
+  "wouldRaise": [],
+  "wouldLower": [
    "redacted",
    "redacted",
    "redacted"
   ],
-  "wouldRaise": [],
-  "wouldLower": [],
   "coverageNote": null
  },
  "story": {
   "summary": [
    "redacted",
+   "redacted",
+   "redacted",
+   "redacted",
    "redacted"
   ],
-  "truncated": false,
+  "truncated": true,
   "steps": [
    {
     "tOffsetSeconds": 0,
     "process": {
-     "image": null,
-     "pid": 6415,
+     "pid": 5594,
      "pidGen": null,
      "name": "redacted",
+     "image": null,
      "cwd": null
     },
     "category": "execution",
     "text": "started",
     "count": 1,
-    "evidenceSeqs": []
+    "evidenceSeqs": [],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
    },
    {
-    "tOffsetSeconds": 1.2,
+    "tOffsetSeconds": 1.4,
     "process": {
-     "image": null,
-     "pid": 6415,
+     "pid": 5594,
      "pidGen": null,
      "name": "redacted",
+     "image": null,
      "cwd": null
     },
     "category": "other",
     "text": "redacted",
-    "count": 1,
+    "count": 3,
     "evidenceSeqs": [
-     25
-    ]
+     50,
+     447,
+     2262
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.3,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "other",
+    "text": "redacted",
+    "count": 3,
+    "evidenceSeqs": [
+     467,
+     473,
+     484
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.3,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "other",
+    "text": "redacted",
+    "count": 147,
+    "evidenceSeqs": [
+     484,
+     509,
+     524,
+     534,
+     552
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
+   },
+   {
+    "tOffsetSeconds": 2.4,
+    "process": {
+     "pid": 5594,
+     "pidGen": null,
+     "name": "redacted",
+     "image": null,
+     "cwd": null
+    },
+    "category": "other",
+    "text": "redacted",
+    "count": 50,
+    "evidenceSeqs": [
+     500,
+     545,
+     593,
+     694,
+     714
+    ],
+    "key": false,
+    "parts": null,
+    "command": null,
+    "reason": null,
+    "caveat": null
    }
-  ]
+  ],
+  "headline": null
  }
 }

@@ -1,0 +1,91 @@
+{
+ "items": [
+  {
+   "techniqueId": "redacted",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0005"
+   ],
+   "tacticNames": [
+    "Stealth"
+   ],
+   "score": 12,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000037"
+   ]
+  },
+  {
+   "techniqueId": "T1033",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0007"
+   ],
+   "tacticNames": [
+    "Discovery"
+   ],
+   "score": 5,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000038"
+   ]
+  },
+  {
+   "techniqueId": "redacted",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0002"
+   ],
+   "tacticNames": [
+    "Execution"
+   ],
+   "score": 12,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000039"
+   ]
+  },
+  {
+   "techniqueId": "T1071",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0011"
+   ],
+   "tacticNames": [
+    "redacted"
+   ],
+   "score": 5,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000040"
+   ]
+  },
+  {
+   "techniqueId": "T1082",
+   "name": "redacted",
+   "tacticIds": [
+    "TA0007"
+   ],
+   "tacticNames": [
+    "Discovery"
+   ],
+   "score": 5,
+   "inVerdictChain": false,
+   "attempted": false,
+   "indicatorIds": [
+    "65f0aa000000000000000041",
+    "65f0aa000000000000000042"
+   ]
+  }
+ ],
+ "total": 24,
+ "page": 1,
+ "pageSize": 24,
+ "next": null,
+ "attackVersion": "20.0",
+ "domain": "redacted"
+}

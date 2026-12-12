@@ -1,0 +1,242 @@
+{
+ "items": [
+  {
+   "key": "redacted",
+   "host": "redacted",
+   "ips": [
+    "192.0.2.1"
+   ],
+   "ports": [
+    4787
+   ],
+   "protocols": [
+    "DNS",
+    "HTTP"
+   ],
+   "source": "sample_child",
+   "requestCount": 2,
+   "alertCount": 1,
+   "processIds": [
+    1564
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 41690,
+   "maxAlertSeverityLevel": 1,
+   "group": "sample",
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 1
+     }
+    },
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "detectionLevel": "malicious",
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 0
+  },
+  {
+   "key": "redacted",
+   "host": null,
+   "ips": [
+    "192.0.2.3"
+   ],
+   "ports": [
+    53
+   ],
+   "protocols": [
+    "DNS"
+   ],
+   "source": "sample_child",
+   "requestCount": 2,
+   "alertCount": 3,
+   "processIds": [
+    1564
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 41120,
+   "maxAlertSeverityLevel": 2,
+   "group": "shared",
+   "grade": null,
+   "reasons": [
+    {
+     "code": "label_shared_infrastructure",
+     "text": "redacted",
+     "effect": "lowers",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 3
+     }
+    }
+   ],
+   "label": "shared_infrastructure",
+   "labelDetail": "public_dns",
+   "detectionLevel": null,
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 1
+  },
+  {
+   "key": "redacted",
+   "host": "redacted",
+   "ips": [
+    "192.0.2.2"
+   ],
+   "ports": [
+    80
+   ],
+   "protocols": [
+    "DNS",
+    "HTTP"
+   ],
+   "source": "sample_child",
+   "requestCount": 3,
+   "alertCount": 1,
+   "processIds": [
+    1564
+   ],
+   "attributionNote": null,
+   "firstTimeshiftMs": 0,
+   "lastTimeshiftMs": 41270,
+   "maxAlertSeverityLevel": 2,
+   "group": "shared",
+   "grade": null,
+   "reasons": [
+    {
+     "code": "label_shared_infrastructure",
+     "text": "redacted",
+     "effect": "lowers",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 1
+     }
+    }
+   ],
+   "label": "shared_infrastructure",
+   "labelDetail": "ip_lookup",
+   "detectionLevel": null,
+   "patterns": [],
+   "iocId": "redacted",
+   "rank": 2
+  }
+ ],
+ "total": 3,
+ "page": 1,
+ "pageSize": 5,
+ "next": null,
+ "truncated": false,
+ "summary": {
+  "hostCount": 1,
+  "ratedCount": 1,
+  "protocols": [
+   "DNS",
+   "HTTP"
+  ],
+  "sharedCount": 2,
+  "backgroundCount": 3,
+  "backgroundWithAlerts": 0,
+  "truncated": false
+ }
+}

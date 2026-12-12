@@ -1,0 +1,35 @@
+{
+ "items": [
+  {
+   "family": "redacted",
+   "configHash": "1313131313131313131313131313131313131313131313131313131313131313",
+   "config": {
+    "payload_url": "redacted"
+   },
+   "c2s": [
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": null
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": null
+    }
+   ],
+   "artifacts": [
+    "65f0aa000000000000000007",
+    "65f0aa000000000000000008",
+    "65f0aa000000000000000006",
+    "65f0aa000000000000000009"
+   ]
+  }
+ ],
+ "total": 1,
+ "page": 1,
+ "pageSize": 1,
+ "next": null
+}

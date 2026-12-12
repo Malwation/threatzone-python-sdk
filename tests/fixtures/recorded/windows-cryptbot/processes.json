@@ -1,0 +1,115 @@
+{
+ "items": [
+  {
+   "pid": 2524,
+   "ppid": 0,
+   "pidGen": 89,
+   "origin": "sample",
+   "name": "redacted",
+   "cmd": "redacted",
+   "cwd": "redacted",
+   "image": "redacted",
+   "method": "spawn",
+   "startedAt": "2026-12-09T07:24:19.454Z",
+   "exitedAt": "2026-12-09T07:24:31.271Z",
+   "network": {
+    "items": [],
+    "count": 0
+   },
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 287
+   }
+  },
+  {
+   "pid": 4572,
+   "ppid": 2524,
+   "pidGen": 90,
+   "origin": "sample",
+   "name": "redacted",
+   "cmd": "redacted",
+   "cwd": "redacted",
+   "image": "redacted",
+   "method": "spawn",
+   "startedAt": "2026-12-09T07:24:19.918Z",
+   "exitedAt": "2026-12-09T07:24:31.257Z",
+   "network": {
+    "items": [
+     {
+      "ip": "192.0.2.1",
+      "port": 443,
+      "protocol": "tcp",
+      "ipVersion": 4
+     },
+     {
+      "ip": "192.0.2.2",
+      "port": 80,
+      "protocol": "tcp",
+      "ipVersion": 4
+     }
+    ],
+    "count": 2
+   },
+   "events": {
+    "items": [
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtOpenKey"
+     },
+     {
+      "type": "registry",
+      "path": "redacted",
+      "mode": "NtQueryValueKey"
+     }
+    ],
+    "count": 12115
+   }
+  }
+ ],
+ "total": 2,
+ "page": 1,
+ "pageSize": 2,
+ "next": null
+}

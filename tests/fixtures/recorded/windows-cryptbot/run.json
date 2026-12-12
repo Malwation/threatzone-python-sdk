@@ -1,0 +1,29 @@
+{
+ "javaOutput": null,
+ "analysisCutShort": null,
+ "networkNotes": [],
+ "submissionHints": [],
+ "runNotes": [
+  {
+   "code": "sample_crash_location",
+   "text": "redacted",
+   "atSeconds": 11.817,
+   "untilSeconds": null
+  },
+  {
+   "code": "sample_crashed",
+   "text": "redacted",
+   "atSeconds": 0.463,
+   "untilSeconds": null
+  }
+ ],
+ "humanSimulation": {
+  "on": false,
+  "identity": null,
+  "extensionSeconds": 0,
+  "loginDetection": null,
+  "pointerMoves": 0,
+  "actions": []
+ },
+ "dumpCollectorEnabled": true
+}

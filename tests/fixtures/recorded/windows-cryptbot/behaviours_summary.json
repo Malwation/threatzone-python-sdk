@@ -1,0 +1,93 @@
+{
+ "total": 28511,
+ "firstTimestamp": 1796801059.446911,
+ "lastTimestamp": 1796801071.271063,
+ "byType": [
+  {
+   "value": "redacted",
+   "count": 17430
+  },
+  {
+   "value": "redacted",
+   "count": 8469
+  },
+  {
+   "value": "redacted",
+   "count": 2612
+  }
+ ],
+ "byOperation": [
+  {
+   "value": "redacted",
+   "count": 13594
+  },
+  {
+   "value": "redacted",
+   "count": 5943
+  },
+  {
+   "value": "redacted",
+   "count": 3475
+  },
+  {
+   "value": "redacted",
+   "count": 2352
+  },
+  {
+   "value": "redacted",
+   "count": 1158
+  }
+ ],
+ "byProcess": [
+  {
+   "process": {
+    "pid": 4572,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 27396,
+   "firstTimestamp": 1796801059.914177,
+   "lastTimestamp": 1796801071.256988
+  },
+  {
+   "process": {
+    "pid": 2524,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 1114,
+   "firstTimestamp": 1796801059.446911,
+   "lastTimestamp": 1796801071.271063
+  },
+  {
+   "process": {
+    "pid": 4756,
+    "pidGen": null,
+    "name": "redacted",
+    "image": null,
+    "cwd": null
+   },
+   "count": 1,
+   "firstTimestamp": 1796801059.454096,
+   "lastTimestamp": 1796801059.454096
+  }
+ ],
+ "exits": [
+  {
+   "pid": 4572,
+   "eventId": 31736,
+   "status": "succeeded",
+   "exitCode": 0
+  },
+  {
+   "pid": 2524,
+   "eventId": 31743,
+   "status": "failed",
+   "exitCode": 3221225477
+  }
+ ]
+}

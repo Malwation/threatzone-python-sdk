@@ -1,0 +1,25 @@
+{
+ "nodes": [
+  {
+   "pid": 2524,
+   "ppid": 0,
+   "pidGen": 89,
+   "origin": "sample",
+   "name": "redacted",
+   "cmd": "redacted",
+   "cwd": "redacted",
+   "children": [
+    {
+     "pid": 4572,
+     "ppid": 2524,
+     "pidGen": 90,
+     "origin": "sample",
+     "name": "redacted",
+     "cmd": "redacted",
+     "cwd": "redacted",
+     "children": []
+    }
+   ]
+  }
+ ]
+}

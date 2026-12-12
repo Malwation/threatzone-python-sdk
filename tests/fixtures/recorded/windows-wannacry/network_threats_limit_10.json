@@ -1,0 +1,197 @@
+{
+ "items": [
+  {
+   "signature": "redacted",
+   "description": "redacted",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "TLS",
+   "sourceIp": "192.0.2.6",
+   "sourcePort": 49681,
+   "destinationIp": "192.0.2.5",
+   "destinationPort": 443,
+   "timeshiftMs": null,
+   "timeshiftSeconds": null,
+   "details": {},
+   "tls": {
+    "version": "redacted",
+    "sni": "redacted",
+    "ja3Hash": "31313131313131313131313131313131",
+    "ja3sHash": null,
+    "ja3String": "redacted",
+    "ja3sString": null
+   },
+   "capture": null,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1156,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "signature": "redacted",
+   "description": "redacted",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "TLS",
+   "sourceIp": "192.0.2.6",
+   "sourcePort": 49683,
+   "destinationIp": "192.0.2.4",
+   "destinationPort": 443,
+   "timeshiftMs": null,
+   "timeshiftSeconds": null,
+   "details": {
+    "subject": "redacted",
+    "issuerdn": "redacted",
+    "serial": "redacted",
+    "fingerprint": "redacted",
+    "valid_from": "2026-12-11T12:49:01",
+    "valid_to": "2027-12-11T12:49:01"
+   },
+   "tls": {
+    "version": "redacted",
+    "sni": "redacted",
+    "ja3Hash": "31313131313131313131313131313131",
+    "ja3sHash": "32323232323232323232323232323232",
+    "ja3String": "redacted",
+    "ja3sString": "redacted"
+   },
+   "capture": null,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1156,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "signature": "redacted",
+   "description": "redacted",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "TLS",
+   "sourceIp": "192.0.2.6",
+   "sourcePort": 49684,
+   "destinationIp": "192.0.2.10",
+   "destinationPort": 9001,
+   "timeshiftMs": null,
+   "timeshiftSeconds": null,
+   "details": {
+    "subject": "redacted",
+    "issuerdn": "redacted",
+    "serial": "2001:db8::b",
+    "fingerprint": "redacted",
+    "valid_from": "2026-12-11T12:49:04",
+    "valid_to": "2027-12-11T12:49:04"
+   },
+   "tls": {
+    "version": "redacted",
+    "sni": "redacted",
+    "ja3Hash": "31313131313131313131313131313131",
+    "ja3sHash": "32323232323232323232323232323232",
+    "ja3String": "redacted",
+    "ja3sString": "redacted"
+   },
+   "capture": null,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1156,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "signature": "redacted",
+   "description": "redacted",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "TLS",
+   "sourceIp": "192.0.2.6",
+   "sourcePort": 49688,
+   "destinationIp": "192.0.2.3",
+   "destinationPort": 9101,
+   "timeshiftMs": null,
+   "timeshiftSeconds": null,
+   "details": {},
+   "tls": {
+    "version": "redacted",
+    "sni": "redacted",
+    "ja3Hash": "31313131313131313131313131313131",
+    "ja3sHash": null,
+    "ja3String": "redacted",
+    "ja3sString": null
+   },
+   "capture": null,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1156,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "signature": "redacted",
+   "description": "redacted",
+   "severity": "low",
+   "priority": 3,
+   "protocol": "tcp",
+   "ipVersion": 4,
+   "appProto": "TLS",
+   "sourceIp": "192.0.2.6",
+   "sourcePort": 49677,
+   "destinationIp": "192.0.2.2",
+   "destinationPort": 8080,
+   "timeshiftMs": null,
+   "timeshiftSeconds": null,
+   "details": {},
+   "tls": {
+    "version": "redacted",
+    "sni": "redacted",
+    "ja3Hash": "31313131313131313131313131313131",
+    "ja3sHash": null,
+    "ja3String": "redacted",
+    "ja3sString": null
+   },
+   "capture": null,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1156,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  }
+ ],
+ "total": 9,
+ "page": 1,
+ "pageSize": 10,
+ "next": null
+}

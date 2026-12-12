@@ -1,7 +1,101 @@
 {
- "items": [],
- "total": 0,
+ "items": [
+  {
+   "family": "redacted",
+   "configHash": "4444444444444444444444444444444444444444444444444444444444444444",
+   "config": {
+    "rc4_key": "Q4LSzhryRzRvHa5rumTdfsBQt",
+    "campaign": "ChromeTR",
+    "http_header": "Packets-sent",
+    "aes_key": "5555555555555555555555555555555555555555555555555555555555555555"
+   },
+   "c2s": [
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    }
+   ],
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  },
+  {
+   "family": "redacted",
+   "configHash": "6666666666666666666666666666666666666666666666666666666666666666",
+   "config": {
+    "keys": [
+     {
+      "key": "redacted",
+      "kind": "redacted",
+      "value": "redacted"
+     }
+    ]
+   },
+   "c2s": [
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    },
+    {
+     "raw": "redacted",
+     "host": "redacted",
+     "port": null,
+     "url": "redacted"
+    }
+   ],
+   "artifacts": [
+    "65f0aa000000000000000001"
+   ]
+  }
+ ],
+ "total": 2,
  "page": 1,
- "pageSize": 0,
+ "pageSize": 2,
  "next": null
 }

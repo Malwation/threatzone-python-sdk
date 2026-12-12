@@ -1,5 +1,5 @@
 {
- "submission": "00000000-0000-4000-8000-000000000002",
+ "submission": "00000000-0000-4000-8000-000000000001",
  "status": "completed",
  "format": "apk",
  "level": "suspicious",
@@ -11,37 +11,55 @@
   "ssdeep": "redacted",
   "mimeType": "redacted",
   "fileType": "redacted",
-  "entropy": 7.97,
-  "sizeBytes": null,
+  "entropy": 7.96,
+  "sizeBytes": 529487,
   "realFilename": null,
   "realSha256": null
  },
  "strings": {
-  "totalCount": 24050
+  "totalCount": 935
  },
  "dieResults": [
   {
    "name": "Android",
    "string": "redacted",
    "type": "operation_system",
-   "version": "14"
+   "version": "10"
   },
   {
    "name": "redacted",
    "string": "redacted",
    "type": "package",
-   "version": "1.0"
+   "version": "3.10"
   }
  ],
- "analysisTimeSeconds": null,
+ "analysisTimeSeconds": 0.37798,
+ "elfHeader": null,
+ "elfSections": null,
+ "dynamicEntries": null,
+ "symbols": null,
+ "segments": null,
+ "lnkHeader": null,
+ "targets": null,
+ "lnkData": null,
+ "extras": null,
+ "objects": null,
+ "rtfEmbeddedFiles": null,
+ "scripts": null,
+ "blacklistedTags": null,
+ "base64Dumps": null,
+ "oneNoteEmbeddedFiles": null,
+ "oneNoteMetadata": null,
+ "oneNoteHeaders": null,
+ "oneNoteMacroAnalysis": null,
  "apkInfo": {
   "application_name": "redacted",
   "package_name": "redacted",
-  "version_code": "1",
-  "version_name": "1.0",
-  "target_sdk_version": "34",
+  "version_code": "3",
+  "version_name": "3.10",
+  "target_sdk_version": "29",
   "max_sdk_version": null,
-  "min_sdk_version": "26",
+  "min_sdk_version": "21",
   "main_activity": "redacted"
  },
  "apkReportInfo": {
@@ -51,9 +69,9 @@
  "manifestFileContent": "redacted",
  "signerCertificate": {
   "signed": true,
-  "v1_signature": false,
+  "v1_signature": true,
   "v2_signature": true,
-  "v3_signature": false,
+  "v3_signature": true,
   "unique_certificates": 1,
   "certificates": [
    {
@@ -63,11 +81,11 @@
     "valid_to": "redacted",
     "issuer": "redacted",
     "serial_number": "redacted",
-    "hash_algorithm": "sha1",
-    "md5": "44444444444444444444444444444444",
-    "sha1": "5555555555555555555555555555555555555555",
-    "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
-    "sha512": "77777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
+    "hash_algorithm": "sha512",
+    "md5": "99999999999999999999999999999999",
+    "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha512": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "public_key_algorithm": "rsa",
     "bit_size": 2048
    }
@@ -94,13 +112,13 @@
   },
   {
    "name": "redacted",
-   "protection_level": "normal",
+   "protection_level": "dangerous",
    "label": "redacted",
    "description": "redacted"
   },
   {
    "name": "redacted",
-   "protection_level": "normal",
+   "protection_level": "dangerous",
    "label": "redacted",
    "description": "redacted"
   }
@@ -120,6 +138,14 @@
    {
     "name": "redacted",
     "intents": []
+   },
+   {
+    "name": "redacted",
+    "intents": []
+   },
+   {
+    "name": "redacted",
+    "intents": []
    }
   ],
   "receivers": [
@@ -127,17 +153,60 @@
     "name": "redacted",
     "intents": [
      "redacted",
-     "redacted",
-     "redacted",
      "redacted"
     ]
+   },
+   {
+    "name": "redacted",
+    "intents": [
+     "redacted"
+    ]
+   },
+   {
+    "name": "redacted",
+    "intents": [
+     "redacted"
+    ]
+   },
+   {
+    "name": "redacted",
+    "intents": [
+     "redacted"
+    ]
+   },
+   {
+    "name": "redacted",
+    "intents": []
    }
   ],
-  "services": [],
-  "providers": [
-   "redacted"
+  "services": [
+   {
+    "name": "redacted",
+    "intents": [
+     "redacted"
+    ]
+   },
+   {
+    "name": "redacted",
+    "intents": []
+   },
+   {
+    "name": "redacted",
+    "intents": []
+   },
+   {
+    "name": "redacted",
+    "intents": []
+   },
+   {
+    "name": "redacted",
+    "intents": []
+   }
   ],
-  "libraries": []
+  "providers": [],
+  "libraries": [
+   "redacted"
+  ]
  },
  "files": [
   "redacted",
@@ -159,22 +228,22 @@
   },
   {
    "class_name": "redacted",
+   "method": "loadLibrary",
+   "descriptor": "redacted"
+  },
+  {
+   "class_name": "redacted",
    "method": "redacted",
    "descriptor": "redacted"
   },
   {
    "class_name": "redacted",
-   "method": "onCreate",
+   "method": "attachBaseContext",
    "descriptor": "redacted"
   },
   {
    "class_name": "redacted",
-   "method": "intValue",
-   "descriptor": "redacted"
-  },
-  {
-   "class_name": "redacted",
-   "method": "values",
+   "method": "length",
    "descriptor": "redacted"
   }
  ],
@@ -185,54 +254,44 @@
     {
      "category": "compiler",
      "rules": [
-      "redacted"
-     ]
-    }
-   ]
-  },
-  {
-   "filename": "redacted",
-   "matches": [
-    {
-     "category": "compiler",
-     "rules": [
-      "redacted"
-     ]
-    }
-   ]
-  },
-  {
-   "filename": "redacted",
-   "matches": [
-    {
-     "category": "compiler",
-     "rules": [
-      "redacted"
-     ]
-    }
-   ]
-  },
-  {
-   "filename": "redacted",
-   "matches": [
-    {
-     "category": "compiler",
-     "rules": [
-      "redacted"
-     ]
-    }
-   ]
-  },
-  {
-   "filename": "redacted",
-   "matches": [
-    {
-     "category": "compiler",
-     "rules": [
-      "redacted"
+      "dx"
      ]
     }
    ]
   }
- ]
+ ],
+ "pdfInfo": null,
+ "documentMetadata": null,
+ "keywords": null,
+ "javascriptCodes": null,
+ "pdfEmbeddedFiles": null,
+ "pdfReportInfo": null,
+ "actions": null,
+ "xlmMacro": null,
+ "officeInfo": null,
+ "officeExports": null,
+ "officeSections": null,
+ "officeResources": null,
+ "officeDebugInfo": null,
+ "oleStreams": null,
+ "officeEmbeddedFiles": null,
+ "officeMacroAnalysis": null,
+ "peExeInfo": null,
+ "peExeHeaders": null,
+ "characteristics": null,
+ "assemblyInfo": null,
+ "deobfuscationResult": null,
+ "imports": null,
+ "peExeExports": null,
+ "antiMethods": null,
+ "emulationResults": null,
+ "peExeSections": null,
+ "peExeResources": null,
+ "peExeDebugInfo": null,
+ "emlGeneralInfo": null,
+ "emlAuthentication": null,
+ "emlAttachments": null,
+ "emlBodies": null,
+ "emlQrResults": null,
+ "emlEmbeddedFiles": null
 }

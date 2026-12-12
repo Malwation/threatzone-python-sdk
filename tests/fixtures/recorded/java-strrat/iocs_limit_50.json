@@ -1,0 +1,588 @@
+{
+ "items": [
+  {
+   "type": "domain",
+   "value": "redacted",
+   "ports": [
+    4787
+   ],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "network",
+   "sources": [
+    "network",
+    "config"
+   ],
+   "state": "contacted",
+   "binding": "exact",
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 1
+     }
+    },
+    {
+     "code": "config_c2",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": 0,
+   "networkRefs": [
+    {
+     "protocol": "dns",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    },
+    {
+     "protocol": "http",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    }
+   ],
+   "process": {
+    "pid": 1564,
+    "image": "redacted",
+    "role": "sample"
+   },
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "config",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": "redacted"
+    },
+    {
+     "kind": "network",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "process",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": 1564,
+     "image": "redacted",
+     "family": null
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": "redacted"
+  },
+  {
+   "type": "ip",
+   "value": "redacted",
+   "ports": [
+    80
+   ],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "network",
+   "sources": [
+    "network"
+   ],
+   "state": "contacted",
+   "binding": "exact",
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 1
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": 0,
+   "networkRefs": [
+    {
+     "protocol": "dns",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    },
+    {
+     "protocol": "http",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    }
+   ],
+   "process": {
+    "pid": 1564,
+    "image": "redacted",
+    "role": "sample"
+   },
+   "foundIn": [
+    {
+     "kind": "network",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "process",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": 1564,
+     "image": "redacted",
+     "family": null
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "ip",
+   "value": "redacted",
+   "ports": [
+    4787
+   ],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "network",
+   "sources": [
+    "network"
+   ],
+   "state": "contacted",
+   "binding": "exact",
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "alert",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": 1
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "contacted",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": 1564,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": 0,
+   "networkRefs": [
+    {
+     "protocol": "dns",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    },
+    {
+     "protocol": "http",
+     "endpointKey": "redacted",
+     "connectionId": null,
+     "requestId": null
+    }
+   ],
+   "process": {
+    "pid": 1564,
+    "image": "redacted",
+    "role": "sample"
+   },
+   "foundIn": [
+    {
+     "kind": "network",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "process",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": 1564,
+     "image": "redacted",
+     "family": null
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "file",
+   "sources": [
+    "file",
+    "static"
+   ],
+   "state": "submitted",
+   "binding": null,
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "submitted_file",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": "65f0aa000000000000000006",
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "Strrat",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": 9.142735004425049,
+   "networkRefs": [],
+   "process": {
+    "pid": 4632,
+    "image": "redacted",
+    "role": "sample"
+   },
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "process",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": 4632,
+     "image": "redacted",
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "sha1": "1212121212121212121212121212121212121212",
+    "md5": "13131313131313131313131313131313",
+    "sha512": null,
+    "class": "submitted",
+    "artifactId": "65f0aa000000000000000006",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [
+     "redacted",
+     "redacted",
+     "redacted"
+    ],
+    "sizeBytes": 100068
+   },
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "file",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "static",
+   "sources": [
+    "static"
+   ],
+   "state": "static",
+   "binding": null,
+   "description": null,
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "yara",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": "WMI_strings",
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    },
+    {
+     "code": "detection",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": null,
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000013",
+     "pid": null,
+     "image": null,
+     "family": null
+    }
+   ],
+   "file": {
+    "sha256": "1414141414141414141414141414141414141414141414141414141414141414",
+    "sha1": "1515151515151515151515151515151515151515",
+    "md5": "16161616161616161616161616161616",
+    "sha512": null,
+    "class": "extracted",
+    "artifactId": "65f0aa000000000000000013",
+    "names": [
+     "redacted"
+    ],
+    "writtenTo": [],
+    "sizeBytes": 421888
+   },
+   "resolvedIps": [],
+   "family": null
+  },
+  {
+   "type": "config_hash",
+   "value": "redacted",
+   "ports": [],
+   "tier": "ioc",
+   "id": "redacted",
+   "source": "config",
+   "sources": [
+    "config"
+   ],
+   "state": null,
+   "binding": null,
+   "description": "redacted",
+   "recordedValue": null,
+   "grade": "high",
+   "reasons": [
+    {
+     "code": "config_hash",
+     "text": "redacted",
+     "effect": "raises",
+     "ref": {
+      "yaraRule": null,
+      "artifactId": null,
+      "pid": null,
+      "family": "redacted",
+      "alertCount": null
+     }
+    }
+   ],
+   "label": null,
+   "labelDetail": null,
+   "exported": true,
+   "notExportedReason": null,
+   "firstSeenSeconds": null,
+   "networkRefs": [],
+   "process": null,
+   "foundIn": [
+    {
+     "kind": "file",
+     "name": "redacted",
+     "artifactId": "65f0aa000000000000000006",
+     "pid": null,
+     "image": null,
+     "family": null
+    },
+    {
+     "kind": "config",
+     "name": "redacted",
+     "artifactId": null,
+     "pid": null,
+     "image": null,
+     "family": "redacted"
+    }
+   ],
+   "file": null,
+   "resolvedIps": [],
+   "family": "redacted"
+  }
+ ],
+ "total": 57,
+ "page": 1,
+ "pageSize": 50,
+ "next": "redacted",
+ "labelledCount": 2
+}

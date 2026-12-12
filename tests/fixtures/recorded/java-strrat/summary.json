@@ -1,0 +1,69 @@
+{
+ "score": 100,
+ "level": "malicious",
+ "levelReasons": [],
+ "finalized": true,
+ "finalizedAt": "2026-12-09T07:29:57.506Z",
+ "family": "redacted",
+ "families": [
+  {
+   "name": "Strrat",
+   "source": "config_extractor",
+   "artifacts": [
+    "65f0aa000000000000000006"
+   ],
+   "rules": [
+    "Strrat"
+   ]
+  }
+ ],
+ "configExtracted": true,
+ "indicators": {
+  "total": 22,
+  "levels": {
+   "malicious": 4,
+   "suspicious": 4,
+   "benign": 14,
+   "informative": 0
+  }
+ },
+ "behaviorEventCount": 56543,
+ "behaviorEventCountAvailable": true,
+ "syscallCount": 59755,
+ "iocCount": 57,
+ "yaraRuleCount": 14,
+ "configCount": 1,
+ "artifactCount": 37,
+ "mitreTechniqueCount": 7,
+ "network": {
+  "dnsCount": 2,
+  "httpCount": 1,
+  "tcpCount": 2,
+  "udpCount": 2,
+  "threatCount": 5,
+  "exfilRequestCount": 0,
+  "typedCredentialCount": 0,
+  "windowsBackgroundCount": 9,
+  "hostAppBackgroundCount": 0,
+  "countsAvailable": true,
+  "availability": {
+   "state": "observed",
+   "reason": null,
+   "coverage": "partial"
+  },
+  "sourceScope": "submission_ip_scoped"
+ },
+ "dynamicVerdict": {
+  "level": "malicious",
+  "score": 85,
+  "summary": "redacted",
+  "runNotes": [
+   {
+    "code": "java_output",
+    "text": "redacted",
+    "atSeconds": null,
+    "untilSeconds": null
+   }
+  ]
+ }
+}

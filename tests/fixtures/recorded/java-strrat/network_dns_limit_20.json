@@ -1,0 +1,52 @@
+{
+ "items": [
+  {
+   "id": "65f0aa000000000000000030",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.1"
+   ],
+   "answered": true,
+   "timeshiftMs": 35240,
+   "timeshiftSeconds": 35.24,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  },
+  {
+   "id": "65f0aa000000000000000031",
+   "host": "redacted",
+   "type": "A",
+   "rcode": "NOERROR",
+   "records": [
+    "192.0.2.2"
+   ],
+   "answered": true,
+   "timeshiftMs": 41120,
+   "timeshiftSeconds": 41.12,
+   "sourceScope": "submission_ip_scoped",
+   "attribution": "sample_child",
+   "attributionReason": "redacted",
+   "process": {
+    "pid": 1564,
+    "pidGen": null,
+    "name": null,
+    "image": "redacted",
+    "cwd": null
+   }
+  }
+ ],
+ "total": 2,
+ "page": 1,
+ "pageSize": 20,
+ "next": null
+}

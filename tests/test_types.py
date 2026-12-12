@@ -1487,9 +1487,7 @@ def _typed_formats(resp: StaticScanResponse) -> list[str]:
 
 
 class TestStaticScanFormats:
-    @pytest.mark.parametrize(
-        "run", ["windows-stealer", "windows-hollowing", "windows-c2-unreachable"]
-    )
+    @pytest.mark.parametrize("run", ["windows-wannacry", "windows-cryptbot"])
     def test_pe_sections_are_typed(self, run: str) -> None:
         resp = StaticScanResponse.model_validate(_recorded(run, "static-scan"))
         assert resp.pe is not None and resp.apk is None
@@ -1508,10 +1506,14 @@ class TestStaticScanFormats:
     def test_format_model_keeps_every_recorded_key(self, model: type[BaseModel]) -> None:
         bodies = _recorded_static_scans_for(model)
         assert bodies
+        fields = {field.alias or name for name, field in model.model_fields.items()}
         for body in bodies:
             assert body
-            dumped = model.model_validate(body).model_dump(by_alias=True)
-            assert _dropped_keys(body, dumped) == []
+            foreign = {key: value for key, value in body.items() if key not in fields}
+            assert [key for key, value in foreign.items() if value not in (None, [])] == []
+            own = {key: value for key, value in body.items() if key in fields}
+            dumped = model.model_validate(own).model_dump(by_alias=True)
+            assert _dropped_keys(own, dumped) == []
 
     @pytest.mark.parametrize(
         ("name", "prop"), [("elf", "elf"), ("office", "office"), ("pdf", "pdf")]
@@ -1526,36 +1528,42 @@ class TestStaticScanFormats:
 
     @pytest.mark.parametrize("fmt", ["regular", "lnk", "html", "rtf", "eml", "onenote"])
     def test_format_without_a_model_stays_in_model_extra(self, fmt: str) -> None:
-        body = {**_recorded("windows-stealer", "static-scan"), "format": fmt}
+        body = {**_recorded("windows-cryptbot", "static-scan"), "format": fmt}
         resp = StaticScanResponse.model_validate(body)
         assert _typed_formats(resp) == []
         assert resp.model_extra is not None
         assert "peExeSections" in resp.model_extra
 
     def test_pe_values(self) -> None:
-        resp = StaticScanResponse.model_validate(_recorded("windows-c2-unreachable", "static-scan"))
+        resp = StaticScanResponse.model_validate(_recorded("windows-cryptbot", "static-scan"))
         pe = resp.pe
         assert pe is not None
         assert pe.pe_exe_info is not None and pe.pe_exe_info.packed is False
         assert pe.pe_exe_headers is not None and pe.pe_exe_headers.rich is not None
-        assert pe.pe_exe_headers.rich.comp_information[0].comp_id == 7194151
+        assert pe.pe_exe_headers.rich.comp_information[0].comp_id == 17067265
         assert pe.pe_exe_headers.file is not None
         assert pe.pe_exe_headers.file.compiler_flags is not None
         assert pe.pe_exe_headers.file.compiler_flags.is_gs is True
         assert pe.characteristics is not None and pe.characteristics.dll is not None
-        assert pe.imports is not None and pe.imports.entries[0].name == "WriteConsoleA"
-        assert pe.pe_exe_sections and pe.pe_exe_sections[0].entropy == 6.94
-        assert pe.pe_exe_resources and pe.pe_exe_resources[0].rtype == "RT_ICON"
-        assert pe.pe_exe_debug_info and pe.pe_exe_debug_info[0].size == 109
-
-    def test_pe_without_a_rich_header(self) -> None:
-        pe = StaticScanResponse.model_validate(_recorded("windows-stealer", "static-scan")).pe
-        assert pe is not None and pe.pe_exe_headers is not None
-        assert pe.pe_exe_headers.rich is None
+        assert pe.imports is not None and pe.imports.entries[0].name == "GdipAlloc"
+        assert pe.pe_exe_sections and pe.pe_exe_sections[0].entropy == 6.63
+        assert pe.pe_exe_resources and pe.pe_exe_resources[0].rtype == "RT_MANIFEST"
+        assert pe.pe_exe_debug_info and pe.pe_exe_debug_info[0].size == 768
         assert pe.assembly_info is None
 
+    def test_packed_pe_without_debug_info(self) -> None:
+        pe = StaticScanResponse.model_validate(_recorded("windows-wannacry", "static-scan")).pe
+        assert pe is not None
+        assert pe.pe_exe_info is not None and pe.pe_exe_info.packed is True
+        assert pe.pe_exe_debug_info == []
+
+    def test_pe_without_a_rich_header(self) -> None:
+        pe = StaticScanResponse.model_validate(_hand_built("dotnet")).pe
+        assert pe is not None and pe.pe_exe_headers is not None
+        assert pe.pe_exe_headers.rich is None
+
     def test_dotnet_values(self) -> None:
-        body = _recorded("windows-hollowing", "static-scan")
+        body = _hand_built("dotnet")
         body["deobfuscationResult"] = {
             "decrypted_sizeof": 1,
             "decrypted_constant": 2,
@@ -1576,12 +1584,12 @@ class TestStaticScanFormats:
     def test_apk_values(self) -> None:
         apk = StaticScanResponse.model_validate(_recorded("android-apk", "static-scan")).apk
         assert apk is not None
-        assert apk.apk_info is not None and apk.apk_info.min_sdk_version == "26"
+        assert apk.apk_info is not None and apk.apk_info.min_sdk_version == "21"
         assert apk.apk_report_info is not None and apk.apk_report_info.firebase_db == []
         assert apk.signer_certificate is not None
         assert apk.signer_certificate.certificates[0].bit_size == 2048
         assert apk.permissions and apk.permissions[0].protection_level == "dangerous"
-        assert apk.entrypoints is not None and apk.entrypoints.providers == ["redacted"]
+        assert apk.entrypoints is not None and apk.entrypoints.providers == []
         assert apk.trackers is not None and apk.trackers.total_trackers == 428
         assert apk.api_calls and apk.ids and apk.ids[0].matches[0].category == "compiler"
         assert apk.files and apk.manifest_file_content == "redacted"
@@ -1630,7 +1638,9 @@ class TestStaticScanFormats:
 
     def test_absent_sections_are_none(self) -> None:
         common = {"submission", "status", "format", "level", "score", "fileInfo", "strings"}
-        body = {k: v for k, v in _recorded("windows-stealer", "static-scan").items() if k in common}
+        body = {
+            k: v for k, v in _recorded("windows-cryptbot", "static-scan").items() if k in common
+        }
         pe = StaticScanResponse.model_validate(body).pe
         assert pe is not None
         assert pe.model_dump(exclude_none=True) == {}

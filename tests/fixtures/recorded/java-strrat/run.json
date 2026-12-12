@@ -1,0 +1,30 @@
+{
+ "javaOutput": {
+  "summary": "redacted",
+  "error": null,
+  "cause": null,
+  "text": "redacted",
+  "sizeBytes": 835,
+  "truncated": false
+ },
+ "analysisCutShort": null,
+ "networkNotes": [],
+ "submissionHints": [],
+ "runNotes": [
+  {
+   "code": "java_output",
+   "text": "redacted",
+   "atSeconds": null,
+   "untilSeconds": null
+  }
+ ],
+ "humanSimulation": {
+  "on": false,
+  "identity": null,
+  "extensionSeconds": 0,
+  "loginDetection": null,
+  "pointerMoves": 0,
+  "actions": []
+ },
+ "dumpCollectorEnabled": true
+}
