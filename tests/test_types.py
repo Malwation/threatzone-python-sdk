@@ -636,8 +636,9 @@ class TestIndicatorsSurfaceTypes:
     def test_extracted_config(self, sample_extracted_config: dict[str, Any]) -> None:
         cfg = ExtractedConfig.model_validate(sample_extracted_config)
         assert cfg.family == "AgentTesla"
-        assert cfg.c2s[0].raw == "http://evil.com"
-        assert (cfg.c2s[0].host, cfg.c2s[0].port, cfg.c2s[0].url) == (
+        assert cfg.c2s == ["http://evil.com"]
+        assert cfg.c2_details[0].raw == "http://evil.com"
+        assert (cfg.c2_details[0].host, cfg.c2_details[0].port, cfg.c2_details[0].url) == (
             "evil.com",
             None,
             "http://evil.com",

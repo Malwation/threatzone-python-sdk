@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .common import LevelReason, ListEnvelopeFields, ThreatLevel
 from .ioc_rows import (
@@ -498,9 +498,27 @@ class ExtractedConfig(BaseModel):
     """Hash of the configuration. It identifies the item."""
     # Free-form: shape depends on the malware family.
     config: dict[str, Any]
-    c2s: list[ConfigC2]
-    """C2 addresses. Each entry is a URL or ``host:port`` in ``raw``, with the parsed parts."""
+    c2s: list[str]
+    """C2 addresses. Each entry is a URL or ``host:port``, as the extractor stored it."""
+    c2_details: list[ConfigC2] = Field(default_factory=list, alias="c2Details")
+    """The entries of ``c2s``, in the same order, each one with its parsed parts."""
     artifacts: list[str]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_object_c2s(cls, data: Any) -> Any:
+        # Threat.Zone 3.10.0 to 3.10.2 send the parsed objects in ``c2s`` and no ``c2Details``.
+        if not isinstance(data, dict):
+            return data
+        entries = data.get("c2s")
+        if not isinstance(entries, list) or not any(isinstance(e, dict) for e in entries):
+            return data
+        details = [e if isinstance(e, dict) else {"raw": e} for e in entries]
+        patched = dict(data)
+        patched["c2s"] = [e.get("raw") for e in details]
+        if "c2Details" not in patched and "c2_details" not in patched:
+            patched["c2Details"] = details
+        return patched
 
 
 class ExtractedConfigsResponse(ListEnvelopeFields):

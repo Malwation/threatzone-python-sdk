@@ -696,7 +696,8 @@ def sample_extracted_config() -> dict[str, Any]:
         "family": "AgentTesla",
         "configHash": "b14a0d48c182116e877a7449f81afd6328b23a3832053c554e040c962e31fffb",
         "config": {"c2": "http://evil.com", "version": "1.0"},
-        "c2s": [
+        "c2s": ["http://evil.com"],
+        "c2Details": [
             {"raw": "http://evil.com", "host": "evil.com", "port": None, "url": "http://evil.com"}
         ],
         "artifacts": ["art-1"],

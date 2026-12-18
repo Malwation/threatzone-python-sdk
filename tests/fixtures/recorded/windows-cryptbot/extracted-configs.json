@@ -7,6 +7,10 @@
     "payload_url": "redacted"
    },
    "c2s": [
+    "redacted",
+    "redacted"
+   ],
+   "c2Details": [
     {
      "raw": "redacted",
      "host": "redacted",
