@@ -6,7 +6,7 @@ models for every endpoint, and exposes both synchronous (`ThreatZone`) and async
 (`AsyncThreatZone`) clients with identical method surfaces. Requires **Python 3.10+**.
 
 > [!WARNING]
-> SDK 1.5.0 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
+> SDK 1.5.1 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
 
 ## Install
 
@@ -527,7 +527,7 @@ artifacts = client.artifact_index(uuid)
 for rule in client.iter_yara_rules(uuid, level="malicious"):
     print(rule.rule, rule.tag, rule.family, [artifacts[a].filename for a in rule.artifacts])
 for config in client.iter_extracted_configs(uuid):
-    print(config.family, config.config_hash, [c2.raw for c2 in config.c2s])
+    print(config.family, config.config_hash, config.c2s)
 one = client.get_artifact(uuid, next(iter(artifacts)))
 
 # The generated YARA rule of one artifact. The first call starts the generation.

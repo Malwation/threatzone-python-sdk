@@ -773,7 +773,8 @@ def build_extracted_configs_response(state: SubmissionState) -> ExtractedConfigs
                     json.dumps(config, sort_keys=True, separators=(",", ":")).encode()
                 ).hexdigest(),
                 "config": config,
-                "c2s": [
+                "c2s": ["malware-c2.example.com:443"],
+                "c2Details": [
                     {
                         "raw": "malware-c2.example.com:443",
                         "host": "malware-c2.example.com",

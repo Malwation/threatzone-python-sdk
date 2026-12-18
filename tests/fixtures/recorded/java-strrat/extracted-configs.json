@@ -11,6 +11,9 @@
     "startup": "true"
    },
    "c2s": [
+    "redacted"
+   ],
+   "c2Details": [
     {
      "raw": "redacted",
      "host": "redacted",

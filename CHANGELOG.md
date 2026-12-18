@@ -5,6 +5,18 @@ All notable changes to the Threat.Zone Python SDK are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-18
+
+SDK 1.5.1 models the Public API of Threat.Zone 3.10.3. It also reads Threat.Zone 3.10.0 to 3.10.2.
+
+### Breaking
+
+- `ExtractedConfig.c2s` is a list of strings: each entry is a URL or `host:port`, as the extractor stored it. Threat.Zone 3.10.3 sends strings there, the type that the API had before 3.10.0. The parsed entries (`raw`, `host`, `port`, `url`) are in the new field `ExtractedConfig.c2_details`, in the same order. Replace `config.c2s[i].host` with `config.c2_details[i].host`, and `config.c2s[i].raw` with `config.c2s[i]`.
+
+### Added
+
+- `ExtractedConfig.c2_details`, a list of `ConfigC2`. Against Threat.Zone 3.10.0 to 3.10.2, the SDK fills `c2s` and `c2_details` from the objects that those releases send in `c2s`.
+
 ## [1.5.0] - 2026-12-11
 
 SDK 1.5.0 models the Public API of Threat.Zone 3.10.0. It does not parse older API releases, and SDK 1.4.0 does not parse this API release. Upgrade the SDK and the server on the same day.

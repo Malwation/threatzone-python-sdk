@@ -504,20 +504,43 @@ class TestYaraConfigsArtifacts:
                 "family": None,
                 "configHash": "h1",
                 "config": {},
-                "c2s": [
+                "c2s": ["evil.example:443"],
+                "c2Details": [
                     {"raw": "evil.example:443", "host": "evil.example", "port": 443, "url": None}
                 ],
                 "artifacts": ["a1", "a2"],
             }
         )
-        assert c.family is None and c.config_hash == "h1" and c.c2s[0].port == 443
+        assert c.family is None and c.config_hash == "h1"
+        assert c.c2s == ["evil.example:443"] and c.c2_details[0].port == 443
 
-    def test_fake_config_carries_hash_and_parsed_c2s(
+    def test_config_item_reads_the_object_c2s_of_api_3_10_0(self) -> None:
+        c = ExtractedConfig.model_validate(
+            {
+                "family": None,
+                "configHash": "h1",
+                "config": {},
+                "c2s": [
+                    {"raw": "evil.example:443", "host": "evil.example", "port": 443, "url": None}
+                ],
+                "artifacts": [],
+            }
+        )
+        assert c.c2s == ["evil.example:443"] and c.c2_details[0].host == "evil.example"
+
+    def test_config_item_without_c2_details(self) -> None:
+        c = ExtractedConfig.model_validate(
+            {"family": "X", "config": {}, "c2s": ["evil.example:443"], "artifacts": []}
+        )
+        assert c.c2s == ["evil.example:443"] and c.c2_details == []
+
+    def test_fake_config_carries_hash_and_c2_details(
         self, fake_api: FakeThreatZoneAPI, sync_client: ThreatZone
     ) -> None:
         [config] = sync_client.get_extracted_configs(fake_api.default_uuid).items
         assert config.config_hash
-        assert isinstance(config.c2s[0], ConfigC2) and config.c2s[0].raw
+        assert isinstance(config.c2_details[0], ConfigC2)
+        assert config.c2s == [config.c2_details[0].raw]
 
     def test_artifact_type_values(self) -> None:
         values = set(get_args(get_args(ArtifactType)[0]))
