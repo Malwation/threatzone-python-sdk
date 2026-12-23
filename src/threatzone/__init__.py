@@ -26,15 +26,23 @@ from ._exceptions import (
     FileTooLargeError,
     IdempotencyKeyReusedError,
     InternalServerError,
+    MinuteRateLimitError,
     NotFoundError,
     PaymentRequiredError,
     PdfReportPendingError,
     PermissionDeniedError,
     PlanFeatureNotAllowedError,
+    QuotaExceededError,
+    QuotaGroupNotInPlanError,
     QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
+    RetentionExpiredError,
+    RetentionHeldError,
+    RetentionUnresolvedError,
     ServiceUnavailableError,
+    StoragePressureError,
+    StorageUnavailableError,
     SubmissionInProgressError,
     TagLimitReachedError,
     ThreatZoneError,
@@ -165,7 +173,16 @@ from .types import (
     ProcessesResponse,
     ProcessRef,
     ProcessTreeResponse,
+    Quota,
+    QuotaGroup,
+    QuotaGroupName,
+    QuotaMonthly,
+    QuotaPerMinute,
     ReportStatus,
+    RetentionAvailability,
+    RetentionCategory,
+    RetentionExpiryReason,
+    RetentionState,
     RunAnalysisCutShort,
     RunJavaOutput,
     RunNote,
@@ -236,7 +253,7 @@ from .types import (
     YaraRulesResponse,
 )
 
-__version__ = "1.5.1"
+__version__ = "1.6.0"
 
 __all__ = [
     # Clients
@@ -255,8 +272,16 @@ __all__ = [
     "NotFoundError",
     "BadRequestError",
     "RateLimitError",
+    "MinuteRateLimitError",
+    "QuotaExceededError",
+    "QuotaGroupNotInPlanError",
     "QuotaUnavailableError",
     "ServiceUnavailableError",
+    "StoragePressureError",
+    "StorageUnavailableError",
+    "RetentionExpiredError",
+    "RetentionUnresolvedError",
+    "RetentionHeldError",
     "ConflictError",
     "TagLimitReachedError",
     "InternalServerError",
@@ -338,6 +363,12 @@ __all__ = [
     # Types - Mitre
     "MitreResponse",
     "MitreTechniqueUsage",
+    # Types - Quota
+    "Quota",
+    "QuotaGroup",
+    "QuotaGroupName",
+    "QuotaMonthly",
+    "QuotaPerMinute",
     # Types - Me
     "UserInfo",
     "UserInfoDetails",
@@ -466,6 +497,11 @@ __all__ = [
     "UrlScoreEvidenceFact",
     "UrlScoreExplanation",
     "UrlScoreIndicator",
+    # Types - Retention
+    "RetentionAvailability",
+    "RetentionCategory",
+    "RetentionExpiryReason",
+    "RetentionState",
     # Types - Submissions
     "SubmissionCreated",
     "UrlDownloadSubmission",

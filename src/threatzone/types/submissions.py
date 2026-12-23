@@ -18,6 +18,7 @@ from .common import (
     Tag,
     ThreatLevel,
 )
+from .retention import RetentionAvailability
 from .verdict import DynamicVerdictBrief
 
 SubmissionLevel = ThreatLevel | str
@@ -341,6 +342,10 @@ class Submission(BaseModel):
     """Set when the sandbox submission was accepted for static analysis only. Only
     ``get_submission()`` sends it. ``None`` when the dynamic analysis ran or was never
     requested, and on older servers."""
+    availability: list[RetentionAvailability] | None = None
+    """Retention availability of each data category. Only ``get_submission()`` sends it. ``None``
+    means not known: the server cannot read the retention state, or it is an older server. It does
+    not mean that the data expired. Retention never removes the verdict or the score."""
 
     def is_complete(self) -> bool:
         """``True`` when the result is final: ``finalized`` is ``True``, or ``lifecycle`` is

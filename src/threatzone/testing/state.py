@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal
 
+from threatzone.types import RetentionAvailability
+
 SubmissionKind = Literal["file", "url"]
 ThreatLevelStr = Literal["unknown", "benign", "suspicious", "malicious"]
 StatusStr = Literal["accepted", "in_progress", "completed"]
@@ -127,6 +129,7 @@ class SubmissionState:
     config_count: int = 0
     level_reasons: list[str] = field(default_factory=list)
     artifact_yara_rules_started: set[str] = field(default_factory=set)
+    availability: list[RetentionAvailability] | None = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
 
     def current_status(self) -> StatusStr:

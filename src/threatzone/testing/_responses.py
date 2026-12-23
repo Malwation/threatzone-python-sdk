@@ -67,6 +67,7 @@ from threatzone.types import (
     PdfReportStatus,
     ProcessesResponse,
     ProcessTreeResponse,
+    Quota,
     RunNotes,
     SessionState,
     SignatureCheckResponse,
@@ -304,6 +305,7 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     payload["scoreBreakdown"] = _live_score_breakdown(state)
     payload["score"] = _live_score(state)
     payload["dynamicVerdict"] = _dynamic_verdict_brief(state)
+    payload["availability"] = state.availability
     return payload
 
 
@@ -3143,6 +3145,43 @@ def build_media_files(state: SubmissionState, source: str | None = None) -> list
         )
         for index, mid in enumerate(state.media_ids)
     ]
+
+
+def build_quota() -> Quota:
+    """Build a stable ``Quota`` payload for the /quota endpoint."""
+    payload: dict[str, Any] = {
+        "period": "2026-12",
+        "resetsAt": "2027-01-01T00:00:00.000Z",
+        "groups": [
+            {
+                "group": "create",
+                "monthly": {"limit": 500, "used": 412, "remaining": 88},
+                "perMinute": {"limit": 30},
+            },
+            {
+                "group": "status",
+                "monthly": {"limit": -1, "used": 9120, "remaining": -1},
+                "perMinute": {"limit": 600},
+            },
+            {
+                "group": "read",
+                "monthly": {"limit": 10000, "used": 2310, "remaining": 7690},
+                "perMinute": {"limit": 600},
+            },
+            {
+                "group": "list_search",
+                "monthly": {"limit": 1000, "used": 87, "remaining": 913},
+                "perMinute": {"limit": 60},
+            },
+            {
+                "group": "download",
+                "monthly": {"limit": 1000, "used": 0, "remaining": 1000},
+                "perMinute": {"limit": 60},
+            },
+            {"group": "free", "monthly": None, "perMinute": {"limit": 120}},
+        ],
+    }
+    return Quota.model_validate(payload)
 
 
 def build_user_info() -> UserInfo:

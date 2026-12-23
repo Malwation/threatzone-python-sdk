@@ -128,6 +128,7 @@ from .types import (
     Process,
     ProcessesResponse,
     ProcessTreeResponse,
+    Quota,
     ReportStatusFilter,
     ReportTypeFilter,
     RunNotes,
@@ -304,9 +305,25 @@ class AsyncThreatZone:
         return ApiVersion.model_validate(response.json())
 
     async def get_user_info(self) -> UserInfo:
-        """Get current user and workspace information."""
+        """Get current user and workspace information.
+
+        ``plan.submission_limits.api_limit`` and ``user_info.limits_count.api_request_count``
+        are deprecated. They mirror the ``create`` group. Use ``get_quota()`` for every group.
+        """
         response = await self._http.get("/me")
         return UserInfo.model_validate(response.json())
+
+    async def get_quota(self) -> Quota:
+        """Get the usage and the limits of every request group (``GET /quota``).
+
+        The call belongs to the ``free`` group. It does not use the monthly quota.
+
+        Returns:
+            Quota with the UTC month (``period``), the next reset time (``resets_at``) and
+            one ``QuotaGroup`` for each request group.
+        """
+        response = await self._http.get("/quota")
+        return Quota.model_validate(response.json())
 
     # =========================================================================
     # Configuration
@@ -1236,6 +1253,10 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
+
+        Raises:
+            RetentionHeldError: When the submission is under legal hold (HTTP 409,
+                ``RETENTION_HELD``). The submission stays active.
         """
         await self._http.delete(f"/submissions/{uuid}")
 

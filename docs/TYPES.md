@@ -30,6 +30,7 @@ Top-level submission types. Returned by `create_*_submission()`, `list_submissio
 | `SubmissionOverview` | Aggregated analysis status + job progress (`status`, optional `jobs`, `duration_seconds`). `jobs` is `SubmissionOverviewJobs` (`total`, `succeeded`, `failed`, `skipped`, `finished`). `duration_seconds` is the longest report run time in seconds; only `get_submission()` sends it. | Nested in `Submission` and `SubmissionListItem` |
 | `SubmissionIndicatorsRollup` | Severity rollup attached to a submission (`levels`, `artifact_count`). | Nested in `Submission` and `SubmissionListItem` |
 | `ReportStatus` | Per-report state (`type`, `status`, `level`, `score`, `duration_seconds`, `format`, `operating_system`, `metafields`, `region`, `decline_reason`). `decline_reason` (`DeclineReason`: `code`, `text`) is set on a `dynamic` report with `status` `error` when the run did not start for a cause the submitter can fix, or with `code` `ended_without_behaviour` when the run ended without recording any behaviour; show `text`. `score` is a `float` or `None`. `duration_seconds` is the run time of the report in seconds, without the queue wait, or `None` before the report finishes. `operating_system` is sent on `dynamic` rows only. `metafields` is a `MetafieldMap`: the option key maps to `{value, label}`, and a choice option holds its slug (`heavy`, `linux_light`, `tr`, `desktop`) in `value`. Only `get_submission()` sends it; a report without options gives `{}`. `region` is a `ReportRegion` (`key`, `label`, `country_code`) or `None`. | Nested `reports[]` on `Submission` |
+| `RetentionAvailability` | Retention state of one data category: `category` (`RetentionCategory`, for example `dynamic_details`), `state` (`RetentionState`: `available`, `expired`, `unresolved`, `not_produced`, `partial`, or a new value), the item counts `available`, `expired`, `unresolved` and `not_produced`, `expires_at` (the earliest expiry time of an available item), `expired_at` (the latest expiry time) and `expiry_reason` (`RetentionExpiryReason`: `age`, `pressure`, `deleted`, `legacy_cleaner`, or a new value). | Nested in `Submission.availability` |
 | `ScoreBreakdown` | Explanation of `Submission.score`: `level`, `score`, `cap`, `contributors`. Only `get_submission()` sends it. `None` for a pure URL submission, before the overview exists, and when the stored score does not come from the current score rule. | `GET /submissions/:uuid` |
 | `ScoreContributor` | One finding with a large effect on the score: `source`, `title`, `score`, `level`. At most ten, largest effect first. | Nested in `ScoreBreakdown.contributors` |
 | `DynamicVerdictBrief` | `{level, score, summary, run_notes}`. The verdict of the behaviour run alone: `level` and `score` equal `get_verdict()`, `run_notes` equals `get_run().run_notes`. `level` can differ from `Submission.level`. | `Submission.dynamic_verdict`, `OverviewSummary.dynamic_verdict` |
@@ -62,7 +63,8 @@ A request parameter takes the closed `ThreatLevel`. A response field is `ThreatL
 - `DynamicSkipped.reason` is `no_environment_in_plan` or a new value; `platform` is `linux`, `android`, `macos` or `windows`; `architecture` is `x64`, `arm64` or `None`.
 - `ScoreContributor.level` and `ScoreBreakdown.level` are a `ThreatLevel` or a new value. `ScoreBreakdown.level` is the level of the score rule; it can differ from `Submission.level`.
 - `ScoreContributor.title` is display text. The text can change between releases. Do not parse it.
-- `search_by_sha256()` and `list_submissions()` return `SubmissionListItem` rows. The detail-only fields (`score_breakdown`, `file`, `mitre_techniques`) are not on the row.
+- `Submission.availability` is a list of `RetentionAvailability` or `None`. Only `get_submission()` sends it. `None` means not known: the server cannot read the retention state, or it is an older server. An empty list means that the server lists no category. Retention never removes the verdict or the score.
+- `search_by_sha256()` and `list_submissions()` return `SubmissionListItem` rows. The detail-only fields (`score_breakdown`, `file`, `mitre_techniques`, `availability`) are not on the row.
 - `list_submissions()` and `iter_submissions()` take `family` (one `family` parameter for each name) and `config_extracted` (`true` or `false`).
 - `list_submissions()` and `iter_submissions()` also take `scope` (`SubmissionScopeFilter`: `workspace`, `public` or `all`; the server default is `all`), `report_type` (`ReportTypeFilter`), `report_status` (`ReportStatusFilter`), `environment` (a key of `get_environments()`), `ai_report_status` (`AiReportStatusFilter`), `search` (free text) and `min_score` and `max_score` (0-100). The wire names are `scope`, `reportType`, `reportStatus`, `environment`, `aiReportStatus`, `search`, `minScore` and `maxScore`.
 - `get_submission_metrics()` takes the filters of `list_submissions()` without `page`, `page_size`, `sort` and `order`.
@@ -425,15 +427,26 @@ User, workspace, plan, and quota types. Returned by `get_user_info()`.
 | `UserInfo` | Top-level response: `user_info`, `plan`, `modules`. Has convenience accessors `email`, `full_name`, `workspace`, `workspace_name`, `workspace_alias`, `plan_permissions`, `ai_report_resets_at`. |
 | `UserInfoDetails` | Nested user details: `email`, `full_name`, `workspace`, `limits_count`. |
 | `WorkspaceBasicInfo` | `{name, alias, private, type}`. `type` is `Literal["personal", "organization"]`. |
-| `LimitsCount` | Current usage: `api_request_count`, `daily_submission_count`, `concurrent_submission_count`, `ai_report_count`, `ai_report_resets_at`. `ai_report_count` counts the AI report quota units used since 00:00 UTC; a report in progress counts as used. `ai_report_resets_at` is the next 00:00 UTC. |
+| `LimitsCount` | Current usage: `api_request_count` (deprecated, sunset 2027-06-30: it mirrors the `create` group; use `get_quota()`), `daily_submission_count`, `concurrent_submission_count`, `ai_report_count`, `ai_report_resets_at`. `ai_report_count` counts the AI report quota units used since 00:00 UTC; a report in progress counts as used. `ai_report_resets_at` is the next 00:00 UTC. |
 | `PlanInfo` | `{plan_name, starts_at, ends_at, subs_time, file_limits, submission_limits, permissions}`. `starts_at` and `ends_at` are `datetime` or `None`. |
 | `PlanPermissions` | `{download_sample, html_report, stix_report, pdf_report, download_report, ai_report, url_download}`. A `False` value means that the matching routes return 403. `url_download` (default `False`) allows `create_url_download_submission()` and `download_url()`. |
 | `FileLimits` | `{extensions, file_size_bytes}`. `file_size_bytes` is the largest file size that the plan accepts, in bytes; 0 when the plan sets no limit. |
-| `SubmissionLimits` | `{api_limit, daily_limit, concurrent_limit, ai_report_limit}`. `ai_report_limit` is `0` when the plan has no AI report. |
+| `SubmissionLimits` | `{api_limit, daily_limit, concurrent_limit, ai_report_limit}`. `ai_report_limit` is `0` when the plan has no AI report. `api_limit` is deprecated (sunset 2027-06-30): it mirrors the monthly limit of the `create` group. Use `get_quota()`. |
 | `ModuleInfo` | One enabled module: `{module_name, starts_at, ends_at}`. `module_name` is `csi`, `cdr`, `unknown` (the module record is missing), or a new value. |
 
-Check `account.user_info.limits_count.api_request_count` to decide whether to back off
-before hammering rate-limited endpoints.
+Call `get_quota()` to decide whether to back off before you hit a limit. `api_request_count` and
+`api_limit` are deprecated. They mirror the `create` group only. Sunset: 2027-06-30.
+
+### Quota
+
+Returned by `get_quota()` (`GET /quota`).
+
+| Type | Purpose |
+|------|---------|
+| `Quota` | `{period, resets_at, groups}`. `period` is the UTC month, for example `2026-12`. `resets_at` is the start of the next UTC month. `Quota.group(name)` returns one `QuotaGroup` or `None`. |
+| `QuotaGroup` | `{group, monthly, per_minute}`. `group` is `create`, `status`, `read`, `list_search`, `download`, `free`, or a new value (`QuotaGroupName`). `monthly` is `None` for the `free` group (the server sends `null`; an absent key parses the same way). |
+| `QuotaMonthly` | `{limit, used, remaining}`. `limit` and `remaining` are `-1` when the group is unlimited. A `limit` of `0` means that the plan does not include the group. |
+| `QuotaPerMinute` | `{limit}`. The per-minute limit of one token. `-1` or `0` means no per-minute limit. |
 
 Every AI report quota field and `PlanInfo.permissions` is `None` when the server does not send it.
 
@@ -456,12 +469,17 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `BadRequestError` (400) | Validation failure (`INVALID_QUERY_PARAM`, also for a malformed UUID or ID; `INVALID_REQUEST_BODY` for a body value or an upload form part: `metafields`, `configurations` or `file`). | `code`, `field` (`details.field`, the first field that failed), `allowed` (`details.allowed`, the accepted values) |
 | `ArtifactNotAnalyzableError` (400) | `ARTIFACT_NOT_ANALYZABLE`: `analyze_artifact()` named an artifact type that the sandbox does not run, for example a page source. Subclass of `BadRequestError`. | `code`, `artifact_id`, `artifact_type` |
 | `UrlFetchError` (400, 422, 502, 504) | The server cannot fetch the URL of a URL download: `URL_TARGET_NOT_ALLOWED` (400), `URL_HOST_UNRESOLVABLE`, `URL_TOO_MANY_REDIRECTS`, `URL_DID_NOT_RETURN_A_FILE` (422), `URL_FETCH_FAILED` (502), `URL_FETCH_TIMEOUT` (504). Subclass of `APIError` only. | `code`, `details` |
-| `ConflictError` (409) | A `409` that is not `*_REPORT_UNAVAILABLE` or `IDEMPOTENCY_IN_PROGRESS`: `CONFLICT` (the tag is already on the submission, or the PDF report waits for the final score), `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`, a `409` without a code, or a new code. | `code` |
+| `ConflictError` (409) | A `409` that is not `*_REPORT_UNAVAILABLE` or `IDEMPOTENCY_IN_PROGRESS`: `CONFLICT` (the tag is already on the submission, or the PDF report waits for the final score), `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`, `RETENTION_CONFLICT`, `RETENTION_HANDLER_BLOCKED`, a `409` without a code, or a new code. | `code` |
+| `RetentionHeldError` (409) | `RETENTION_HELD`: the submission is under legal hold, so `delete_submission()` did not delete it. Subclass of `ConflictError`. | `code` |
+| `RetentionExpiredError` (410) | `RETENTION_EXPIRED`: the requested data expired under the retention policy. The SDK never retries it. Subclass of `APIError` only. | `code`, `category`, `expired_at`, `reason` (each `None` when the server does not send it) |
 | `TagLimitReachedError` (409) | `TAG_LIMIT_REACHED`: `add_submission_tag()` would add a fourth user tag. A submission holds at most 3 user tags. Subclass of `ConflictError`, not a `ReportUnavailableError`. | `code` |
 | `UnprocessableEntityError` (422) | The server cannot process a valid request, for example `UNSUPPORTED_FILE_TYPE`. | `code` |
 | `IdempotencyKeyReusedError` (422) | `IDEMPOTENCY_KEY_REUSED`: an `idempotency_key` sent again with a different request (another file, URL or option). Use a new key for a new submission. Subclass of `UnprocessableEntityError`. | `code`, `idempotency_key` |
 | `FileTooLargeError` (413) | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. | `code`, `max_bytes` |
-| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
+| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
+| `QuotaExceededError` (429) | `QUOTA_EXCEEDED`: the monthly limit of a request group is used up. The SDK never retries it. Subclass of `RateLimitError`. | `code`, `group`, `limit_value`, `resets_at`, `retry_after` |
+| `MinuteRateLimitError` (429) | `RATE_LIMITED`: one token sent too many requests of a group in one UTC minute. Subclass of `RateLimitError`. | `code`, `group`, `limit_value`, `retry_after` |
+| `QuotaGroupNotInPlanError` (403) | `QUOTA_GROUP_NOT_IN_PLAN`: the monthly limit of the group is `0` on the plan. Subclass of `PermissionDeniedError`. | `code`, `group` |
 | `ReportUnavailableError` (409) | `*_REPORT_UNAVAILABLE`: required report not yet available. | `code`, `submission_uuid`, `required_report`, `current_status`, `available_reports` |
 | `BehaviourIndexingError` | Base class of `BehaviourIndexBuildingError`. The SDK does not raise it. Subclass of `ReportUnavailableError`. | `code`, `retry_after` |
 | `BehaviourIndexBuildingError` (503) | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index and the direct read cannot answer. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. | `code`, `retry_after` |
@@ -469,7 +487,10 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `BehaviourUnreadableError` (502) | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not a valid JSON array. Subclass of `InternalServerError`. | `code` |
 | `YaraRulePendingError` (202) | YARA rule generation still in progress. | `retry_after` |
 | `PdfReportPendingError` (202) | The PDF report is not ready: `download_pdf_report(wait=False)` got 202, or `download_pdf_report(wait=True)` reached its timeout. | `retry_after` |
-| `ServiceUnavailableError` (503) | Any other `503`, for example `STORAGE_UNAVAILABLE`. Subclass of `InternalServerError`. | `code`, `retry_after`, `limit` |
+| `ServiceUnavailableError` (503) | Any other `503`. Subclass of `InternalServerError`. | `code`, `retry_after`, `limit` |
+| `RetentionUnresolvedError` (503) | `RETENTION_UNRESOLVED`: the server cannot tell now if the data is available. Subclass of `ServiceUnavailableError`. | `code`, `retry_after`, `category` |
+| `StoragePressureError` (503) | `STORAGE_PRESSURE`: the storage is almost full. The routes that start an analysis can raise it, and the server did not start the analysis. No route of Threat.Zone 3.11.0 sends it. Subclass of `ServiceUnavailableError`. | `code`, `retry_after` |
+| `StorageUnavailableError` (503) | `STORAGE_UNAVAILABLE`: the storage of the platform is temporarily unavailable, because the sample store is busy or stored report data cannot be read. A create route that raises it made no submission. Subclass of `ServiceUnavailableError`. | `code`, `retry_after` |
 | `QuotaUnavailableError` (503) | `QUOTA_UNAVAILABLE`: the server cannot check the submission quota, so it did not create the submission. Subclass of `ServiceUnavailableError`. | `code`, `retry_after` |
 | `InternalServerError` (5xx) | Server-side failure. | inherits from `APIError` |
 | `TimeoutError` | HTTP request timed out. | `message` |
@@ -501,7 +522,9 @@ Typed error surface. Import from the top-level `threatzone` module or from
 `UNSUPPORTED_FILE_TYPE`, `PLAN_FEATURE_NOT_ALLOWED`, `RESTART_IN_PROGRESS`,
 `DISPATCH_FAILED`, `PAYLOAD_TOO_LARGE`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`,
 `IDEMPOTENCY_KEY_REUSED`, `TAG_LIMIT_REACHED`, `SESSION_EXTENSION_LIMIT_REACHED`,
-`UNPROCESSABLE_ENTITY`, `SERVICE_UNAVAILABLE`.
+`UNPROCESSABLE_ENTITY`, `SERVICE_UNAVAILABLE`, `RETENTION_CONFLICT`, `RETENTION_EXPIRED`,
+`RETENTION_UNRESOLVED`, `RETENTION_NOT_PRODUCED`, `RETENTION_HANDLER_BLOCKED`, `RETENTION_HELD`,
+`STORAGE_PRESSURE`.
 
 The API never sends `INVALID_UUID`, `SUBMISSION_PRIVATE` or `SUBMISSION_NOT_FOUND`, so they
 are not in the list. A malformed UUID gives `INVALID_QUERY_PARAM`. A missing submission gives

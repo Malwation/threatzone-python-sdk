@@ -5,6 +5,39 @@ All notable changes to the Threat.Zone Python SDK are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - Unreleased
+
+SDK 1.6.0 models the retention responses of Threat.Zone 3.11.0. It also reads Threat.Zone 3.10.0 and later.
+
+### Added
+
+- `RetentionExpiredError` (410, `RETENTION_EXPIRED`) for data that expired under the retention policy. It has `category`, `expired_at` and `reason`. The SDK never retries it. Before, a `410` raised the base class `APIError`; code that catches `APIError` still works.
+- `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`), `StoragePressureError` (503, `STORAGE_PRESSURE`) and `StorageUnavailableError` (503, `STORAGE_UNAVAILABLE`). They are subclasses of `ServiceUnavailableError` and have `retry_after`. No route of Threat.Zone 3.11.0 sends `STORAGE_PRESSURE`.
+- `RetentionHeldError` (409, `RETENTION_HELD`), a subclass of `ConflictError`. `delete_submission()` raises it for a submission under legal hold.
+- `Submission.availability`, a list of `RetentionAvailability`, one for each data category. It is `None` when the server cannot read the retention state, and on older servers. Types: `RetentionAvailability`, `RetentionCategory`, `RetentionState`, `RetentionExpiryReason`. An unknown category, state or reason does not fail the parse.
+- The codes `RETENTION_CONFLICT`, `RETENTION_EXPIRED`, `RETENTION_UNRESOLVED`, `RETENTION_NOT_PRODUCED`, `RETENTION_HANDLER_BLOCKED`, `RETENTION_HELD` and `STORAGE_PRESSURE` in `ApiErrorCode`.
+- The in-process fake API sends `availability` in the submission detail (default `[]`). `FakeThreatZoneAPI.set_availability()` sets the value.
+
+## [1.5.2] - 2026-12-22
+
+SDK 1.5.2 adds the API quota groups of the Public API. Each kind of request has its own monthly limit and its own per-minute limit. See the API guide "Quotas and rate limits".
+
+### Added
+
+- `get_quota()` on `ThreatZone` and `AsyncThreatZone` (`GET /quota`). It returns `Quota`: the UTC month, the reset time, and one `QuotaGroup` for each request group with `monthly` (`limit`, `used`, `remaining`) and `per_minute`. Types: `Quota`, `QuotaGroup`, `QuotaGroupName`, `QuotaMonthly`, `QuotaPerMinute`.
+- `QuotaExceededError` (429, `QUOTA_EXCEEDED`), `MinuteRateLimitError` (429, `RATE_LIMITED`) and `QuotaGroupNotInPlanError` (403, `QUOTA_GROUP_NOT_IN_PLAN`). The two 429 classes are subclasses of `RateLimitError` and carry `group`, `limit_value` and `retry_after`. `QuotaExceededError` also has `resets_at`.
+- The three codes are in `ApiErrorCode`.
+
+### Changed
+
+- The SDK never retries `QUOTA_EXCEEDED`. The wait is up to the end of the month. It still retries an idempotent request after `RATE_LIMITED` when `Retry-After` is 60 seconds or less.
+- A month limit refusal has the code `QUOTA_EXCEEDED` where it had `RATE_LIMIT_EXCEEDED`. Code that checks `error.code == "RATE_LIMIT_EXCEEDED"` for the month limit must also check `QUOTA_EXCEEDED`. Catching `RateLimitError` still works. `RATE_LIMIT_EXCEEDED` of the heavy-route limit does not change.
+- The in-process fake API answers `GET /quota`.
+
+### Deprecated
+
+- `LimitsCount.api_request_count` and `SubmissionLimits.api_limit`. They mirror the `create` group. Use `get_quota()`. Sunset: 2027-06-30 (D-153).
+
 ## [1.5.1] - 2026-12-18
 
 SDK 1.5.1 models the Public API of Threat.Zone 3.10.3. It also reads Threat.Zone 3.10.0 to 3.10.2.

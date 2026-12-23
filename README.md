@@ -6,7 +6,9 @@ models for every endpoint, and exposes both synchronous (`ThreatZone`) and async
 (`AsyncThreatZone`) clients with identical method surfaces. Requires **Python 3.10+**.
 
 > [!WARNING]
-> SDK 1.5.1 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
+> SDK 1.6.0 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
+> `get_quota()` needs the Threat.Zone release that adds `GET /quota`.
+> `api_request_count` and `api_limit` of `get_user_info()` are deprecated. The API removes them on 2027-06-30. Use `get_quota()`.
 
 ## Install
 
@@ -126,6 +128,11 @@ from pathlib import Path
 
 account = client.get_user_info()
 print(f"Workspace: {account.workspace_name}")
+
+quota = client.get_quota()
+create = quota.group("create")
+if create is not None and create.monthly is not None:
+    print(f"Create: {create.monthly.used} of {create.monthly.limit} used until {quota.resets_at}")
 
 submission = client.create_sandbox_submission(Path("./sample.exe"))
 completed = client.wait_for_completion(submission.uuid, timeout=600)
@@ -951,11 +958,19 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 403 | `PlanFeatureNotAllowedError` | `PLAN_FEATURE_NOT_ALLOWED`: the plan does not include a permission or a requested option. Subclass of `PermissionDeniedError`. `.feature`, `.field`. |
 | 404 | `NotFoundError` | `NOT_FOUND` for a missing submission and for a private submission of another workspace; `ARTIFACT_NOT_FOUND`, `MEDIA_NOT_FOUND`, `SESSION_NOT_FOUND` and other route codes. `.field`, `.missing`. |
 | 409 | `ReportUnavailableError` | `*_REPORT_UNAVAILABLE`: required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
-| 409 | `ConflictError` | Any other `409`, for example `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`. `TagLimitReachedError` (`TAG_LIMIT_REACHED`) is a subclass. |
+| 409 | `ConflictError` | Any other `409`, for example `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`, `RETENTION_CONFLICT`, `RETENTION_HANDLER_BLOCKED`. `TagLimitReachedError` (`TAG_LIMIT_REACHED`) is a subclass. |
+| 409 | `RetentionHeldError` | `RETENTION_HELD`: the submission is under legal hold, so `delete_submission()` did not delete it. Subclass of `ConflictError`. |
+| 410 | `RetentionExpiredError` | `RETENTION_EXPIRED`: the requested data expired under the retention policy. A retry does not help. `.category`, `.expired_at`, `.reason`. |
 | 413 | `BehaviourTooLargeError` | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. `.size_bytes`, `.max_bytes`, `.download_route`. |
-| 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
+| 403 | `QuotaGroupNotInPlanError` | `QUOTA_GROUP_NOT_IN_PLAN`: the plan does not include the request group of the route. A retry does not help. Subclass of `PermissionDeniedError`. `.group`. |
+| 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
+| 429 | `QuotaExceededError` | `QUOTA_EXCEEDED`: the monthly limit of a request group is used up. The SDK never retries it. Subclass of `RateLimitError`. `.group`, `.limit_value`, `.resets_at`, `.retry_after`. |
+| 429 | `MinuteRateLimitError` | `RATE_LIMITED`: one token sent too many requests of a group in one UTC minute. The SDK retries an idempotent request after a short `Retry-After`. Subclass of `RateLimitError`. `.group`, `.limit_value`, `.retry_after`. |
 | 502 | `BehaviourUnreadableError` | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not valid. Subclass of `InternalServerError`. |
-| 503 | `ServiceUnavailableError` | Any other `503`, for example `STORAGE_UNAVAILABLE`. Subclass of `InternalServerError`. Has `.retry_after`. |
+| 503 | `ServiceUnavailableError` | Any other `503`. Subclass of `InternalServerError`. Has `.retry_after`. |
+| 503 | `RetentionUnresolvedError` | `RETENTION_UNRESOLVED`: the server cannot tell now if the data is available. Try again after `.retry_after` seconds. Subclass of `ServiceUnavailableError`. `.category`. |
+| 503 | `StoragePressureError` | `STORAGE_PRESSURE`: the storage is almost full. The routes that start an analysis can raise it, and the server did not start the analysis. No route of Threat.Zone 3.11.0 sends it. Subclass of `ServiceUnavailableError`. Has `.retry_after`. |
+| 503 | `StorageUnavailableError` | `STORAGE_UNAVAILABLE`: the storage of the platform is temporarily unavailable, because the sample store is busy or stored report data cannot be read. A create route that raises it made no submission. Subclass of `ServiceUnavailableError`. Has `.retry_after`. |
 | 503 | `BehaviourIndexBuildingError` | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. Has `.retry_after`. |
 | 503 | `QuotaUnavailableError` | `QUOTA_UNAVAILABLE`: the server cannot check the submission quota. No submission was created. Subclass of `ServiceUnavailableError`. Has `.retry_after`. |
 | 5xx | `InternalServerError` | Server-side failure. |
@@ -978,6 +993,36 @@ except ReportUnavailableError as exc:
 See [recipe 9](./docs/RECIPES.md#9-discriminate-errors-by-their-code-field) for the full
 discrimination pattern and [recipe 7](./docs/RECIPES.md#7-handle-the-reportunavailableerror-exception)
 for the recommended retry loop.
+
+### Expired data
+
+A retention policy can remove report details and files after some time. The verdict, the score
+and the overview findings stay. A call for removed data raises `RetentionExpiredError`:
+
+```python
+from threatzone import RetentionExpiredError, RetentionUnresolvedError
+
+try:
+    processes = client.get_processes(submission.uuid)
+except RetentionExpiredError as exc:
+    print(f"{exc.category} expired at {exc.expired_at} ({exc.reason}).")
+except RetentionUnresolvedError as exc:
+    print(f"The state is not known now. Try again in {exc.retry_after} seconds.")
+```
+
+`Submission.availability` lists the state of each data category before you ask for the data:
+
+```python
+detail = client.get_submission(submission.uuid)
+if detail.availability is None:
+    print("The retention state is not known.")
+else:
+    for entry in detail.availability:
+        print(entry.category, entry.state, entry.expires_at)
+```
+
+`None` means not known: the server cannot read the retention state, or the server is older than
+Threat.Zone 3.11.0. It does not mean that the data expired. Request the data and handle the error.
 
 ## Documentation
 
@@ -1031,6 +1076,18 @@ Every list route of the fake returns the list envelope. Helpers for list tests:
   `fake.last_request` is the last logged request.
 - `fake.force_next("/submissions/<uuid>/indicators?page=2")` sends that `next` in every later
   response of the route, until `fake.reset()`.
+
+The submission detail of the fake sends `availability: []`. Set another value with
+`fake.set_availability()`. `None` is the answer of a server that cannot read the retention state:
+
+```python
+from threatzone import RetentionAvailability
+
+fake.set_availability(
+    fake.default_uuid,
+    [RetentionAvailability(category="dynamic_details", state="expired", expired=1)],
+)
+```
 
 The fake supports `analyze_artifact()`, `create_url_download_submission()`,
 `download_url()` and `get_dynamic_session()`: the live view of a file submission is `running`
