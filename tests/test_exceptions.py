@@ -703,6 +703,9 @@ EXPECTED_API_ERROR_CODES = frozenset(
         "IDEMPOTENCY_KEY_REUSED",
         "TAG_LIMIT_REACHED",
         "SESSION_EXTENSION_LIMIT_REACHED",
+        "QUOTA_GROUP_NOT_IN_PLAN",
+        "QUOTA_EXCEEDED",
+        "RATE_LIMITED",
         "UNPROCESSABLE_ENTITY",
         "SERVICE_UNAVAILABLE",
     }
@@ -792,7 +795,7 @@ class TestNewErrorMapping:
             raise_for_status(_envelope(404, "MEDIA_NOT_FOUND", {}))
 
     def test_api_error_codes_match_the_server_union(self) -> None:
-        assert len(EXPECTED_API_ERROR_CODES) == 67
+        assert len(EXPECTED_API_ERROR_CODES) == 70
         assert set(get_args(get_args(ApiErrorCode)[0])) == EXPECTED_API_ERROR_CODES
 
 

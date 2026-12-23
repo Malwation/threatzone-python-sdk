@@ -6,7 +6,9 @@ models for every endpoint, and exposes both synchronous (`ThreatZone`) and async
 (`AsyncThreatZone`) clients with identical method surfaces. Requires **Python 3.10+**.
 
 > [!WARNING]
-> SDK 1.5.1 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
+> SDK 1.5.2 requires Threat.Zone 3.10.0 or later. It does not parse older API releases.
+> `get_quota()` needs the Threat.Zone release that adds `GET /quota`.
+> `api_request_count` and `api_limit` of `get_user_info()` are deprecated. The API removes them on 2027-06-30. Use `get_quota()`.
 
 ## Install
 
@@ -126,6 +128,11 @@ from pathlib import Path
 
 account = client.get_user_info()
 print(f"Workspace: {account.workspace_name}")
+
+quota = client.get_quota()
+create = quota.group("create")
+if create is not None and create.monthly is not None:
+    print(f"Create: {create.monthly.used} of {create.monthly.limit} used until {quota.resets_at}")
 
 submission = client.create_sandbox_submission(Path("./sample.exe"))
 completed = client.wait_for_completion(submission.uuid, timeout=600)
@@ -953,7 +960,10 @@ Branch on `.code`, never on `.message`. Download errors carry the code too.
 | 409 | `ReportUnavailableError` | `*_REPORT_UNAVAILABLE`: required report not yet available. Carries `.code`, `.submission_uuid`, `.required_report`, `.current_status`, `.available_reports`. |
 | 409 | `ConflictError` | Any other `409`, for example `CONFLICT`, `RESTART_IN_PROGRESS`, `SESSION_NOT_RUNNING`, `SESSION_EXTENSION_LIMIT_REACHED`, `AI_REPORT_IN_PROGRESS`, `AI_REPORT_NOT_FINALIZED`. `TagLimitReachedError` (`TAG_LIMIT_REACHED`) is a subclass. |
 | 413 | `BehaviourTooLargeError` | `BEHAVIOUR_TOO_LARGE`: the behaviour file or the index scan is above the read limit. `.size_bytes`, `.max_bytes`, `.download_route`. |
-| 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
+| 403 | `QuotaGroupNotInPlanError` | `QUOTA_GROUP_NOT_IN_PLAN`: the plan does not include the request group of the route. A retry does not help. Subclass of `PermissionDeniedError`. `.group`. |
+| 429 | `RateLimitError` | `.code`: `RATE_LIMIT_EXCEEDED` (heavy-route limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit), `AI_REPORT_QUOTA_EXCEEDED`. Has `.retry_after`. |
+| 429 | `QuotaExceededError` | `QUOTA_EXCEEDED`: the monthly limit of a request group is used up. The SDK never retries it. Subclass of `RateLimitError`. `.group`, `.limit_value`, `.resets_at`, `.retry_after`. |
+| 429 | `MinuteRateLimitError` | `RATE_LIMITED`: one token sent too many requests of a group in one UTC minute. The SDK retries an idempotent request after a short `Retry-After`. Subclass of `RateLimitError`. `.group`, `.limit_value`, `.retry_after`. |
 | 502 | `BehaviourUnreadableError` | `BEHAVIOUR_UNREADABLE`: the stored behaviour file is not valid. Subclass of `InternalServerError`. |
 | 503 | `ServiceUnavailableError` | Any other `503`, for example `STORAGE_UNAVAILABLE`. Subclass of `InternalServerError`. Has `.retry_after`. |
 | 503 | `BehaviourIndexBuildingError` | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. Has `.retry_after`. |

@@ -1015,6 +1015,7 @@ class FakeThreatZoneAPI:
         return {
             "get_version": self._handle_get_version,
             "get_user_info": self._handle_get_user_info,
+            "get_quota": self._handle_get_quota,
             "get_metafields_all": self._handle_metafields_all,
             "get_metafields_by_type": self._handle_metafields_by_type,
             "get_environments": self._handle_environments,
@@ -1417,6 +1418,10 @@ class FakeThreatZoneAPI:
     def _handle_get_user_info(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         del request, match
         return _json(_responses.build_user_info())
+
+    def _handle_get_quota(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
+        del request, match
+        return _json(_responses.build_quota())
 
     def _handle_metafields_all(self, request: httpx.Request, match: RouteMatch) -> httpx.Response:
         del request, match

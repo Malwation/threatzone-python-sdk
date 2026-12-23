@@ -300,6 +300,7 @@ from .processes import (
     ProcessTreeNode,
     ProcessTreeResponse,
 )
+from .quota import Quota, QuotaGroup, QuotaGroupName, QuotaMonthly, QuotaPerMinute
 from .signature_check import (
     SignatureCheckCertificate,
     SignatureCheckData,
@@ -682,6 +683,12 @@ __all__ = [
     "UserInfo",
     "UserInfoDetails",
     "WorkspaceBasicInfo",
+    # Quota
+    "Quota",
+    "QuotaGroup",
+    "QuotaGroupName",
+    "QuotaMonthly",
+    "QuotaPerMinute",
     # Verdict and run notes
     "RunAnalysisCutShort",
     "RunCutShortBasis",
