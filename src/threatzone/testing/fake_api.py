@@ -17,7 +17,7 @@ import uuid
 import zipfile
 import zlib
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, get_args
 from urllib.parse import parse_qs, quote, urlparse
@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from threatzone.types import (
     AiReportPending,
+    RetentionAvailability,
     UrlAnalysisIndicators,
     UrlScoreIndicatorDispositionFilter,
 )
@@ -751,6 +752,16 @@ class FakeThreatZoneAPI:
         if state is None:
             raise KeyError(f"Unknown submission uuid: {submission_uuid}")
         state.behaviour_index_ready = False
+
+    def set_availability(
+        self, submission_uuid: str, availability: Sequence[RetentionAvailability] | None
+    ) -> None:
+        """Set the retention ``availability`` of the submission detail. The default is an empty
+        list. ``None`` is the answer of a server that cannot read the retention state."""
+        state = self._states.get(submission_uuid)
+        if state is None:
+            raise KeyError(f"Unknown submission uuid: {submission_uuid}")
+        state.availability = None if availability is None else list(availability)
 
     def rate_limit_heavy_routes(self, retry_after: int = 60) -> None:
         """Answer the heavy routes with 429 ``RATE_LIMIT_EXCEEDED``, as a token above the

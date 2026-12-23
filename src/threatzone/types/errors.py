@@ -83,6 +83,13 @@ ApiErrorCode = (
         "QUOTA_GROUP_NOT_IN_PLAN",
         "QUOTA_EXCEEDED",
         "RATE_LIMITED",
+        "RETENTION_CONFLICT",
+        "RETENTION_EXPIRED",
+        "RETENTION_UNRESOLVED",
+        "RETENTION_NOT_PRODUCED",
+        "RETENTION_HANDLER_BLOCKED",
+        "RETENTION_HELD",
+        "STORAGE_PRESSURE",
     ]
     | str
 )

@@ -305,6 +305,7 @@ def _submission_detail_payload(state: SubmissionState) -> dict[str, Any]:
     payload["scoreBreakdown"] = _live_score_breakdown(state)
     payload["score"] = _live_score(state)
     payload["dynamicVerdict"] = _dynamic_verdict_brief(state)
+    payload["availability"] = state.availability
     return payload
 
 

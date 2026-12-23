@@ -1253,6 +1253,10 @@ class AsyncThreatZone:
 
         Args:
             uuid: Submission UUID.
+
+        Raises:
+            RetentionHeldError: When the submission is under legal hold (HTTP 409,
+                ``RETENTION_HELD``). The submission stays active.
         """
         await self._http.delete(f"/submissions/{uuid}")
 

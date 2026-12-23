@@ -5,6 +5,19 @@ All notable changes to the Threat.Zone Python SDK are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - Unreleased
+
+SDK 1.6.0 models the retention responses of Threat.Zone 3.11.0. It also reads Threat.Zone 3.10.0 and later.
+
+### Added
+
+- `RetentionExpiredError` (410, `RETENTION_EXPIRED`) for data that expired under the retention policy. It has `category`, `expired_at` and `reason`. The SDK never retries it. Before, a `410` raised the base class `APIError`; code that catches `APIError` still works.
+- `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`), `StoragePressureError` (503, `STORAGE_PRESSURE`) and `StorageUnavailableError` (503, `STORAGE_UNAVAILABLE`). They are subclasses of `ServiceUnavailableError` and have `retry_after`. No route of Threat.Zone 3.11.0 sends `STORAGE_PRESSURE`.
+- `RetentionHeldError` (409, `RETENTION_HELD`), a subclass of `ConflictError`. `delete_submission()` raises it for a submission under legal hold.
+- `Submission.availability`, a list of `RetentionAvailability`, one for each data category. It is `None` when the server cannot read the retention state, and on older servers. Types: `RetentionAvailability`, `RetentionCategory`, `RetentionState`, `RetentionExpiryReason`. An unknown category, state or reason does not fail the parse.
+- The codes `RETENTION_CONFLICT`, `RETENTION_EXPIRED`, `RETENTION_UNRESOLVED`, `RETENTION_NOT_PRODUCED`, `RETENTION_HANDLER_BLOCKED`, `RETENTION_HELD` and `STORAGE_PRESSURE` in `ApiErrorCode`.
+- The in-process fake API sends `availability` in the submission detail (default `[]`). `FakeThreatZoneAPI.set_availability()` sets the value.
+
 ## [1.5.2] - 2026-12-22
 
 SDK 1.5.2 adds the API quota groups of the Public API. Each kind of request has its own monthly limit and its own per-minute limit. See the API guide "Quotas and rate limits".

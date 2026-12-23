@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     import httpx
 
     from .types.errors import ErrorLimit
+    from .types.retention import RetentionCategory, RetentionExpiryReason
 
 
 class ThreatZoneError(Exception):
@@ -224,6 +225,35 @@ class FileTooLargeError(APIError):
         return int(value) if value is not None else None
 
 
+class RetentionExpiredError(APIError):
+    """Raised when the requested data expired under the retention policy (HTTP 410,
+    ``RETENTION_EXPIRED``).
+
+    The data is gone. The SDK never retries it, and a later call gives the same error. The
+    verdict and the overview of the submission stay available.
+
+    Attributes:
+        category: The retention category of the expired data (``details.category``), for
+            example ``dynamic_details``. ``None`` when the server does not name it.
+        expired_at: When the data expired (``details.expiredAt``). ``None`` when the server
+            does not send a valid time.
+        reason: Why the data expired (``details.reason``): ``age``, ``pressure``, ``deleted``,
+            ``legacy_cleaner`` or a new value. ``None`` when the server does not send it.
+    """
+
+    @property
+    def category(self) -> RetentionCategory | None:
+        return _detail_text(self.body, "category")
+
+    @property
+    def expired_at(self) -> datetime | None:
+        return _detail_time(self.body, "expiredAt")
+
+    @property
+    def reason(self) -> RetentionExpiryReason | None:
+        return _detail_text(self.body, "reason")
+
+
 class RateLimitError(APIError):
     """Raised when rate limit is exceeded (HTTP 429).
 
@@ -394,6 +424,14 @@ class ConflictError(APIError):
     ``AI_REPORT_NOT_FINALIZED``. A report that is not available raises
     ``ReportUnavailableError``, and a running ``idempotency_key`` raises
     ``SubmissionInProgressError``.
+    """
+
+
+class RetentionHeldError(ConflictError):
+    """Raised when a submission is under legal hold (HTTP 409, ``RETENTION_HELD``).
+
+    ``delete_submission()`` raises it. The submission stays active. A retry does not help
+    until an administrator releases the hold.
     """
 
 
@@ -608,6 +646,41 @@ class BehaviourIndexBuildingError(BehaviourIndexingError, ServiceUnavailableErro
         return base
 
 
+class RetentionUnresolvedError(ServiceUnavailableError):
+    """Raised when the server cannot tell now if the data is available (HTTP 503,
+    ``RETENTION_UNRESOLVED``).
+
+    The data is not known to be expired. The SDK retries an idempotent request when the wait
+    is short. Else, try again after ``retry_after`` seconds.
+
+    Attributes:
+        category: The retention category of the data (``details.category``). ``None`` when the
+            server does not name it.
+    """
+
+    @property
+    def category(self) -> RetentionCategory | None:
+        return _detail_text(self.body, "category")
+
+
+class StoragePressureError(ServiceUnavailableError):
+    """Raised when the storage of the platform is almost full (HTTP 503, ``STORAGE_PRESSURE``).
+
+    The routes that start an analysis can raise it. The server did not start the analysis. Try
+    again after ``retry_after`` seconds, or contact the administrator of the platform.
+    Threat.Zone 3.11.0 defines the code, but no route of that release sends it.
+    """
+
+
+class StorageUnavailableError(ServiceUnavailableError):
+    """Raised when the storage of the platform is temporarily unavailable (HTTP 503,
+    ``STORAGE_UNAVAILABLE``).
+
+    The sample store is busy, or the server cannot read stored report data. A create route that
+    raises it made no submission. Try again after ``retry_after`` seconds.
+    """
+
+
 class QuotaUnavailableError(ServiceUnavailableError):
     """Raised when the server cannot check the submission quota (HTTP 503).
 
@@ -703,6 +776,21 @@ def _detail_number(body: dict[str, Any] | None, key: str) -> float | None:
 def _detail_group(body: dict[str, Any] | None) -> str | None:
     value = _details(body).get("group")
     return value if isinstance(value, str) else None
+
+
+def _detail_text(body: dict[str, Any] | None, key: str) -> str | None:
+    value = _details(body).get(key)
+    return value if isinstance(value, str) else None
+
+
+def _detail_time(body: dict[str, Any] | None, key: str) -> datetime | None:
+    value = _detail_text(body, key)
+    if value is None:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def _detail_limit(body: dict[str, Any] | None) -> ErrorLimit | None:
@@ -815,6 +903,10 @@ def raise_for_status(response: httpx.Response) -> None:
                 raw_available = details.get("availableReports")
                 if isinstance(raw_available, list):
                     available_reports = [item for item in raw_available if isinstance(item, str)]
+        if code == "RETENTION_HELD":
+            raise RetentionHeldError(
+                message, status_code=status_code, response=response, body=body, code=code
+            )
         if code == "TAG_LIMIT_REACHED":
             raise TagLimitReachedError(
                 message, status_code=status_code, response=response, body=body, code=code
@@ -838,6 +930,8 @@ def raise_for_status(response: httpx.Response) -> None:
             current_status=current_status,
             available_reports=available_reports,
         )
+    elif status_code == 410 and body_code == "RETENTION_EXPIRED":
+        raise RetentionExpiredError(message, status_code=status_code, response=response, body=body)
     elif status_code == 422 and body_code == "IDEMPOTENCY_KEY_REUSED":
         raise IdempotencyKeyReusedError(
             message, status_code=status_code, response=response, body=body
@@ -878,6 +972,9 @@ def raise_for_status(response: httpx.Response) -> None:
         unavailable_class: type[ServiceUnavailableError] = {
             "QUOTA_UNAVAILABLE": QuotaUnavailableError,
             "BEHAVIOUR_INDEX_BUILDING": BehaviourIndexBuildingError,
+            "RETENTION_UNRESOLVED": RetentionUnresolvedError,
+            "STORAGE_PRESSURE": StoragePressureError,
+            "STORAGE_UNAVAILABLE": StorageUnavailableError,
         }.get(_body_code(body) or "", ServiceUnavailableError)
         raise unavailable_class(
             message,

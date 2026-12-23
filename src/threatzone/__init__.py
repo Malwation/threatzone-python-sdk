@@ -37,7 +37,12 @@ from ._exceptions import (
     QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
+    RetentionExpiredError,
+    RetentionHeldError,
+    RetentionUnresolvedError,
     ServiceUnavailableError,
+    StoragePressureError,
+    StorageUnavailableError,
     SubmissionInProgressError,
     TagLimitReachedError,
     ThreatZoneError,
@@ -174,6 +179,10 @@ from .types import (
     QuotaMonthly,
     QuotaPerMinute,
     ReportStatus,
+    RetentionAvailability,
+    RetentionCategory,
+    RetentionExpiryReason,
+    RetentionState,
     RunAnalysisCutShort,
     RunJavaOutput,
     RunNote,
@@ -244,7 +253,7 @@ from .types import (
     YaraRulesResponse,
 )
 
-__version__ = "1.5.2"
+__version__ = "1.6.0"
 
 __all__ = [
     # Clients
@@ -268,6 +277,11 @@ __all__ = [
     "QuotaGroupNotInPlanError",
     "QuotaUnavailableError",
     "ServiceUnavailableError",
+    "StoragePressureError",
+    "StorageUnavailableError",
+    "RetentionExpiredError",
+    "RetentionUnresolvedError",
+    "RetentionHeldError",
     "ConflictError",
     "TagLimitReachedError",
     "InternalServerError",
@@ -483,6 +497,11 @@ __all__ = [
     "UrlScoreEvidenceFact",
     "UrlScoreExplanation",
     "UrlScoreIndicator",
+    # Types - Retention
+    "RetentionAvailability",
+    "RetentionCategory",
+    "RetentionExpiryReason",
+    "RetentionState",
     # Types - Submissions
     "SubmissionCreated",
     "UrlDownloadSubmission",

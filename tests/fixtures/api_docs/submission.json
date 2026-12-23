@@ -118,6 +118,19 @@
     "T1059.001",
     "T1547.001"
   ],
+  "availability": [
+    {
+      "category": "dynamic_details",
+      "state": "expired",
+      "available": 0,
+      "expired": 1,
+      "unresolved": 0,
+      "notProduced": 0,
+      "expiresAt": null,
+      "expiredAt": "2026-12-01T00:00:00.000Z",
+      "expiryReason": "age"
+    }
+  ],
   "createdAt": "2024-06-15T10:30:00Z",
   "updatedAt": "2024-06-15T10:45:00Z",
   "finalized": true,

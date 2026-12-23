@@ -301,6 +301,12 @@ from .processes import (
     ProcessTreeResponse,
 )
 from .quota import Quota, QuotaGroup, QuotaGroupName, QuotaMonthly, QuotaPerMinute
+from .retention import (
+    RetentionAvailability,
+    RetentionCategory,
+    RetentionExpiryReason,
+    RetentionState,
+)
 from .signature_check import (
     SignatureCheckCertificate,
     SignatureCheckData,
@@ -963,6 +969,10 @@ __all__ = [
     # Submissions
     "PaginatedSubmissions",
     "SubmissionMetrics",
+    "RetentionAvailability",
+    "RetentionCategory",
+    "RetentionExpiryReason",
+    "RetentionState",
     "ScoreBreakdown",
     "ScoreContributor",
     "Submission",

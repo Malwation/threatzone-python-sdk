@@ -587,6 +587,12 @@ with ThreatZone() as client:
   `retry_after`. The create routes raise its subclass `QuotaUnavailableError`
   (`QUOTA_UNAVAILABLE`) when the server cannot check the submission quota. Retry after
   `retry_after` seconds.
+- `RetentionExpiredError` (410, `RETENTION_EXPIRED`) means that the data expired. Do not retry it.
+  `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`) means that the server cannot tell now if
+  the data is available. Try again after `retry_after` seconds. `RETENTION_NOT_PRODUCED` is a
+  `NotFoundError`: the analysis did not make the data.
+- `StoragePressureError` (`STORAGE_PRESSURE`) and `StorageUnavailableError` (`STORAGE_UNAVAILABLE`)
+  have different waits. Always read `retry_after`.
 - The SDK already retries `GET`, `PUT` and `DELETE` requests on `429` and `503` when the wait
   is at most 60 seconds, so these errors reach your code only after the retries or for a
   longer wait. It never retries a `POST` after a timeout or a `429` or `503`.

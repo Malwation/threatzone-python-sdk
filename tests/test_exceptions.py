@@ -708,6 +708,13 @@ EXPECTED_API_ERROR_CODES = frozenset(
         "RATE_LIMITED",
         "UNPROCESSABLE_ENTITY",
         "SERVICE_UNAVAILABLE",
+        "RETENTION_CONFLICT",
+        "RETENTION_EXPIRED",
+        "RETENTION_UNRESOLVED",
+        "RETENTION_NOT_PRODUCED",
+        "RETENTION_HANDLER_BLOCKED",
+        "RETENTION_HELD",
+        "STORAGE_PRESSURE",
     }
 )
 
@@ -795,7 +802,7 @@ class TestNewErrorMapping:
             raise_for_status(_envelope(404, "MEDIA_NOT_FOUND", {}))
 
     def test_api_error_codes_match_the_server_union(self) -> None:
-        assert len(EXPECTED_API_ERROR_CODES) == 70
+        assert len(EXPECTED_API_ERROR_CODES) == 77
         assert set(get_args(get_args(ApiErrorCode)[0])) == EXPECTED_API_ERROR_CODES
 
 
