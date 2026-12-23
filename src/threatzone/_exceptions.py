@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -97,6 +98,22 @@ class PlanFeatureNotAllowedError(PermissionDeniedError):
     @property
     def field(self) -> str | None:
         value = _details(self.body).get("field")
+        return value if isinstance(value, str) else None
+
+
+class QuotaGroupNotInPlanError(PermissionDeniedError):
+    """Raised when the plan does not include the request group of the route (HTTP 403,
+    ``QUOTA_GROUP_NOT_IN_PLAN``). The monthly limit of the group is ``0``. A retry does not
+    help. Other groups of the plan can still work.
+
+    Attributes:
+        group: The request group (``details.group``), for example ``download``. ``None`` when
+            the server does not send it.
+    """
+
+    @property
+    def group(self) -> str | None:
+        value = _details(self.body).get("group")
         return value if isinstance(value, str) else None
 
 
@@ -212,15 +229,20 @@ class RateLimitError(APIError):
 
     Attributes:
         code: The machine-readable error code from the response envelope:
-            ``RATE_LIMIT_EXCEEDED`` for the heavy-route limit and the monthly API request
-            limit, ``SUBMISSION_LIMIT_EXCEEDED`` for the daily and concurrent submission
-            limits, or ``AI_REPORT_QUOTA_EXCEEDED`` for the daily AI report quota. ``None``
-            when the server omits the code.
+            ``RATE_LIMIT_EXCEEDED`` for the heavy-route limit (older servers also send it
+            for the monthly API request limit), ``QUOTA_EXCEEDED`` for the monthly limit of
+            a request group (``QuotaExceededError``), ``RATE_LIMITED`` for the per-minute
+            limit of a group (``MinuteRateLimitError``), ``SUBMISSION_LIMIT_EXCEEDED`` for the
+            daily and concurrent submission limits, or ``AI_REPORT_QUOTA_EXCEEDED`` for the
+            daily AI report quota. ``None`` when the server omits the code.
         retry_after: Seconds until the rate limit resets. The SDK reads the
             ``Retry-After`` header, and ``details.retryAfterSeconds`` when the header is
             absent or is not a number.
         limit: The limit that the request hit (``details.limit``), for example
-            ``heavy_route`` or ``monthly_api``. ``None`` when the server does not send it.
+            ``heavy_route``. Older servers send ``monthly_api`` for the monthly limit. The
+            quota group errors (``QuotaExceededError``, ``MinuteRateLimitError``) send a
+            number there, so ``limit`` is ``None`` for them: read ``limit_value``. ``None``
+            when the server does not send a string.
     """
 
     def __init__(
@@ -245,6 +267,66 @@ class RateLimitError(APIError):
         if self.retry_after:
             return f"{base} (retry_after={self.retry_after}s)"
         return base
+
+
+class MinuteRateLimitError(RateLimitError):
+    """Raised when one API token sent too many requests of one group in one UTC minute
+    (HTTP 429, ``RATE_LIMITED``).
+
+    The SDK retries an idempotent request after ``retry_after`` seconds when the wait is
+    short. Send a ``POST`` again after the wait.
+
+    Attributes:
+        group: The request group (``details.group``). ``None`` when the server does not
+            send it.
+        limit_value: The per-minute limit of the group (``details.limit``). ``None`` when
+            the server does not send a number.
+    """
+
+    @property
+    def group(self) -> str | None:
+        return _detail_group(self.body)
+
+    @property
+    def limit_value(self) -> int | None:
+        value = _detail_number(self.body, "limit")
+        return int(value) if value is not None else None
+
+
+class QuotaExceededError(RateLimitError):
+    """Raised when the monthly limit of a request group is used up (HTTP 429,
+    ``QUOTA_EXCEEDED``).
+
+    The SDK never retries it. The limit resets at ``resets_at``. Other groups can still
+    work. Call ``get_quota()`` to see them.
+
+    Attributes:
+        group: The request group (``details.group``). ``None`` when the server does not
+            send it.
+        limit_value: The monthly limit of the group (``details.limit``). ``None`` when the
+            server does not send a number.
+        resets_at: Start of the next UTC month (``details.resetsAt``). ``None`` when the
+            server does not send a valid time.
+    """
+
+    @property
+    def group(self) -> str | None:
+        return _detail_group(self.body)
+
+    @property
+    def limit_value(self) -> int | None:
+        value = _detail_number(self.body, "limit")
+        return int(value) if value is not None else None
+
+    @property
+    def resets_at(self) -> datetime | None:
+        value = _details(self.body).get("resetsAt")
+        if not isinstance(value, str):
+            return None
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
 
 
 class ReportUnavailableError(APIError):
@@ -618,6 +700,11 @@ def _detail_number(body: dict[str, Any] | None, key: str) -> float | None:
     return _as_number(_details(body).get(key))
 
 
+def _detail_group(body: dict[str, Any] | None) -> str | None:
+    value = _details(body).get("group")
+    return value if isinstance(value, str) else None
+
+
 def _detail_limit(body: dict[str, Any] | None) -> ErrorLimit | None:
     value = _details(body).get("limit")
     return value if isinstance(value, str) else None
@@ -692,6 +779,10 @@ def raise_for_status(response: httpx.Response) -> None:
         raise AuthenticationError(message, status_code=status_code, response=response, body=body)
     elif status_code == 402:
         raise PaymentRequiredError(message, status_code=status_code, response=response, body=body)
+    elif status_code == 403 and body_code == "QUOTA_GROUP_NOT_IN_PLAN":
+        raise QuotaGroupNotInPlanError(
+            message, status_code=status_code, response=response, body=body
+        )
     elif status_code == 403 and body_code == "PLAN_FEATURE_NOT_ALLOWED":
         raise PlanFeatureNotAllowedError(
             message, status_code=status_code, response=response, body=body
@@ -771,7 +862,11 @@ def raise_for_status(response: httpx.Response) -> None:
     elif status_code == 413 and body_code == "FILE_TOO_LARGE":
         raise FileTooLargeError(message, status_code=status_code, response=response, body=body)
     elif status_code == 429:
-        raise RateLimitError(
+        rate_limit_class: type[RateLimitError] = {
+            "QUOTA_EXCEEDED": QuotaExceededError,
+            "RATE_LIMITED": MinuteRateLimitError,
+        }.get(body_code or "", RateLimitError)
+        raise rate_limit_class(
             message,
             status_code=status_code,
             response=response,

@@ -26,11 +26,14 @@ from ._exceptions import (
     FileTooLargeError,
     IdempotencyKeyReusedError,
     InternalServerError,
+    MinuteRateLimitError,
     NotFoundError,
     PaymentRequiredError,
     PdfReportPendingError,
     PermissionDeniedError,
     PlanFeatureNotAllowedError,
+    QuotaExceededError,
+    QuotaGroupNotInPlanError,
     QuotaUnavailableError,
     RateLimitError,
     ReportUnavailableError,
@@ -165,6 +168,11 @@ from .types import (
     ProcessesResponse,
     ProcessRef,
     ProcessTreeResponse,
+    Quota,
+    QuotaGroup,
+    QuotaGroupName,
+    QuotaMonthly,
+    QuotaPerMinute,
     ReportStatus,
     RunAnalysisCutShort,
     RunJavaOutput,
@@ -236,7 +244,7 @@ from .types import (
     YaraRulesResponse,
 )
 
-__version__ = "1.5.1"
+__version__ = "1.5.2"
 
 __all__ = [
     # Clients
@@ -255,6 +263,9 @@ __all__ = [
     "NotFoundError",
     "BadRequestError",
     "RateLimitError",
+    "MinuteRateLimitError",
+    "QuotaExceededError",
+    "QuotaGroupNotInPlanError",
     "QuotaUnavailableError",
     "ServiceUnavailableError",
     "ConflictError",
@@ -338,6 +349,12 @@ __all__ = [
     # Types - Mitre
     "MitreResponse",
     "MitreTechniqueUsage",
+    # Types - Quota
+    "Quota",
+    "QuotaGroup",
+    "QuotaGroupName",
+    "QuotaMonthly",
+    "QuotaPerMinute",
     # Types - Me
     "UserInfo",
     "UserInfoDetails",

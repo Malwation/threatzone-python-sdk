@@ -425,15 +425,26 @@ User, workspace, plan, and quota types. Returned by `get_user_info()`.
 | `UserInfo` | Top-level response: `user_info`, `plan`, `modules`. Has convenience accessors `email`, `full_name`, `workspace`, `workspace_name`, `workspace_alias`, `plan_permissions`, `ai_report_resets_at`. |
 | `UserInfoDetails` | Nested user details: `email`, `full_name`, `workspace`, `limits_count`. |
 | `WorkspaceBasicInfo` | `{name, alias, private, type}`. `type` is `Literal["personal", "organization"]`. |
-| `LimitsCount` | Current usage: `api_request_count`, `daily_submission_count`, `concurrent_submission_count`, `ai_report_count`, `ai_report_resets_at`. `ai_report_count` counts the AI report quota units used since 00:00 UTC; a report in progress counts as used. `ai_report_resets_at` is the next 00:00 UTC. |
+| `LimitsCount` | Current usage: `api_request_count` (deprecated, sunset 2027-06-30: it mirrors the `create` group; use `get_quota()`), `daily_submission_count`, `concurrent_submission_count`, `ai_report_count`, `ai_report_resets_at`. `ai_report_count` counts the AI report quota units used since 00:00 UTC; a report in progress counts as used. `ai_report_resets_at` is the next 00:00 UTC. |
 | `PlanInfo` | `{plan_name, starts_at, ends_at, subs_time, file_limits, submission_limits, permissions}`. `starts_at` and `ends_at` are `datetime` or `None`. |
 | `PlanPermissions` | `{download_sample, html_report, stix_report, pdf_report, download_report, ai_report, url_download}`. A `False` value means that the matching routes return 403. `url_download` (default `False`) allows `create_url_download_submission()` and `download_url()`. |
 | `FileLimits` | `{extensions, file_size_bytes}`. `file_size_bytes` is the largest file size that the plan accepts, in bytes; 0 when the plan sets no limit. |
-| `SubmissionLimits` | `{api_limit, daily_limit, concurrent_limit, ai_report_limit}`. `ai_report_limit` is `0` when the plan has no AI report. |
+| `SubmissionLimits` | `{api_limit, daily_limit, concurrent_limit, ai_report_limit}`. `ai_report_limit` is `0` when the plan has no AI report. `api_limit` is deprecated (sunset 2027-06-30): it mirrors the monthly limit of the `create` group. Use `get_quota()`. |
 | `ModuleInfo` | One enabled module: `{module_name, starts_at, ends_at}`. `module_name` is `csi`, `cdr`, `unknown` (the module record is missing), or a new value. |
 
-Check `account.user_info.limits_count.api_request_count` to decide whether to back off
-before hammering rate-limited endpoints.
+Call `get_quota()` to decide whether to back off before you hit a limit. `api_request_count` and
+`api_limit` are deprecated. They mirror the `create` group only. Sunset: 2027-06-30.
+
+### Quota
+
+Returned by `get_quota()` (`GET /quota`).
+
+| Type | Purpose |
+|------|---------|
+| `Quota` | `{period, resets_at, groups}`. `period` is the UTC month, for example `2026-12`. `resets_at` is the start of the next UTC month. `Quota.group(name)` returns one `QuotaGroup` or `None`. |
+| `QuotaGroup` | `{group, monthly, per_minute}`. `group` is `create`, `status`, `read`, `list_search`, `download`, `free`, or a new value (`QuotaGroupName`). `monthly` is `None` for the `free` group (the server sends `null`; an absent key parses the same way). |
+| `QuotaMonthly` | `{limit, used, remaining}`. `limit` and `remaining` are `-1` when the group is unlimited. A `limit` of `0` means that the plan does not include the group. |
+| `QuotaPerMinute` | `{limit}`. The per-minute limit of one token. `-1` or `0` means no per-minute limit. |
 
 Every AI report quota field and `PlanInfo.permissions` is `None` when the server does not send it.
 
@@ -461,7 +472,10 @@ Typed error surface. Import from the top-level `threatzone` module or from
 | `UnprocessableEntityError` (422) | The server cannot process a valid request, for example `UNSUPPORTED_FILE_TYPE`. | `code` |
 | `IdempotencyKeyReusedError` (422) | `IDEMPOTENCY_KEY_REUSED`: an `idempotency_key` sent again with a different request (another file, URL or option). Use a new key for a new submission. Subclass of `UnprocessableEntityError`. | `code`, `idempotency_key` |
 | `FileTooLargeError` (413) | `FILE_TOO_LARGE`: the fetched file is larger than the plan file size limit. | `code`, `max_bytes` |
-| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit, monthly API request limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
+| `RateLimitError` (429) | `RATE_LIMIT_EXCEEDED` (heavy-route limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or `AI_REPORT_QUOTA_EXCEEDED`. | `code`, `retry_after` (from the `Retry-After` header, else `details.retryAfterSeconds`), `limit` (`details.limit`) |
+| `QuotaExceededError` (429) | `QUOTA_EXCEEDED`: the monthly limit of a request group is used up. The SDK never retries it. Subclass of `RateLimitError`. | `code`, `group`, `limit_value`, `resets_at`, `retry_after` |
+| `MinuteRateLimitError` (429) | `RATE_LIMITED`: one token sent too many requests of a group in one UTC minute. Subclass of `RateLimitError`. | `code`, `group`, `limit_value`, `retry_after` |
+| `QuotaGroupNotInPlanError` (403) | `QUOTA_GROUP_NOT_IN_PLAN`: the monthly limit of the group is `0` on the plan. Subclass of `PermissionDeniedError`. | `code`, `group` |
 | `ReportUnavailableError` (409) | `*_REPORT_UNAVAILABLE`: required report not yet available. | `code`, `submission_uuid`, `required_report`, `current_status`, `available_reports` |
 | `BehaviourIndexingError` | Base class of `BehaviourIndexBuildingError`. The SDK does not raise it. Subclass of `ReportUnavailableError`. | `code`, `retry_after` |
 | `BehaviourIndexBuildingError` (503) | `BEHAVIOUR_INDEX_BUILDING`: the server builds the behaviour index and the direct read cannot answer. Subclass of `BehaviourIndexingError` and `ServiceUnavailableError`. | `code`, `retry_after` |

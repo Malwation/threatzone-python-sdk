@@ -792,6 +792,6 @@ async def test_async_url_download_calls_use_a_120_second_timeout(call: str) -> N
     assert timeouts[0]["read"] == 120.0
 
 
-def test_version_is_1_5_0() -> None:
-    assert threatzone.__version__ == "1.5.1"
-    assert USER_AGENT == "threatzone-python-sdk/1.5.1"
+def test_version_is_1_6_0() -> None:
+    assert threatzone.__version__ == "1.5.2"
+    assert USER_AGENT == "threatzone-python-sdk/1.5.2"

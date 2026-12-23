@@ -574,7 +574,15 @@ with ThreatZone() as client:
   limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or
   `AI_REPORT_QUOTA_EXCEEDED`. `RateLimitError.retry_after` is parsed from the `Retry-After`
   response header, then from `details.retryAfterSeconds`. It is `None` when both are absent.
-  `RateLimitError.limit` is `details.limit`.
+  `RateLimitError.limit` is `details.limit` when it is a string (`heavy_route`, or `monthly_api`
+  from older servers), and `None` when it is a number. For `QuotaExceededError` and
+  `MinuteRateLimitError`, `details.limit` is a number: read `limit_value`.
+- `QuotaExceededError` (`QUOTA_EXCEEDED`, the monthly limit of a request group) and
+  `MinuteRateLimitError` (`RATE_LIMITED`, the per-minute limit) are subclasses of `RateLimitError`.
+  Both have `group` and `limit_value`. `QuotaExceededError.resets_at` is the start of the next UTC
+  month. The SDK never retries `QUOTA_EXCEEDED`. It retries `RATE_LIMITED` for an idempotent
+  request when `Retry-After` is 60 seconds or less. `QuotaGroupNotInPlanError` (403,
+  `QUOTA_GROUP_NOT_IN_PLAN`) means that the plan has no such group.
 - Every `503` raises `ServiceUnavailableError` (a subclass of `InternalServerError`) with
   `retry_after`. The create routes raise its subclass `QuotaUnavailableError`
   (`QUOTA_UNAVAILABLE`) when the server cannot check the submission quota. Retry after

@@ -80,6 +80,9 @@ ApiErrorCode = (
         "IDEMPOTENCY_KEY_REUSED",
         "TAG_LIMIT_REACHED",
         "SESSION_EXTENSION_LIMIT_REACHED",
+        "QUOTA_GROUP_NOT_IN_PLAN",
+        "QUOTA_EXCEEDED",
+        "RATE_LIMITED",
     ]
     | str
 )

@@ -30,6 +30,8 @@ class LimitsCount(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     api_request_count: int = Field(alias="apiRequestCount")
+    """Deprecated. It mirrors the used count of the ``create`` group. Use ``get_quota()``.
+    Sunset: 2027-06-30 (D-153)."""
     daily_submission_count: int = Field(alias="dailySubmissionCount")
     concurrent_submission_count: int = Field(alias="concurrentSubmissionCount")
     ai_report_count: int | None = Field(default=None, alias="aiReportCount")
@@ -66,6 +68,8 @@ class SubmissionLimits(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     api_limit: int = Field(alias="apiLimit")
+    """Deprecated. It mirrors the monthly limit of the ``create`` group. Use ``get_quota()``.
+    Sunset: 2027-06-30 (D-153)."""
     daily_limit: int = Field(alias="dailyLimit")
     concurrent_limit: int = Field(alias="concurrentLimit")
     ai_report_limit: int | None = Field(default=None, alias="aiReportLimit")
