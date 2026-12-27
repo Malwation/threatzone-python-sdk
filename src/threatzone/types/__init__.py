@@ -300,6 +300,13 @@ from .processes import (
     ProcessTreeNode,
     ProcessTreeResponse,
 )
+from .quota import Quota, QuotaGroup, QuotaGroupName, QuotaMonthly, QuotaPerMinute
+from .retention import (
+    RetentionAvailability,
+    RetentionCategory,
+    RetentionExpiryReason,
+    RetentionState,
+)
 from .signature_check import (
     SignatureCheckCertificate,
     SignatureCheckData,
@@ -682,6 +689,12 @@ __all__ = [
     "UserInfo",
     "UserInfoDetails",
     "WorkspaceBasicInfo",
+    # Quota
+    "Quota",
+    "QuotaGroup",
+    "QuotaGroupName",
+    "QuotaMonthly",
+    "QuotaPerMinute",
     # Verdict and run notes
     "RunAnalysisCutShort",
     "RunCutShortBasis",
@@ -956,6 +969,10 @@ __all__ = [
     # Submissions
     "PaginatedSubmissions",
     "SubmissionMetrics",
+    "RetentionAvailability",
+    "RetentionCategory",
+    "RetentionExpiryReason",
+    "RetentionState",
     "ScoreBreakdown",
     "ScoreContributor",
     "Submission",

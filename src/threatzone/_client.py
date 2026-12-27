@@ -36,6 +36,7 @@ IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 _RETRY_STATUSES = frozenset({429, 503})
 _SAFE_TIMEOUTS = (httpx.ConnectTimeout, httpx.PoolTimeout)
+_NEVER_RETRIED_CODE = "QUOTA_EXCEEDED"
 
 
 def _sleep(seconds: float) -> None:
@@ -82,7 +83,10 @@ def _status_retry_delay(method: str, response: httpx.Response, attempt: int) -> 
     """Return the wait before a retry of a busy idempotent request, or ``None`` for no retry."""
     if response.status_code not in _RETRY_STATUSES or not _is_idempotent(method):
         return None
-    delay = retry_after_seconds(response, _response_body(response))
+    body = _response_body(response)
+    if body is not None and body.get("code") == _NEVER_RETRIED_CODE:
+        return None
+    delay = retry_after_seconds(response, body)
     if delay is None:
         return float(2**attempt)
     if delay < 0 or delay > MAX_RETRY_AFTER_SECONDS:

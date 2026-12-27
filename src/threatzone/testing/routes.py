@@ -27,6 +27,7 @@ _SHA = r"[A-Fa-f0-9]{1,128}"
 _ROUTES_GET: list[tuple[str, re.Pattern[str]]] = [
     ("get_version", re.compile(r"^/version$")),
     ("get_user_info", re.compile(r"^/me$")),
+    ("get_quota", re.compile(r"^/quota$")),
     ("get_metafields_all", re.compile(r"^/config/metafields$")),
     (
         "get_metafields_by_type",

@@ -574,11 +574,25 @@ with ThreatZone() as client:
   limit), `SUBMISSION_LIMIT_EXCEEDED` (daily or concurrent submission limit) or
   `AI_REPORT_QUOTA_EXCEEDED`. `RateLimitError.retry_after` is parsed from the `Retry-After`
   response header, then from `details.retryAfterSeconds`. It is `None` when both are absent.
-  `RateLimitError.limit` is `details.limit`.
+  `RateLimitError.limit` is `details.limit` when it is a string (`heavy_route`, or `monthly_api`
+  from older servers), and `None` when it is a number. For `QuotaExceededError` and
+  `MinuteRateLimitError`, `details.limit` is a number: read `limit_value`.
+- `QuotaExceededError` (`QUOTA_EXCEEDED`, the monthly limit of a request group) and
+  `MinuteRateLimitError` (`RATE_LIMITED`, the per-minute limit) are subclasses of `RateLimitError`.
+  Both have `group` and `limit_value`. `QuotaExceededError.resets_at` is the start of the next UTC
+  month. The SDK never retries `QUOTA_EXCEEDED`. It retries `RATE_LIMITED` for an idempotent
+  request when `Retry-After` is 60 seconds or less. `QuotaGroupNotInPlanError` (403,
+  `QUOTA_GROUP_NOT_IN_PLAN`) means that the plan has no such group.
 - Every `503` raises `ServiceUnavailableError` (a subclass of `InternalServerError`) with
   `retry_after`. The create routes raise its subclass `QuotaUnavailableError`
   (`QUOTA_UNAVAILABLE`) when the server cannot check the submission quota. Retry after
   `retry_after` seconds.
+- `RetentionExpiredError` (410, `RETENTION_EXPIRED`) means that the data expired. Do not retry it.
+  `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`) means that the server cannot tell now if
+  the data is available. Try again after `retry_after` seconds. `RETENTION_NOT_PRODUCED` is a
+  `NotFoundError`: the analysis did not make the data.
+- `StoragePressureError` (`STORAGE_PRESSURE`) and `StorageUnavailableError` (`STORAGE_UNAVAILABLE`)
+  have different waits. Always read `retry_after`.
 - The SDK already retries `GET`, `PUT` and `DELETE` requests on `429` and `503` when the wait
   is at most 60 seconds, so these errors reach your code only after the retries or for a
   longer wait. It never retries a `POST` after a timeout or a `429` or `503`.
