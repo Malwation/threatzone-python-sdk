@@ -44,9 +44,8 @@ RetentionState = Literal["available", "expired", "unresolved", "not_produced", "
 """The availability of one category. ``unresolved``: the server cannot tell now. ``partial``: the
 items have different states. A newer server can send another value."""
 
-RetentionExpiryReason = Literal["age", "pressure", "deleted", "legacy_cleaner"] | str
-"""Why data expired: ``age`` (the retention period ended), ``pressure`` (storage pressure),
-``deleted`` (the submission was deleted) or ``legacy_cleaner`` (an older storage cleaner removed
+RetentionExpiryReason = Literal["age", "deleted", "legacy_cleaner"] | str
+"""Why data expired: ``age`` (the retention period ended), ``deleted`` (the submission was deleted) or ``legacy_cleaner`` (an older storage cleaner removed
 it). A newer server can send another value."""
 
 

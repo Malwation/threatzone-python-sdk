@@ -271,6 +271,9 @@ class NetworkSummary(BaseModel):
     to its own known services. The counts and the list routes leave them out unless
     ``attribution`` asks for them. ``None`` on older servers."""
     counts_available: bool | None = Field(default=None, alias="countsAvailable")
+    expired_categories: list[str] | None = Field(default=None, alias="expiredCategories")
+    """Network data that the retention policy removed, for example ``network_dns_queries``.
+    A count of 0 for a category in this list is not a result. ``None`` on older servers."""
     availability: NetworkAvailability | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
     https_pcap_available: bool | None = Field(default=None, alias="httpsPcapAvailable")

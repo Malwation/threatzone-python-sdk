@@ -237,7 +237,7 @@ class RetentionExpiredError(APIError):
             example ``dynamic_details``. ``None`` when the server does not name it.
         expired_at: When the data expired (``details.expiredAt``). ``None`` when the server
             does not send a valid time.
-        reason: Why the data expired (``details.reason``): ``age``, ``pressure``, ``deleted``,
+        reason: Why the data expired (``details.reason``): ``age``, ``deleted``,
             ``legacy_cleaner`` or a new value. ``None`` when the server does not send it.
     """
 
@@ -668,7 +668,8 @@ class StoragePressureError(ServiceUnavailableError):
 
     The routes that start an analysis can raise it. The server did not start the analysis. Try
     again after ``retry_after`` seconds, or contact the administrator of the platform.
-    Threat.Zone 3.11.0 defines the code, but no route of that release sends it.
+    On-premise, the ten routes that start an analysis send it while an administrator turned on
+    the intake pause and a disk is at the critical level.
     """
 
 

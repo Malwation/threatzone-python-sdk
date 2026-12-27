@@ -744,6 +744,9 @@ class SummaryNetwork(BaseModel):
     udp_count: int = Field(alias="udpCount")
     threat_count: int = Field(alias="threatCount")
     counts_available: bool | None = Field(default=None, alias="countsAvailable")
+    expired_categories: list[str] | None = Field(default=None, alias="expiredCategories")
+    """Network data that the retention policy removed, for example ``network_dns_queries``.
+    A count of 0 for a category in this list is not a result. ``None`` on older servers."""
     availability: NetworkAvailability | None = None
     source_scope: NetworkSourceScope | None = Field(default=None, alias="sourceScope")
     exfil_request_count: int | None = Field(default=None, alias="exfilRequestCount")

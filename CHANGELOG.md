@@ -12,9 +12,10 @@ SDK 1.6.0 models the retention responses of Threat.Zone 3.11.0. It also reads Th
 ### Added
 
 - `RetentionExpiredError` (410, `RETENTION_EXPIRED`) for data that expired under the retention policy. It has `category`, `expired_at` and `reason`. The SDK never retries it. Before, a `410` raised the base class `APIError`; code that catches `APIError` still works.
-- `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`), `StoragePressureError` (503, `STORAGE_PRESSURE`) and `StorageUnavailableError` (503, `STORAGE_UNAVAILABLE`). They are subclasses of `ServiceUnavailableError` and have `retry_after`. No route of Threat.Zone 3.11.0 sends `STORAGE_PRESSURE`.
+- `RetentionUnresolvedError` (503, `RETENTION_UNRESOLVED`), `StoragePressureError` (503, `STORAGE_PRESSURE`) and `StorageUnavailableError` (503, `STORAGE_UNAVAILABLE`). They are subclasses of `ServiceUnavailableError` and have `retry_after`. On-premise, the ten routes that start an analysis send `STORAGE_PRESSURE` while an administrator turned on the intake pause and a disk is at the critical level.
 - `RetentionHeldError` (409, `RETENTION_HELD`), a subclass of `ConflictError`. `delete_submission()` raises it for a submission under legal hold.
 - `Submission.availability`, a list of `RetentionAvailability`, one for each data category. It is `None` when the server cannot read the retention state, and on older servers. Types: `RetentionAvailability`, `RetentionCategory`, `RetentionState`, `RetentionExpiryReason`. An unknown category, state or reason does not fail the parse.
+- `NetworkSummary.expired_categories` and `OverviewSummary.network.expired_categories`, the network data that the retention policy removed. A count of 0 for a category in this list is not a result. It is `None` on older servers.
 - The codes `RETENTION_CONFLICT`, `RETENTION_EXPIRED`, `RETENTION_UNRESOLVED`, `RETENTION_NOT_PRODUCED`, `RETENTION_HANDLER_BLOCKED`, `RETENTION_HELD` and `STORAGE_PRESSURE` in `ApiErrorCode`.
 - The in-process fake API sends `availability` in the submission detail (default `[]`). `FakeThreatZoneAPI.set_availability()` sets the value.
 

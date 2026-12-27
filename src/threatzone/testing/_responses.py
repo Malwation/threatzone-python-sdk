@@ -426,7 +426,7 @@ def build_url_download_submission(
 
 def build_overview_summary(state: SubmissionState) -> OverviewSummary:
     """Build the ``OverviewSummary`` aggregate counts response."""
-    network: dict[str, int] | None = None
+    network: dict[str, Any] | None = None
     if state.has_dynamic_report:
         network = {
             "dnsCount": 2,
@@ -434,6 +434,7 @@ def build_overview_summary(state: SubmissionState) -> OverviewSummary:
             "tcpCount": 3,
             "udpCount": 1,
             "threatCount": len(state.network_threats),
+            "expiredCategories": [],
             "typedCredentialCount": len(build_typed_credentials(state)),
         }
     payload: dict[str, Any] = {
@@ -1751,6 +1752,7 @@ def build_network_summary(state: SubmissionState) -> NetworkSummary:
             "tcpCount": 3,
             "udpCount": 1,
             "threatCount": len(state.network_threats),
+            "expiredCategories": [],
             "pcapAvailable": state.has_dynamic_report,
             "exfilRequestCount": len(_exfil_request_payloads(state)),
             "typedCredentialCount": len(build_typed_credentials(state)),

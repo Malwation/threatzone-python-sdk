@@ -800,6 +800,7 @@ class TestIndicatorsSurfaceTypes:
                 "coverage": "none",
             },
             "sourceScope": "none",
+            "expiredCategories": ["network_dns_queries"],
         }
         network = OverviewSummary.model_validate(sample_overview_summary).network
         assert network is not None
@@ -809,6 +810,7 @@ class TestIndicatorsSurfaceTypes:
             state="unavailable", reason="capture_unavailable", coverage="none"
         )
         assert network.source_scope == "none"
+        assert network.expired_categories == ["network_dns_queries"]
 
     def test_overview_summary_network_legacy_has_no_availability(
         self, sample_overview_summary: dict[str, Any]
@@ -817,6 +819,7 @@ class TestIndicatorsSurfaceTypes:
         assert network is not None
         assert network.dns_count == 15
         assert network.counts_available is None
+        assert network.expired_categories is None
         assert network.availability is None
         assert network.source_scope is None
 
@@ -874,6 +877,7 @@ class TestNetworkTypes:
                 "coverage": "none",
             },
             "sourceScope": "none",
+            "expiredCategories": ["network_dns_queries"],
         }
         s = NetworkSummary.model_validate(payload)
         assert s.counts_available is False
@@ -881,6 +885,7 @@ class TestNetworkTypes:
             state="unavailable", reason="capture_unavailable", coverage="none"
         )
         assert s.source_scope == "none"
+        assert s.expired_categories == ["network_dns_queries"]
         assert s.pcap_available is False
 
     def test_network_summary_legacy_has_no_availability(
@@ -888,6 +893,7 @@ class TestNetworkTypes:
     ) -> None:
         s = NetworkSummary.model_validate(sample_network_summary)
         assert s.counts_available is None
+        assert s.expired_categories is None
         assert s.availability is None
         assert s.source_scope is None
         assert s.dns_count == 15
